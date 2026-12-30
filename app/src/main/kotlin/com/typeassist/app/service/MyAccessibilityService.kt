@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -22,6 +23,9 @@ import com.typeassist.app.api.GeminiApiClient
 import com.typeassist.app.api.LocalLlmClient
 import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.HistoryManager
+import com.typeassist.app.data.McpServerConfig
+import com.typeassist.app.mcp.LocalMcpProtocol
+import com.typeassist.app.mcp.LocalMcpServer
 import okhttp3.*
 import java.util.regex.Pattern
 import android.util.Log
@@ -50,6 +54,8 @@ class MyAccessibilityService : AccessibilityService() {
     private val localLlmClient = LocalLlmClient(this)
     
     private lateinit var overlayManager: OverlayManager
+    private val localMcpServer = LocalMcpServer()
+    private var mcpPrefsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     
     // -- Undo Cache --
     private var lastNode: AccessibilityNodeInfo? = null
@@ -74,7 +80,74 @@ class MyAccessibilityService : AccessibilityService() {
             isSnippetSelectionVisible = false 
         }
         startPersistentNotification()
+        syncMcpServerState()
+        val prefs = getSharedPreferences("GeminiConfig", Context.MODE_PRIVATE)
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "config_json") {
+                syncMcpServerState()
+            }
+        }
+        mcpPrefsListener = listener
+        prefs.registerOnSharedPreferenceChangeListener(listener)
         Log.d(TAG, "Service Connected")
+    }
+
+    private fun syncMcpServerState() {
+        try {
+            val prefs = getSharedPreferences("GeminiConfig", Context.MODE_PRIVATE)
+            val json = prefs.getString("config_json", null) ?: run {
+                localMcpServer.stop()
+                return
+            }
+            val gson = Gson()
+            val config = gson.fromJson(json, AppConfig::class.java)
+            val mcp = config?.mcpServerConfig ?: McpServerConfig()
+            if (!mcp.enabled || mcp.authToken.isBlank()) {
+                localMcpServer.stop()
+                return
+            }
+            val store = object : LocalMcpProtocol.ConfigStore {
+                override fun loadConfig(): AppConfig {
+                    val raw = prefs.getString("config_json", null) ?: return com.typeassist.app.data.createDefaultConfig()
+                    return gson.fromJson(raw, AppConfig::class.java)
+                }
+
+                override fun saveConfig(updated: AppConfig, saveRollbackSnapshot: Boolean) {
+                    val editor = prefs.edit()
+                    if (saveRollbackSnapshot) {
+                        val previous = prefs.getString("config_json", null)
+                        if (previous != null) {
+                            editor.putString("mcp_rollback_config_json", previous)
+                        }
+                    }
+                    editor.putString("config_json", gson.toJson(updated)).apply()
+                }
+
+                override fun rollbackConfig(): Boolean {
+                    val snapshot = prefs.getString("mcp_rollback_config_json", null) ?: return false
+                    prefs.edit()
+                        .putString("config_json", snapshot)
+                        .remove("mcp_rollback_config_json")
+                        .apply()
+                    return true
+                }
+            }
+            localMcpServer.start(
+                port = mcp.port,
+                bindAll = mcp.bindAllInterfaces,
+                tokenProvider = {
+                    val raw = prefs.getString("config_json", null) ?: return@start ""
+                    try {
+                        gson.fromJson(raw, AppConfig::class.java)?.mcpServerConfig?.authToken ?: ""
+                    } catch (_: Exception) {
+                        ""
+                    }
+                },
+                store = store
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Error syncing local MCP server state", e)
+        }
     }
 
     private fun startPersistentNotification() {
@@ -564,6 +637,12 @@ class MyAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         super.onDestroy()
+        mcpPrefsListener?.let { listener ->
+            getSharedPreferences("GeminiConfig", Context.MODE_PRIVATE)
+                .unregisterOnSharedPreferenceChangeListener(listener)
+        }
+        mcpPrefsListener = null
+        localMcpServer.stop()
         unloadModel()
         if (::overlayManager.isInitialized) {
             overlayManager.hideAll()

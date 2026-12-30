@@ -1,6 +1,9 @@
 package com.typeassist.app.ui.screens
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -9,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.ClickableText
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -21,6 +25,7 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -29,6 +34,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.withStyle
@@ -38,7 +44,10 @@ import androidx.core.view.WindowCompat
 import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.CloudflareConfig
 import com.typeassist.app.data.CustomApiConfig
+import com.typeassist.app.data.McpServerConfig
 import com.typeassist.app.data.isReasoningModel
+import com.typeassist.app.mcp.LocalMcpProtocol
+import com.typeassist.app.mcp.LocalMcpServer
 import com.typeassist.app.api.CloudflareApiClient
 import com.typeassist.app.api.CustomApiClient
 import com.typeassist.app.BuildConfig
@@ -307,6 +316,147 @@ fun GeneralSettingsTab(config: AppConfig, onSave: (AppConfig) -> Unit, onNavigat
         valueRange = 10f..120f,
         steps = 22 // (120-10)/5 = 22 intervals for 5s steps (10, 15, ..., 120)
     )
+
+    Spacer(Modifier.height(16.dp))
+    HorizontalDivider()
+    Spacer(Modifier.height(16.dp))
+
+    Spacer(Modifier.height(16.dp))
+    HorizontalDivider()
+    Spacer(Modifier.height(16.dp))
+
+    // Local MCP & REST Server (opt-in)
+    val mcpCfg = config.mcpServerConfig ?: McpServerConfig()
+    var mcpEnabled by remember(mcpCfg.enabled) { mutableStateOf(mcpCfg.enabled) }
+    var mcpBindAll by remember(mcpCfg.bindAllInterfaces) { mutableStateOf(mcpCfg.bindAllInterfaces) }
+    var mcpPortText by remember(mcpCfg.port) { mutableStateOf(mcpCfg.port.toString()) }
+    var mcpToken by remember(mcpCfg.authToken) { mutableStateOf(mcpCfg.authToken) }
+    var showMcpToken by remember { mutableStateOf(false) }
+
+    Text("Local MCP & API Server", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.primary)
+    Spacer(Modifier.height(8.dp))
+    Text(
+        "Manage snippets and triggers in natural language via MCP (POST /mcp) or REST. Keys and provider settings stay protected.",
+        fontSize = 12.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Spacer(Modifier.height(12.dp))
+
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text("Enable Local MCP Server", fontWeight = FontWeight.Bold)
+            Text("Starts an embedded HTTP/MCP server inside the accessibility service.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = mcpEnabled, onCheckedChange = { enabled ->
+            val ensuredToken = if (enabled && mcpToken.isBlank()) LocalMcpProtocol.generateSecureToken() else mcpToken
+            mcpEnabled = enabled
+            mcpToken = ensuredToken
+            onSave(config.copy(mcpServerConfig = mcpCfg.copy(enabled = enabled, authToken = ensuredToken)))
+        })
+    }
+
+    if (mcpEnabled) {
+        Spacer(Modifier.height(12.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Expose on LAN / Tailscale", fontWeight = FontWeight.Bold)
+                Text("Off = loopback only (127.0.0.1). On = binds 0.0.0.0 for trusted local networks.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(checked = mcpBindAll, onCheckedChange = { bindAll ->
+                mcpBindAll = bindAll
+                onSave(config.copy(mcpServerConfig = mcpCfg.copy(enabled = mcpEnabled, bindAllInterfaces = bindAll, authToken = mcpToken)))
+            })
+        }
+
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = mcpPortText,
+            onValueChange = { v ->
+                val digits = v.filter { it.isDigit() }.take(5)
+                mcpPortText = digits
+                val parsed = digits.toIntOrNull()
+                if (parsed != null && parsed in 1024..65535) {
+                    onSave(config.copy(mcpServerConfig = mcpCfg.copy(enabled = mcpEnabled, bindAllInterfaces = mcpBindAll, port = parsed, authToken = mcpToken)))
+                }
+            },
+            label = { Text("Port (1024–65535)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(Modifier.height(8.dp))
+        val previewHost = if (mcpBindAll) {
+            LocalMcpServer.getLocalIpv4Addresses().firstOrNull() ?: "0.0.0.0"
+        } else {
+            "127.0.0.1"
+        }
+        val endpointUrl = "http://$previewHost:${mcpPortText.ifBlank { "8765" }}/mcp"
+        Text("Endpoint: $endpointUrl", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+
+        OutlinedTextField(
+            value = mcpToken,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text("Bearer Token") },
+            visualTransformation = if (showMcpToken) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                IconButton(onClick = { showMcpToken = !showMcpToken }) {
+                    Icon(
+                        if (showMcpToken) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                        contentDescription = "Toggle token visibility"
+                    )
+                }
+            },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = {
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    val payload = "URL: $endpointUrl\nAuthorization: Bearer $mcpToken"
+                    cm.setPrimaryClip(ClipData.newPlainText("TypeAssist MCP Config", payload))
+                    Toast.makeText(context, "MCP config copied", Toast.LENGTH_SHORT).show()
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Copy Config")
+            }
+            OutlinedButton(
+                onClick = {
+                    val newToken = LocalMcpProtocol.generateSecureToken()
+                    mcpToken = newToken
+                    onSave(config.copy(mcpServerConfig = mcpCfg.copy(enabled = mcpEnabled, bindAllInterfaces = mcpBindAll, authToken = newToken)))
+                    Toast.makeText(context, "Token rotated", Toast.LENGTH_SHORT).show()
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Rotate Token")
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = {
+                val prefs = context.getSharedPreferences("GeminiConfig", Context.MODE_PRIVATE)
+                val snapshot = prefs.getString("mcp_rollback_config_json", null)
+                if (snapshot == null) {
+                    Toast.makeText(context, "No MCP snapshot available", Toast.LENGTH_SHORT).show()
+                } else {
+                    val restored = com.google.gson.Gson().fromJson(snapshot, AppConfig::class.java)
+                    prefs.edit().remove("mcp_rollback_config_json").apply()
+                    onSave(restored)
+                    Toast.makeText(context, "Previous config restored", Toast.LENGTH_SHORT).show()
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Rollback Last AI Change")
+        }
+    }
 
     Spacer(Modifier.height(16.dp))
     HorizontalDivider()
