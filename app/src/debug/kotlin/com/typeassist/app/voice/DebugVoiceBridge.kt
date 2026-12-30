@@ -35,6 +35,8 @@ internal object DebugVoiceBridge {
     private var screenReceiver: BroadcastReceiver? = null
     private var overlay: FloatingVoiceOverlay? = null
     private var controller: TinyAsrLiveController? = null
+    private var recordUndoStateFn: ((AccessibilityNodeInfo?, String, String) -> Unit)? = null
+    private var runAiCleanupFn: ((String, String, (Result<String>) -> Unit) -> Unit)? = null
 
     // Focus-gated overlay debounce
     private var focusCheckScheduled = false
@@ -61,6 +63,8 @@ internal object DebugVoiceBridge {
     private var detached: Boolean = false
     private var detachedNotified: Boolean = false
     private var writeGraceUntilMs: Long = 0L
+    private var isAiCleaning: Boolean = false
+    private var aiCleanupGeneration: Long = 0L
 
     // 4 Hz throttle for Live mode
     private var lastFieldWriteMs: Long = 0L
@@ -73,8 +77,14 @@ internal object DebugVoiceBridge {
     @Volatile
     private var suppressTriggersUntilMs: Long = 0L
 
-    fun onServiceConnected(service: AccessibilityService) {
+    fun onServiceConnected(
+        service: AccessibilityService,
+        recordUndoState: (AccessibilityNodeInfo?, String, String) -> Unit = { _, _, _ -> },
+        runAiCleanup: (String, String, (Result<String>) -> Unit) -> Unit = { _, _, _ -> }
+    ) {
         serviceRef = service
+        recordUndoStateFn = recordUndoState
+        runAiCleanupFn = runAiCleanup
         ensureImeFlagIfSupported(service)
         val prefs = service.getSharedPreferences(FloatingVoiceOverlay.PREFS_NAME, Context.MODE_PRIVATE)
         prefsRef = prefs
@@ -176,7 +186,9 @@ internal object DebugVoiceBridge {
         } else {
             mainHandler.removeCallbacks(focusCheckRunnable)
             focusCheckScheduled = false
-            if (activeMode != null || TinyAsrLiveController.isAnySessionActive()) {
+            if (activeMode != null || isAiCleaning || TinyAsrLiveController.isAnySessionActive()) {
+                aiCleanupGeneration += 1
+                isAiCleaning = false
                 controller?.cancel(reason = "floating_toggle_off")
             }
             resetTargetState()
@@ -197,7 +209,7 @@ internal object DebugVoiceBridge {
             overlay?.hide()
             return
         }
-        if (activeMode != null || TinyAsrLiveController.isAnySessionActive()) {
+        if (activeMode != null || isAiCleaning || TinyAsrLiveController.isAnySessionActive()) {
             overlay?.show()
             return
         }
@@ -233,7 +245,7 @@ internal object DebugVoiceBridge {
     }
 
     fun onAccessibilityEvent(service: AccessibilityService, event: AccessibilityEvent) {
-        if (isFloatingEnabled(service) && activeMode == null && !TinyAsrLiveController.isAnySessionActive()) {
+        if (isFloatingEnabled(service) && activeMode == null && !isAiCleaning && !TinyAsrLiveController.isAnySessionActive()) {
             when (event.eventType) {
                 AccessibilityEvent.TYPE_VIEW_FOCUSED -> {
                     mainHandler.removeCallbacks(focusCheckRunnable)
@@ -334,6 +346,8 @@ internal object DebugVoiceBridge {
         mainHandler.post {
             mainHandler.removeCallbacks(focusCheckRunnable)
             focusCheckScheduled = false
+            aiCleanupGeneration += 1
+            isAiCleaning = false
             controller?.cancel(reason = "service_interrupt")
             resetTargetState()
             overlay?.updateState(FloatingPillState.Idle)
@@ -345,6 +359,8 @@ internal object DebugVoiceBridge {
         mainHandler.removeCallbacks(flushLiveRunnable)
         mainHandler.removeCallbacks(focusCheckRunnable)
         focusCheckScheduled = false
+        aiCleanupGeneration += 1
+        isAiCleaning = false
         prefListener?.let { listener ->
             prefsRef?.unregisterOnSharedPreferenceChangeListener(listener)
         }
@@ -361,11 +377,14 @@ internal object DebugVoiceBridge {
         controller = null
         overlay?.hide()
         overlay = null
+        recordUndoStateFn = null
+        runAiCleanupFn = null
         resetTargetState()
         serviceRef = null
     }
 
     private fun handleLiveButtonTap() {
+        if (isAiCleaning) return
         if (activeMode == DictationMode.Live) {
             controller?.stop("overlay_live_stop")
             return
@@ -378,7 +397,7 @@ internal object DebugVoiceBridge {
     }
 
     private fun handleRecordButtonTap() {
-        if (activeMode != null || TinyAsrLiveController.isAnySessionActive()) {
+        if (activeMode != null || isAiCleaning || TinyAsrLiveController.isAnySessionActive()) {
             showToast("Another voice session is already running")
             return
         }
@@ -389,6 +408,17 @@ internal object DebugVoiceBridge {
         val mode = activeMode ?: return
         mainHandler.removeCallbacks(flushLiveRunnable)
         pendingLiveText = null
+        if (isAiCleaning) {
+            aiCleanupGeneration += 1
+            isAiCleaning = false
+            if (mode == DictationMode.Live && !detached) {
+                restoreOriginalFieldText()
+            }
+            resetTargetState()
+            overlay?.updateState(FloatingPillState.Idle)
+            refreshOverlayVisibility()
+            return
+        }
         if (mode == DictationMode.Live && !detached) {
             restoreOriginalFieldText()
         }
@@ -610,10 +640,55 @@ internal object DebugVoiceBridge {
             return
         }
 
+        val cleanupFn = runAiCleanupFn
+        val aiEnabled = service != null && TinyAsrDebugPrefs.isAiCleanupEnabled(service) && cleanupFn != null
+        if (aiEnabled && mode != null && (!detached || mode == DictationMode.Live)) {
+            if (mode == DictationMode.Live && !detached && targetNode != null) {
+                // Keep raw dictated text safely in field before starting async AI cleanup.
+                writeDictatedTextToTarget(finalDictated, isFinal = true)
+                if (activeMode == null) {
+                    return
+                }
+            }
+            isAiCleaning = true
+            val gen = ++aiCleanupGeneration
+            overlay?.updateState(FloatingPillState.AiCleaning)
+            val prompt = TinyAsrDebugPrefs.getAiCleanupPrompt(service)
+            cleanupFn(prompt, finalDictated) { result ->
+                mainHandler.post {
+                    if (gen != aiCleanupGeneration || activeMode != mode) return@post
+                    isAiCleaning = false
+                    val cleaned = result.getOrNull()?.trim().orEmpty()
+                    val textToUse = if (result.isSuccess && cleaned.isNotEmpty()) {
+                        cleaned
+                    } else {
+                        showToast("AI cleanup failed — kept raw transcript")
+                        finalDictated
+                    }
+                    finalizeDictationOutput(mode, textToUse)
+                    overlay?.updateState(FloatingPillState.Idle)
+                    resetTargetState()
+                    refreshOverlayVisibility()
+                }
+            }
+            return
+        }
+
+        finalizeDictationOutput(mode, finalDictated)
+        resetTargetState()
+        refreshOverlayVisibility()
+    }
+
+    private fun finalizeDictationOutput(mode: DictationMode?, finalDictated: String) {
+        val service = serviceRef
+        var insertedIntoTargetNode: AccessibilityNodeInfo? = null
+
         if (mode == DictationMode.Record) {
             if (!detached && targetNode != null) {
                 val ok = writeDictatedTextToTarget(finalDictated, isFinal = true, allowFallbackOnFail = false)
-                if (!ok && !detached && service != null) {
+                if (ok) {
+                    insertedIntoTargetNode = targetNode
+                } else if (!detached && service != null) {
                     insertWithFallback(service, finalDictated, targetNode, capturePackageName)
                 }
             } else if (!detached && targetNode == null && service != null) {
@@ -632,12 +707,16 @@ internal object DebugVoiceBridge {
                 }
                 showToast(msg)
             } else {
-                writeDictatedTextToTarget(finalDictated, isFinal = true)
+                val ok = writeDictatedTextToTarget(finalDictated, isFinal = true)
+                if (ok) {
+                    insertedIntoTargetNode = targetNode
+                }
             }
         }
 
-        resetTargetState()
-        refreshOverlayVisibility()
+        if (service != null && TinyAsrDebugPrefs.isVoiceHistoryEnabled(service)) {
+            recordUndoStateFn?.invoke(insertedIntoTargetNode, initialFullText, finalDictated)
+        }
     }
 
     private fun handleCancelled() {
@@ -826,6 +905,8 @@ internal object DebugVoiceBridge {
         if (activeMode != DictationMode.Live) return
         mainHandler.removeCallbacks(flushLiveRunnable)
         pendingLiveText = null
+        aiCleanupGeneration += 1
+        isAiCleaning = false
         controller?.cancel(notify = false, reason = "manual_edit")
         resetTargetState()
         overlay?.updateState(FloatingPillState.Idle)
@@ -870,6 +951,7 @@ internal object DebugVoiceBridge {
         pendingLiveText = null
         detached = false
         detachedNotified = false
+        isAiCleaning = false
     }
 
     private fun isUsableTarget(node: AccessibilityNodeInfo): Boolean {

@@ -56,6 +56,7 @@ class MyAccessibilityService : AccessibilityService() {
     private var lastNode: AccessibilityNodeInfo? = null
     private var originalTextCache: String = ""
     private var undoCacheTimestamp: Long = 0L
+    private var allowEmptyUndoCache: Boolean = false
 
     // -- Debounce --
     private val debounceHandler = Handler(Looper.getMainLooper())
@@ -75,7 +76,15 @@ class MyAccessibilityService : AccessibilityService() {
             isSnippetSelectionVisible = false 
         }
         startPersistentNotification()
-        DebugVoiceBridge.onServiceConnected(this)
+        DebugVoiceBridge.onServiceConnected(
+            service = this,
+            recordUndoState = { node, previousText, insertedText ->
+                recordVoiceUndoAndHistory(node, previousText, insertedText)
+            },
+            runAiCleanup = { prompt, rawText, callback ->
+                runVoiceAiCleanup(prompt, rawText, callback)
+            }
+        )
         Log.d(TAG, "Service Connected")
     }
 
@@ -517,13 +526,60 @@ class MyAccessibilityService : AccessibilityService() {
 
     private fun performUndo() {
         val timeSinceCache = System.currentTimeMillis() - undoCacheTimestamp
-        if (lastNode != null && originalTextCache.isNotEmpty() && timeSinceCache < 300000) {
+        val hasRestorableText = originalTextCache.isNotEmpty() || allowEmptyUndoCache
+        if (lastNode != null && hasRestorableText && timeSinceCache < 300000) {
             if (lastNode!!.refresh()) {
                 pasteText(lastNode!!, originalTextCache)
                 overlayManager.showToast("Undone!")
             }
         }
+        allowEmptyUndoCache = false
         overlayManager.hideUndoButton()
+    }
+
+    private fun recordVoiceUndoAndHistory(
+        node: AccessibilityNodeInfo?,
+        previousText: String,
+        insertedText: String
+    ) {
+        val prefs = getSharedPreferences("GeminiConfig", Context.MODE_PRIVATE)
+        val configJson = prefs.getString("config_json", null)
+        val config = configJson?.let {
+            runCatching { Gson().fromJson(it, AppConfig::class.java) }.getOrNull()
+        }
+        if (config?.isHistoryEnabled != false && insertedText.isNotBlank()) {
+            HistoryManager.add(insertedText)
+        }
+        if (node != null) {
+            originalTextCache = previousText
+            lastNode = node
+            undoCacheTimestamp = System.currentTimeMillis()
+            allowEmptyUndoCache = previousText.isEmpty()
+            if (config != null) {
+                overlayManager.showUndoButton(config)
+            }
+        }
+    }
+
+    private fun runVoiceAiCleanup(
+        prompt: String,
+        rawText: String,
+        callback: (Result<String>) -> Unit
+    ) {
+        val prefs = getSharedPreferences("GeminiConfig", Context.MODE_PRIVATE)
+        val configJson = prefs.getString("config_json", null)
+        if (configJson == null) {
+            callback(Result.failure(IllegalStateException("TypeAssist AI config not initialized")))
+            return
+        }
+        val config = runCatching { Gson().fromJson(configJson, AppConfig::class.java) }.getOrNull()
+        if (config == null) {
+            callback(Result.failure(IllegalStateException("Invalid TypeAssist AI config")))
+            return
+        }
+        performAICall(config, prompt, rawText) { result ->
+            callback(result.map { cleanAiText(it) })
+        }
     }
 
     private fun pasteText(node: AccessibilityNodeInfo, text: String) {

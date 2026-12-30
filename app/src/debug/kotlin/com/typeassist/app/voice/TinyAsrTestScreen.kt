@@ -94,6 +94,9 @@ fun TinyAsrTestScreen(onBack: () -> Unit) {
     var selectedLanguage by remember { mutableStateOf(TinyAsrDebugPrefs.getSelectedLanguage(context)) }
     var threadCount by remember { mutableIntStateOf(TinyAsrDebugPrefs.getThreadCount(context)) }
     var maxRecordingSec by remember { mutableIntStateOf(TinyAsrDebugPrefs.getMaxRecordingSeconds(context)) }
+    var voiceHistoryEnabled by remember { mutableStateOf(TinyAsrDebugPrefs.isVoiceHistoryEnabled(context)) }
+    var aiCleanupEnabled by remember { mutableStateOf(TinyAsrDebugPrefs.isAiCleanupEnabled(context)) }
+    var aiCleanupPrompt by remember { mutableStateOf(TinyAsrDebugPrefs.getAiCleanupPrompt(context)) }
     var availableLanguages by remember { mutableStateOf(listOf("en", "ru", "uk")) }
 
     var installedModels by remember { mutableStateOf<List<InstalledVoiceModel>>(emptyList()) }
@@ -414,6 +417,72 @@ fun TinyAsrTestScreen(onBack: () -> Unit) {
                                 label = { Text(label) }
                             )
                         }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Save to TypeAssist History & Undo",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Log final dictation to History and show Undo overlay",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = voiceHistoryEnabled,
+                            onCheckedChange = { checked ->
+                                voiceHistoryEnabled = checked
+                                TinyAsrDebugPrefs.setVoiceHistoryEnabled(context, checked)
+                            }
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "AI cleanup after dictation",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Post-process using TypeAssist's configured AI provider",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = aiCleanupEnabled,
+                            onCheckedChange = { checked ->
+                                aiCleanupEnabled = checked
+                                TinyAsrDebugPrefs.setAiCleanupEnabled(context, checked)
+                            }
+                        )
+                    }
+
+                    if (aiCleanupEnabled) {
+                        OutlinedTextField(
+                            value = aiCleanupPrompt,
+                            onValueChange = { updated ->
+                                aiCleanupPrompt = updated
+                                TinyAsrDebugPrefs.setAiCleanupPrompt(context, updated)
+                            },
+                            label = { Text("AI cleanup prompt") },
+                            minLines = 2,
+                            maxLines = 4,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
 
                     HorizontalDivider()

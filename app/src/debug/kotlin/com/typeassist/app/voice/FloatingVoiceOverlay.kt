@@ -21,7 +21,8 @@ internal enum class FloatingPillState {
     LiveListening,
     LiveFinishing,
     RecordListening,
-    RecordProcessing
+    RecordProcessing,
+    AiCleaning
 }
 
 internal class FloatingVoiceOverlay(
@@ -184,6 +185,10 @@ internal class FloatingVoiceOverlay(
             }
             FloatingPillState.RecordProcessing -> {
                 styleButton(btn1, "Processing…", 0xFFD97706.toInt(), false) {}
+                styleButton(btn2, "✕", 0xFFDC2626.toInt(), true) { onCancelClick() }
+            }
+            FloatingPillState.AiCleaning -> {
+                styleButton(btn1, "Polishing…", 0xFF0284C7.toInt(), false) {}
                 styleButton(btn2, "✕", 0xFFDC2626.toInt(), true) { onCancelClick() }
             }
         }
