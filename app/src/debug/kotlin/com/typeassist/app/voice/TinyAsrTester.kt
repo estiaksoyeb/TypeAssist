@@ -57,20 +57,24 @@ internal object TinyAsrTester {
                 vadFile.absolutePath,
                 pcm
             )
-            val parsed = gson.fromJson(rawJson, NativeTranscribeResponse::class.java)
-                ?: error("Failed to parse native response: $rawJson")
-
-            if (!parsed.ok) {
-                error(parsed.error ?: "Unknown native transcription error")
-            }
-
-            TinyAsrRunResult(
-                transcript = parsed.transcript.orEmpty(),
-                modelLoadMs = parsed.loadMs,
-                decodeMs = parsed.decodeMs,
-                audioDurationSec = audioDurationSec
-            )
+            parseTranscribeResult(rawJson, audioDurationSec)
         }
+    }
+
+    fun parseTranscribeResult(rawJson: String, audioDurationSec: Double): TinyAsrRunResult {
+        val parsed = gson.fromJson(rawJson, NativeTranscribeResponse::class.java)
+            ?: error("Failed to parse native response: $rawJson")
+
+        if (!parsed.ok) {
+            error(parsed.error ?: "Unknown native transcription error")
+        }
+
+        return TinyAsrRunResult(
+            transcript = parsed.transcript.orEmpty(),
+            modelLoadMs = parsed.loadMs,
+            decodeMs = parsed.decodeMs,
+            audioDurationSec = audioDurationSec
+        )
     }
 
     private fun ensureAssetCopied(context: Context, assetName: String, dest: File): File {

@@ -1,7 +1,9 @@
 package com.typeassist.app.voice
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -31,7 +33,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -64,6 +68,25 @@ fun TinyAsrTestScreen(onBack: () -> Unit) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
 
+    fun checkAccessibility(): Boolean {
+        val enabled = Settings.Secure.getString(
+            context.contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        )
+        return enabled?.contains("${context.packageName}/com.typeassist.app.service.MyAccessibilityService") == true
+    }
+
+    fun checkMicPermission(): Boolean {
+        return ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    var floatingEnabled by remember { mutableStateOf(DebugVoiceBridge.isFloatingEnabled(context)) }
+    var isAccessibilityOn by remember { mutableStateOf(checkAccessibility()) }
+    var hasMicPermission by remember { mutableStateOf(checkMicPermission()) }
+
     var liveText by remember { mutableStateOf("") }
     var liveStatus by remember { mutableStateOf(LiveDictationStatus.Idle) }
     var liveCycles by remember { mutableIntStateOf(0) }
@@ -74,6 +97,7 @@ fun TinyAsrTestScreen(onBack: () -> Unit) {
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     val latestLiveText by rememberUpdatedState(liveText)
+    var startAfterPermission by remember { mutableStateOf(false) }
 
     val controller = remember(context.applicationContext) {
         TinyAsrLiveController(
@@ -92,9 +116,14 @@ fun TinyAsrTestScreen(onBack: () -> Unit) {
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
+        hasMicPermission = granted
+        val shouldStart = startAfterPermission
+        startAfterPermission = false
         if (granted) {
             errorMessage = null
-            controller.start(latestLiveText)
+            if (shouldStart && !controller.start(latestLiveText, DictationMode.Live)) {
+                errorMessage = "Another voice session is already running"
+            }
         } else {
             errorMessage = "Microphone permission denied. Grant RECORD_AUDIO permission to dictate."
         }
@@ -102,7 +131,11 @@ fun TinyAsrTestScreen(onBack: () -> Unit) {
 
     DisposableEffect(lifecycleOwner, controller) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) {
+            if (event == Lifecycle.Event.ON_RESUME) {
+                isAccessibilityOn = checkAccessibility()
+                hasMicPermission = checkMicPermission()
+                floatingEnabled = DebugVoiceBridge.isFloatingEnabled(context)
+            } else if (event == Lifecycle.Event.ON_STOP) {
                 controller.stop()
             }
         }
@@ -143,6 +176,87 @@ fun TinyAsrTestScreen(onBack: () -> Unit) {
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                )
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Floating Voice Buttons",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Show Live & Record overlay in other apps",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = floatingEnabled,
+                            onCheckedChange = { checked ->
+                                floatingEnabled = checked
+                                DebugVoiceBridge.setFloatingEnabled(context, checked)
+                            }
+                        )
+                    }
+
+                    if (!isAccessibilityOn || !hasMicPermission) {
+                        HorizontalDivider()
+                        if (!isAccessibilityOn) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Accessibility Service is off",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = {
+                                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                                }) {
+                                    Text("Enable")
+                                }
+                            }
+                        }
+                        if (!hasMicPermission) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Microphone permission is off",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = {
+                                    startAfterPermission = false
+                                    permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                }) {
+                                    Text("Grant")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             Text(
                 text = "Live Voice Typing (TinyASR session, en)",
                 style = MaterialTheme.typography.titleMedium,
@@ -165,6 +279,7 @@ fun TinyAsrTestScreen(onBack: () -> Unit) {
                 LiveDictationStatus.Loading -> "Loading…"
                 LiveDictationStatus.Listening -> "Listening"
                 LiveDictationStatus.Finishing -> "Finishing…"
+                LiveDictationStatus.Processing -> "Processing…"
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -177,7 +292,9 @@ fun TinyAsrTestScreen(onBack: () -> Unit) {
                     fontWeight = FontWeight.SemiBold,
                     color = when (liveStatus) {
                         LiveDictationStatus.Listening -> MaterialTheme.colorScheme.primary
-                        LiveDictationStatus.Loading, LiveDictationStatus.Finishing -> MaterialTheme.colorScheme.tertiary
+                        LiveDictationStatus.Loading,
+                        LiveDictationStatus.Finishing,
+                        LiveDictationStatus.Processing -> MaterialTheme.colorScheme.tertiary
                         LiveDictationStatus.Idle -> MaterialTheme.colorScheme.onSurfaceVariant
                     }
                 )
@@ -195,29 +312,30 @@ fun TinyAsrTestScreen(onBack: () -> Unit) {
                     when (liveStatus) {
                         LiveDictationStatus.Idle -> {
                             errorMessage = null
-                            val hasPerm = ContextCompat.checkSelfPermission(
-                                context,
-                                Manifest.permission.RECORD_AUDIO
-                            ) == PackageManager.PERMISSION_GRANTED
-                            if (hasPerm) {
-                                controller.start(liveText)
+                            if (checkMicPermission()) {
+                                if (!controller.start(liveText, DictationMode.Live)) {
+                                    errorMessage = "Another voice session is already running"
+                                }
                             } else {
+                                startAfterPermission = true
                                 permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                             }
                         }
                         LiveDictationStatus.Loading, LiveDictationStatus.Listening -> {
                             controller.stop()
                         }
-                        LiveDictationStatus.Finishing -> Unit
+                        LiveDictationStatus.Finishing, LiveDictationStatus.Processing -> Unit
                     }
                 },
-                enabled = !isWavRunning && liveStatus != LiveDictationStatus.Finishing,
+                enabled = !isWavRunning &&
+                    liveStatus != LiveDictationStatus.Finishing &&
+                    liveStatus != LiveDictationStatus.Processing,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 when (liveStatus) {
                     LiveDictationStatus.Idle -> Text("Start")
                     LiveDictationStatus.Loading, LiveDictationStatus.Listening -> Text("Stop")
-                    LiveDictationStatus.Finishing -> {
+                    LiveDictationStatus.Finishing, LiveDictationStatus.Processing -> {
                         CircularProgressIndicator(
                             modifier = Modifier.size(18.dp),
                             strokeWidth = 2.dp
@@ -264,7 +382,7 @@ fun TinyAsrTestScreen(onBack: () -> Unit) {
 
             OutlinedButton(
                 onClick = {
-                    if (isWavRunning || isDictating) return@OutlinedButton
+                    if (isWavRunning || isDictating || TinyAsrLiveController.isAnySessionActive()) return@OutlinedButton
                     isWavRunning = true
                     errorMessage = null
                     scope.launch {

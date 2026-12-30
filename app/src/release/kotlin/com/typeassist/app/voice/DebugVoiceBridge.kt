@@ -6,7 +6,7 @@ import android.view.accessibility.AccessibilityEvent
 internal object DebugVoiceBridge {
     fun onServiceConnected(service: AccessibilityService) {}
     fun onAccessibilityEvent(service: AccessibilityService, event: AccessibilityEvent) {}
-    fun isSuppressingTriggers(): Boolean = false
+    fun shouldIgnoreTextEvent(currentText: String): Boolean = false
     fun onInterrupt() {}
     fun onDestroy(service: AccessibilityService) {}
 }

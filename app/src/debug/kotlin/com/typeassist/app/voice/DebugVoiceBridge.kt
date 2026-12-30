@@ -1,140 +1,539 @@
 package com.typeassist.app.voice
 
+import android.Manifest
 import android.accessibilityservice.AccessibilityService
-import android.annotation.SuppressLint
-import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import android.media.AudioFormat
-import android.media.AudioRecord
-import android.media.MediaRecorder
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.os.Build
-import android.util.Log
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
-import kotlin.math.sqrt
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Toast
+import androidx.core.content.ContextCompat
 
 internal object DebugVoiceBridge {
-    private const val TAG = "BgMicProbe"
-    private const val ACTION_TEST_BG_MIC = "com.typeassist.app.debug.TEST_BG_MIC"
+    private val mainHandler = Handler(Looper.getMainLooper())
 
-    private var receiver: BroadcastReceiver? = null
+    private var serviceRef: AccessibilityService? = null
+    private var prefsRef: SharedPreferences? = null
+    private var prefListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+    private var overlay: FloatingVoiceOverlay? = null
+    private var controller: TinyAsrLiveController? = null
+
+    // Active dictation session state (main thread only)
+    private var activeMode: DictationMode? = null
+    private var targetNode: AccessibilityNodeInfo? = null
+    private var initialFullText: String = ""
+    private var initialSelStart: Int = 0
+    private var initialSelEnd: Int = 0
+    private var prefixBeforeCursor: String = ""
+    private var suffixAfterCursor: String = ""
+    private var lastWrittenText: String = ""
+    private var previousWrittenText: String = ""
+    private var latestDictatedText: String = ""
+    private var detached: Boolean = false
+    private var detachedNotified: Boolean = false
+    private var writeGraceUntilMs: Long = 0L
+
+    // 4 Hz throttle for Live mode
+    private var lastFieldWriteMs: Long = 0L
+    private var pendingLiveText: String? = null
+    private val flushLiveRunnable = Runnable { flushThrottledLiveWrite() }
+
+    // Trigger suppression for dictated text
+    @Volatile
+    private var expectedProgrammaticText: String? = null
+    @Volatile
+    private var suppressTriggersUntilMs: Long = 0L
 
     fun onServiceConnected(service: AccessibilityService) {
-        if (receiver != null) return
-        val r = object : BroadcastReceiver() {
-            override fun onReceive(context: Context?, intent: Intent?) {
-                if (intent?.action == ACTION_TEST_BG_MIC) {
-                    runMicProbe(service)
-                }
+        serviceRef = service
+        val prefs = service.getSharedPreferences(FloatingVoiceOverlay.PREFS_NAME, Context.MODE_PRIVATE)
+        prefsRef = prefs
+
+        val ctrl = TinyAsrLiveController(
+            appContext = service.applicationContext,
+            onStatusChanged = { status -> handleStatusChanged(status) },
+            onTextChanged = { text -> handleTextChanged(text) },
+            onError = { msg -> handleError(msg) },
+            onCompleted = { finalText -> handleCompleted(finalText) },
+            onCancelled = { handleCancelled() }
+        )
+        controller = ctrl
+
+        overlay = FloatingVoiceOverlay(
+            context = service,
+            onLiveClick = { handleLiveButtonTap() },
+            onRecordClick = { handleRecordButtonTap() },
+            onRecordConfirmClick = { controller?.stop() },
+            onCancelClick = { handleCancelTap() }
+        )
+
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
+            if (key == FloatingVoiceOverlay.KEY_FLOATING_ENABLED) {
+                val enabled = sp.getBoolean(FloatingVoiceOverlay.KEY_FLOATING_ENABLED, false)
+                mainHandler.post { applyFloatingEnabled(enabled) }
             }
         }
-        val filter = IntentFilter(ACTION_TEST_BG_MIC)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            service.registerReceiver(r, filter, Context.RECEIVER_EXPORTED)
-        } else {
-            @Suppress("UnspecifiedRegisterReceiverFlag")
-            service.registerReceiver(r, filter)
+        prefListener = listener
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+
+        val initialEnabled = prefs.getBoolean(FloatingVoiceOverlay.KEY_FLOATING_ENABLED, false)
+        mainHandler.post { applyFloatingEnabled(initialEnabled) }
+    }
+
+    fun isFloatingEnabled(context: Context): Boolean {
+        return context.getSharedPreferences(FloatingVoiceOverlay.PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(FloatingVoiceOverlay.KEY_FLOATING_ENABLED, false)
+    }
+
+    fun setFloatingEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(FloatingVoiceOverlay.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(FloatingVoiceOverlay.KEY_FLOATING_ENABLED, enabled)
+            .apply()
+        mainHandler.post {
+            if (serviceRef != null) {
+                applyFloatingEnabled(enabled)
+            }
         }
-        receiver = r
-        Log.i(TAG, "DebugVoiceBridge connected; probe receiver registered")
+    }
+
+    private fun applyFloatingEnabled(enabled: Boolean) {
+        if (enabled) {
+            overlay?.show()
+        } else {
+            if (activeMode != null || TinyAsrLiveController.isAnySessionActive()) {
+                controller?.cancel()
+            }
+            resetTargetState()
+            overlay?.updateState(FloatingPillState.Idle)
+            overlay?.hide()
+        }
     }
 
     fun onAccessibilityEvent(service: AccessibilityService, event: AccessibilityEvent) {
-        // Probe stage: nothing yet
-    }
+        val mode = activeMode ?: return
+        if (detached) return
 
-    fun isSuppressingTriggers(): Boolean = false
-
-    fun onInterrupt() {}
-
-    fun onDestroy(service: AccessibilityService) {
-        receiver?.let {
-            try {
-                service.unregisterReceiver(it)
-            } catch (_: Throwable) {
+        when (event.eventType) {
+            AccessibilityEvent.TYPE_VIEW_FOCUSED,
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+                mainHandler.post {
+                    if (activeMode == null || detached) return@post
+                    val currentFocus = service.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                    if (currentFocus == null || currentFocus != targetNode || !isUsableTarget(currentFocus)) {
+                        detachToClipboard(
+                            showToastMsg = if (mode == DictationMode.Live) {
+                                "Field switched — transcript copied to clipboard"
+                            } else {
+                                null
+                            }
+                        )
+                    }
+                }
+            }
+            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> {
+                if (event.addedCount == 0 && event.removedCount == 0) return
+                val eventText = event.text.joinToString("")
+                val now = SystemClock.uptimeMillis()
+                if (now <= suppressTriggersUntilMs &&
+                    (eventText == expectedProgrammaticText || eventText == lastWrittenText)
+                ) {
+                    return
+                }
+                mainHandler.post {
+                    if (activeMode == null || detached) return@post
+                    val node = targetNode ?: return@post
+                    val source = event.source
+                    if (source != null && source != node) return@post
+                    node.refresh()
+                    val actual = readActualNodeText(node)
+                    if (actual != lastWrittenText && actual != previousWrittenText && now > writeGraceUntilMs) {
+                        detachToClipboard(
+                            showToastMsg = if (mode == DictationMode.Live) {
+                                "Field edited — transcript copied to clipboard"
+                            } else {
+                                null
+                            }
+                        )
+                    }
+                }
             }
         }
-        receiver = null
     }
 
-    @SuppressLint("MissingPermission")
-    private fun runMicProbe(service: AccessibilityService) {
-        Thread({
-            val fgPkg = service.rootInActiveWindow?.packageName?.toString() ?: "unknown"
-            val sampleRate = 16_000
-            val chunkSamples = 1600
-            val minBuf = AudioRecord.getMinBufferSize(
-                sampleRate,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT
-            )
-            val bufBytes = maxOf(minBuf, chunkSamples * 2 * 4)
-            var ar: AudioRecord? = null
-            try {
-                ar = AudioRecord(
-                    MediaRecorder.AudioSource.VOICE_RECOGNITION,
-                    sampleRate,
-                    AudioFormat.CHANNEL_IN_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT,
-                    bufBytes
-                )
-                if (ar.state != AudioRecord.STATE_INITIALIZED) {
-                    Log.e(TAG, "fg=$fgPkg AudioRecord init failed state=${ar.state}")
-                    return@Thread
-                }
-                ar.startRecording()
-                if (ar.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
-                    Log.e(TAG, "fg=$fgPkg AudioRecord startRecording failed state=${ar.recordingState}")
-                    return@Thread
-                }
-
-                val buf = ShortArray(chunkSamples)
-                var totalSamples = 0
-                var nonZero = 0
-                var minVal = Int.MAX_VALUE
-                var maxVal = Int.MIN_VALUE
-                var sumSq = 0.0
-                var silencedAny = false
-
-                for (i in 0 until 15) {
-                    val n = ar.read(buf, 0, chunkSamples, AudioRecord.READ_BLOCKING)
-                    if (n <= 0) {
-                        Log.e(TAG, "fg=$fgPkg read chunk $i returned $n")
-                        break
-                    }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        val cfg = ar.activeRecordingConfiguration
-                        if (cfg?.isClientSilenced == true) {
-                            silencedAny = true
-                        }
-                    }
-                    totalSamples += n
-                    for (k in 0 until n) {
-                        val s = buf[k].toInt()
-                        if (s != 0) nonZero++
-                        if (s < minVal) minVal = s
-                        if (s > maxVal) maxVal = s
-                        sumSq += s.toDouble() * s.toDouble()
-                    }
-                }
-                val rms = if (totalSamples > 0) sqrt(sumSq / totalSamples) else 0.0
-                Log.i(
-                    TAG,
-                    "RESULT fg=$fgPkg samples=$totalSamples nonZero=$nonZero min=$minVal max=$maxVal rms=${"%.2f".format(rms)} clientSilenced=$silencedAny"
-                )
-            } catch (t: Throwable) {
-                Log.e(TAG, "fg=$fgPkg exception: ${t.message}", t)
-            } finally {
-                try {
-                    if (ar?.recordingState == AudioRecord.RECORDSTATE_RECORDING) ar.stop()
-                } catch (_: Throwable) {
-                }
-                try {
-                    ar?.release()
-                } catch (_: Throwable) {
-                }
+    fun shouldIgnoreTextEvent(currentText: String): Boolean {
+        val now = SystemClock.uptimeMillis()
+        if (now <= suppressTriggersUntilMs) {
+            val expected = expectedProgrammaticText
+            if (expected == null || currentText == expected || currentText == lastWrittenText) {
+                return true
             }
-        }, "BgMicProbe").start()
+        }
+        return false
     }
+
+    fun onInterrupt() {
+        mainHandler.post {
+            controller?.cancel()
+            resetTargetState()
+            overlay?.updateState(FloatingPillState.Idle)
+            overlay?.hide()
+        }
+    }
+
+    fun onDestroy(service: AccessibilityService) {
+        mainHandler.removeCallbacks(flushLiveRunnable)
+        prefListener?.let { listener ->
+            prefsRef?.unregisterOnSharedPreferenceChangeListener(listener)
+        }
+        prefListener = null
+        prefsRef = null
+        controller?.cancel()
+        controller = null
+        overlay?.hide()
+        overlay = null
+        resetTargetState()
+        serviceRef = null
+    }
+
+    private fun handleLiveButtonTap() {
+        if (activeMode == DictationMode.Live) {
+            controller?.stop()
+            return
+        }
+        if (activeMode != null || TinyAsrLiveController.isAnySessionActive()) {
+            showToast("Another voice session is already running")
+            return
+        }
+        startDictation(DictationMode.Live)
+    }
+
+    private fun handleRecordButtonTap() {
+        if (activeMode != null || TinyAsrLiveController.isAnySessionActive()) {
+            showToast("Another voice session is already running")
+            return
+        }
+        startDictation(DictationMode.Record)
+    }
+
+    private fun handleCancelTap() {
+        val mode = activeMode ?: return
+        mainHandler.removeCallbacks(flushLiveRunnable)
+        pendingLiveText = null
+        if (mode == DictationMode.Live && !detached) {
+            restoreOriginalFieldText()
+        }
+        controller?.cancel()
+    }
+
+    private fun startDictation(mode: DictationMode) {
+        val service = serviceRef ?: return
+        val hasMic = ContextCompat.checkSelfPermission(
+            service,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!hasMic) {
+            showToast("Microphone permission off — grant it on TinyASR Test screen")
+            return
+        }
+
+        captureTargetNode(service)
+        activeMode = mode
+        latestDictatedText = ""
+        pendingLiveText = null
+        lastFieldWriteMs = 0L
+
+        val started = controller?.start("", mode) == true
+        if (!started) {
+            resetTargetState()
+            showToast("Another voice session is already running")
+        }
+    }
+
+    private fun captureTargetNode(service: AccessibilityService) {
+        val root = service.rootInActiveWindow
+        val focused = root?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        if (focused == null || !isUsableTarget(focused)) {
+            targetNode = null
+            initialFullText = ""
+            initialSelStart = 0
+            initialSelEnd = 0
+            prefixBeforeCursor = ""
+            suffixAfterCursor = ""
+            lastWrittenText = ""
+            previousWrittenText = ""
+            detached = true
+            detachedNotified = false
+            return
+        }
+
+        val fullText = readActualNodeText(focused)
+        val len = fullText.length
+        val rawStart = focused.textSelectionStart
+        val rawEnd = focused.textSelectionEnd
+        val (selStart, selEnd) = if (rawStart >= 0 && rawEnd >= 0) {
+            minOf(rawStart, rawEnd).coerceIn(0, len) to maxOf(rawStart, rawEnd).coerceIn(0, len)
+        } else {
+            len to len
+        }
+
+        targetNode = focused
+        initialFullText = fullText
+        initialSelStart = selStart
+        initialSelEnd = selEnd
+        prefixBeforeCursor = fullText.substring(0, selStart)
+        suffixAfterCursor = fullText.substring(selEnd)
+        lastWrittenText = fullText
+        previousWrittenText = fullText
+        detached = false
+        detachedNotified = false
+    }
+
+    private fun handleStatusChanged(status: LiveDictationStatus) {
+        val mode = activeMode
+        val pillState = when (status) {
+            LiveDictationStatus.Idle -> FloatingPillState.Idle
+            LiveDictationStatus.Loading -> {
+                if (mode == DictationMode.Record) FloatingPillState.RecordListening else FloatingPillState.LiveLoading
+            }
+            LiveDictationStatus.Listening -> {
+                if (mode == DictationMode.Record) FloatingPillState.RecordListening else FloatingPillState.LiveListening
+            }
+            LiveDictationStatus.Finishing -> FloatingPillState.LiveFinishing
+            LiveDictationStatus.Processing -> FloatingPillState.RecordProcessing
+        }
+        overlay?.updateState(pillState)
+    }
+
+    private fun handleTextChanged(dictated: String) {
+        if (activeMode != DictationMode.Live) return
+        latestDictatedText = dictated
+        if (detached) return
+
+        pendingLiveText = dictated
+        val now = SystemClock.uptimeMillis()
+        val elapsed = now - lastFieldWriteMs
+        if (elapsed >= LIVE_WRITE_INTERVAL_MS) {
+            mainHandler.removeCallbacks(flushLiveRunnable)
+            flushThrottledLiveWrite()
+        } else {
+            mainHandler.removeCallbacks(flushLiveRunnable)
+            mainHandler.postDelayed(flushLiveRunnable, LIVE_WRITE_INTERVAL_MS - elapsed)
+        }
+    }
+
+    private fun flushThrottledLiveWrite() {
+        val text = pendingLiveText ?: return
+        pendingLiveText = null
+        if (activeMode != DictationMode.Live || detached) return
+        lastFieldWriteMs = SystemClock.uptimeMillis()
+        writeDictatedTextToTarget(text, isFinal = false)
+    }
+
+    private fun handleCompleted(finalDictated: String) {
+        val mode = activeMode
+        mainHandler.removeCallbacks(flushLiveRunnable)
+        pendingLiveText = null
+        latestDictatedText = finalDictated
+
+        if (finalDictated.isBlank()) {
+            if (mode == DictationMode.Record) {
+                showToast("No speech detected")
+            }
+            resetTargetState()
+            return
+        }
+
+        if (detached || targetNode == null) {
+            copyToClipboard(finalDictated)
+            val msg = if (targetNode == null) {
+                "No editable field — copied transcript to clipboard"
+            } else {
+                "Transcript copied to clipboard"
+            }
+            showToast(msg)
+        } else {
+            writeDictatedTextToTarget(finalDictated, isFinal = true)
+        }
+        resetTargetState()
+    }
+
+    private fun handleCancelled() {
+        mainHandler.removeCallbacks(flushLiveRunnable)
+        pendingLiveText = null
+        resetTargetState()
+    }
+
+    private fun handleError(message: String) {
+        mainHandler.removeCallbacks(flushLiveRunnable)
+        pendingLiveText = null
+        showToast(message)
+        resetTargetState()
+    }
+
+    private fun writeDictatedTextToTarget(dictated: String, isFinal: Boolean) {
+        val service = serviceRef ?: return
+        val node = targetNode
+        if (node == null || !node.refresh() || !isUsableTarget(node)) {
+            detachToClipboard("No editable field — copied transcript to clipboard", dictated)
+            return
+        }
+
+        val currentFocus = service.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        if (currentFocus == null || currentFocus != node || !isUsableTarget(currentFocus)) {
+            detachToClipboard("Field switched — transcript copied to clipboard", dictated)
+            return
+        }
+
+        val now = SystemClock.uptimeMillis()
+        val actualNow = readActualNodeText(node)
+        if (now > writeGraceUntilMs && actualNow != lastWrittenText) {
+            detachToClipboard("Field edited — transcript copied to clipboard", dictated)
+            return
+        }
+
+        val (newFullText, cursorPos) = composeInsertion(prefixBeforeCursor, dictated, suffixAfterCursor)
+        if (newFullText == lastWrittenText && !isFinal) {
+            return
+        }
+
+        previousWrittenText = lastWrittenText
+        expectedProgrammaticText = newFullText
+        suppressTriggersUntilMs = now + TRIGGER_SUPPRESS_MS
+        writeGraceUntilMs = now + WRITE_GRACE_MS
+
+        val setArgs = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, newFullText)
+        }
+        val ok = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, setArgs)
+        if (!ok) {
+            detachToClipboard("Couldn't insert text — copied to clipboard", dictated)
+            return
+        }
+
+        lastWrittenText = newFullText
+        val selArgs = Bundle().apply {
+            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, cursorPos)
+            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, cursorPos)
+        }
+        node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selArgs)
+    }
+
+    private fun restoreOriginalFieldText() {
+        val service = serviceRef ?: return
+        val node = targetNode ?: return
+        if (!node.refresh() || !isUsableTarget(node)) return
+        val currentFocus = service.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        if (currentFocus == null || currentFocus != node) return
+
+        val now = SystemClock.uptimeMillis()
+        expectedProgrammaticText = initialFullText
+        suppressTriggersUntilMs = now + TRIGGER_SUPPRESS_MS
+        writeGraceUntilMs = now + WRITE_GRACE_MS
+
+        val setArgs = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, initialFullText)
+        }
+        if (node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, setArgs)) {
+            val selArgs = Bundle().apply {
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, initialSelStart)
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, initialSelEnd)
+            }
+            node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selArgs)
+        }
+    }
+
+    private fun detachToClipboard(showToastMsg: String?, overrideText: String? = null) {
+        if (detached) return
+        detached = true
+        mainHandler.removeCallbacks(flushLiveRunnable)
+        pendingLiveText = null
+        val textToCopy = (overrideText ?: latestDictatedText).trim()
+        if (textToCopy.isNotEmpty()) {
+            copyToClipboard(textToCopy)
+            if (!detachedNotified && showToastMsg != null) {
+                detachedNotified = true
+                showToast(showToastMsg)
+            }
+        } else if (!detachedNotified && showToastMsg != null && activeMode == DictationMode.Live) {
+            detachedNotified = true
+            showToast(showToastMsg)
+        }
+    }
+
+    private fun resetTargetState() {
+        mainHandler.removeCallbacks(flushLiveRunnable)
+        activeMode = null
+        targetNode = null
+        initialFullText = ""
+        initialSelStart = 0
+        initialSelEnd = 0
+        prefixBeforeCursor = ""
+        suffixAfterCursor = ""
+        lastWrittenText = ""
+        previousWrittenText = ""
+        latestDictatedText = ""
+        pendingLiveText = null
+        detached = false
+        detachedNotified = false
+    }
+
+    private fun isUsableTarget(node: AccessibilityNodeInfo): Boolean {
+        return node.isEditable && !node.isPassword
+    }
+
+    private fun readActualNodeText(node: AccessibilityNodeInfo): String {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && node.isShowingHintText) {
+            return ""
+        }
+        return node.text?.toString() ?: ""
+    }
+
+    private fun composeInsertion(
+        prefix: String,
+        dictated: String,
+        suffix: String
+    ): Pair<String, Int> {
+        if (dictated.isEmpty()) {
+            return (prefix + suffix) to prefix.length
+        }
+        val leading = if (prefix.isNotEmpty() && !prefix.last().isWhitespace() && !dictated.first().isWhitespace()) {
+            " "
+        } else {
+            ""
+        }
+        val trailing = if (suffix.isNotEmpty() && !dictated.last().isWhitespace() && !suffix.first().isWhitespace()) {
+            " "
+        } else {
+            ""
+        }
+        val full = prefix + leading + dictated + trailing + suffix
+        val cursor = prefix.length + leading.length + dictated.length
+        return full to cursor
+    }
+
+    private fun copyToClipboard(text: String) {
+        val service = serviceRef ?: return
+        val clipboard = service.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("TypeAssist Voice Dictation", text))
+    }
+
+    private fun showToast(message: String) {
+        val service = serviceRef ?: return
+        mainHandler.post {
+            Toast.makeText(service, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private const val LIVE_WRITE_INTERVAL_MS = 250L
+    private const val TRIGGER_SUPPRESS_MS = 800L
+    private const val WRITE_GRACE_MS = 350L
 }

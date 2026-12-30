@@ -141,14 +141,18 @@ class MyAccessibilityService : AccessibilityService() {
             if (event.addedCount == 0 && event.removedCount == 0) return
 
             Log.d(TAG, "Event: TYPE_VIEW_TEXT_CHANGED | added: ${event.addedCount} | removed: ${event.removedCount} | text: ${event.text}")
-            
-            debounceHandler.removeCallbacksAndMessages(null)
 
             val inputNode = event.source ?: rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return
             var currentText = inputNode.text?.toString() ?: ""
             if (currentText.isEmpty() && event.text.isNotEmpty()) {
                 currentText = event.text.joinToString("")
             }
+            if (DebugVoiceBridge.shouldIgnoreTextEvent(currentText)) {
+                debounceHandler.removeCallbacksAndMessages(null)
+                return
+            }
+
+            debounceHandler.removeCallbacksAndMessages(null)
             Log.d(TAG, "Current Text: '$currentText'")
 
             val prefs = getSharedPreferences("GeminiConfig", Context.MODE_PRIVATE)
