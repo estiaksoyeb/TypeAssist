@@ -85,7 +85,8 @@ internal object DebugVoiceBridge {
             onTextChanged = { text -> handleTextChanged(text) },
             onError = { msg -> handleError(msg) },
             onCompleted = { finalText -> handleCompleted(finalText) },
-            onCancelled = { handleCancelled() }
+            onCancelled = { handleCancelled() },
+            onMaxDurationReached = { showToast("Max recording limit reached — finishing") }
         )
         controller = ctrl
 

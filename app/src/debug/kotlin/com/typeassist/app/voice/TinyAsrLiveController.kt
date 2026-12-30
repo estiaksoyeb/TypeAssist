@@ -32,7 +32,8 @@ internal class TinyAsrLiveController(
     private val onTextChanged: (String) -> Unit,
     private val onError: (String) -> Unit,
     private val onCompleted: (String) -> Unit = {},
-    private val onCancelled: () -> Unit = {}
+    private val onCancelled: () -> Unit = {},
+    private val onMaxDurationReached: () -> Unit = {}
 ) {
     private sealed interface QueueItem {
         class Audio(val pcm: FloatArray) : QueueItem
@@ -56,7 +57,8 @@ internal class TinyAsrLiveController(
         mode: DictationMode = DictationMode.Live,
         language: String = TinyAsrDebugPrefs.getSelectedLanguage(appContext),
         threads: Int = TinyAsrDebugPrefs.getThreadCount(appContext),
-        paraPath: String? = TinyAsrTester.resolveParaFile(appContext)?.absolutePath
+        paraPath: String? = TinyAsrTester.resolveParaFile(appContext)?.absolutePath,
+        maxDurationSec: Int = TinyAsrDebugPrefs.getMaxRecordingSeconds(appContext)
     ): Boolean {
         if (!globalBusy.compareAndSet(false, true)) {
             return false
@@ -70,8 +72,9 @@ internal class TinyAsrLiveController(
         }
 
         val resolvedLang = language.trim().ifEmpty { TinyAsrDebugPrefs.DEFAULT_LANGUAGE }
+        val maxSamples = computeMaxSamples(maxDurationSec, TinyAsrTester.SAMPLE_RATE_HZ)
         val runId = currentRunId.incrementAndGet()
-        Log.i(TAG, "start runId=$runId mode=$mode lang=$resolvedLang threads=$threads")
+        Log.i(TAG, "start runId=$runId mode=$mode lang=$resolvedLang threads=$threads maxSec=$maxDurationSec")
         activeBusyRelease = releaseBusyOnce
         activeModeRef.set(mode)
         stopRequested.set(false)
@@ -85,10 +88,10 @@ internal class TinyAsrLiveController(
             synchronized(nativeSessionLock) {
                 when (mode) {
                     DictationMode.Live -> runLiveSessionLoop(
-                        existingText, resolvedLang, threads, paraPath, runId, releaseBusyOnce
+                        existingText, resolvedLang, threads, paraPath, maxSamples, runId, releaseBusyOnce
                     )
                     DictationMode.Record -> runRecordAndTranscribeLoop(
-                        existingText, resolvedLang, threads, paraPath, runId, releaseBusyOnce
+                        existingText, resolvedLang, threads, paraPath, maxSamples, runId, releaseBusyOnce
                     )
                 }
             }
@@ -153,6 +156,7 @@ internal class TinyAsrLiveController(
         language: String,
         threads: Int,
         paraPath: String?,
+        maxSamples: Long,
         runId: Long,
         releaseBusyOnce: () -> Unit
     ) {
@@ -186,7 +190,7 @@ internal class TinyAsrLiveController(
 
             capturing.set(true)
             audioThread = Thread({
-                runAudioCaptureLoop(queue, runId)
+                runAudioCaptureLoop(queue, runId, maxSamples)
             }, "TinyAsrAudioThread").also { it.start() }
 
             while (true) {
@@ -238,6 +242,7 @@ internal class TinyAsrLiveController(
         language: String,
         threads: Int,
         paraPath: String?,
+        maxSamples: Long,
         runId: Long,
         releaseBusyOnce: () -> Unit
     ) {
@@ -254,7 +259,7 @@ internal class TinyAsrLiveController(
 
             capturing.set(true)
             audioThread = Thread({
-                runAudioCaptureLoop(queue, runId)
+                runAudioCaptureLoop(queue, runId, maxSamples)
             }, "TinyAsrAudioThread").also { it.start() }
 
             while (true) {
@@ -356,7 +361,11 @@ internal class TinyAsrLiveController(
     }
 
     @SuppressLint("MissingPermission")
-    private fun runAudioCaptureLoop(queue: LinkedBlockingQueue<QueueItem>, runId: Long) {
+    private fun runAudioCaptureLoop(
+        queue: LinkedBlockingQueue<QueueItem>,
+        runId: Long,
+        maxSamples: Long
+    ) {
         val sampleRate = TinyAsrTester.SAMPLE_RATE_HZ
         val chunkSamples = sampleRate / 10 // 1600 samples = 100 ms at 16 kHz
         val minBufBytes = AudioRecord.getMinBufferSize(
@@ -394,6 +403,7 @@ internal class TinyAsrLiveController(
             }
 
             val shortBuf = ShortArray(chunkSamples)
+            var capturedSamples = 0L
             while (capturing.get() && !stopRequested.get() && !cancelled.get() && currentRunId.get() == runId) {
                 val read = audioRecord.read(shortBuf, 0, chunkSamples, AudioRecord.READ_BLOCKING)
                 if (read > 0) {
@@ -406,11 +416,22 @@ internal class TinyAsrLiveController(
                             postToMain(runId) { onStatusChanged(LiveDictationStatus.Listening) }
                         }
                     }
-                    val pcm = FloatArray(read)
-                    for (i in 0 until read) {
-                        pcm[i] = shortBuf[i] / 32768.0f
+                    val remaining = maxSamples - capturedSamples
+                    val keepCount = if (remaining <= 0L) 0 else minOf(read.toLong(), remaining).toInt()
+                    if (keepCount > 0) {
+                        val pcm = FloatArray(keepCount)
+                        for (i in 0 until keepCount) {
+                            pcm[i] = shortBuf[i] / 32768.0f
+                        }
+                        queue.put(QueueItem.Audio(pcm))
+                        capturedSamples += keepCount
                     }
-                    queue.put(QueueItem.Audio(pcm))
+                    if (capturedSamples >= maxSamples) {
+                        Log.i(TAG, "Max duration reached runId=$runId samples=$capturedSamples")
+                        postToMain(runId) { onMaxDurationReached() }
+                        stop("max_duration")
+                        break
+                    }
                 } else if (read < 0) {
                     Log.e(TAG, "AudioRecord read failed code=$read runId=$runId")
                     if (capturing.get() && !stopRequested.get() && !cancelled.get() && currentRunId.get() == runId) {
@@ -462,5 +483,10 @@ internal class TinyAsrLiveController(
         private val nativeSessionLock = Any()
 
         fun isAnySessionActive(): Boolean = globalBusy.get()
+
+        fun computeMaxSamples(maxDurationSec: Int, sampleRateHz: Int): Long {
+            if (maxDurationSec <= 0 || sampleRateHz <= 0) return Long.MAX_VALUE
+            return maxDurationSec.toLong() * sampleRateHz.toLong()
+        }
     }
 }

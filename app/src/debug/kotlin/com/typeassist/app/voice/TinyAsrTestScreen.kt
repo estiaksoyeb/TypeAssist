@@ -93,6 +93,7 @@ fun TinyAsrTestScreen(onBack: () -> Unit) {
 
     var selectedLanguage by remember { mutableStateOf(TinyAsrDebugPrefs.getSelectedLanguage(context)) }
     var threadCount by remember { mutableIntStateOf(TinyAsrDebugPrefs.getThreadCount(context)) }
+    var maxRecordingSec by remember { mutableIntStateOf(TinyAsrDebugPrefs.getMaxRecordingSeconds(context)) }
     var availableLanguages by remember { mutableStateOf(listOf("en", "ru", "uk")) }
 
     var installedModels by remember { mutableStateOf<List<InstalledVoiceModel>>(emptyList()) }
@@ -150,7 +151,10 @@ fun TinyAsrTestScreen(onBack: () -> Unit) {
                 liveStatus = newStatus
             },
             onTextChanged = { updated -> liveText = updated },
-            onError = { err -> errorMessage = err }
+            onError = { err -> errorMessage = err },
+            onMaxDurationReached = {
+                errorMessage = "Max recording limit (${maxRecordingSec}s) reached — stopped cleanly"
+            }
         )
     }
 
@@ -377,6 +381,35 @@ fun TinyAsrTestScreen(onBack: () -> Unit) {
                                 onClick = {
                                     threadCount = count
                                     TinyAsrDebugPrefs.setThreadCount(context, count)
+                                },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "Max recording cap",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            120 to "2m",
+                            300 to "5m",
+                            600 to "10m",
+                            0 to "No limit"
+                        ).forEach { (sec, label) ->
+                            FilterChip(
+                                selected = maxRecordingSec == sec,
+                                enabled = !isDictating && !isWavRunning && modelBusyLabel == null,
+                                onClick = {
+                                    maxRecordingSec = sec
+                                    TinyAsrDebugPrefs.setMaxRecordingSeconds(context, sec)
                                 },
                                 label = { Text(label) }
                             )
