@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -22,7 +23,14 @@ import com.typeassist.app.api.GeminiApiClient
 import com.typeassist.app.api.LocalLlmClient
 import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.HistoryManager
+import com.typeassist.app.data.RemoteSyncConfig
+import com.typeassist.app.sync.RemoteConfigSyncClient
+import com.typeassist.app.sync.RemoteConfigSyncEngine
 import okhttp3.*
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 import java.util.regex.Pattern
 import android.util.Log
 
@@ -50,6 +58,11 @@ class MyAccessibilityService : AccessibilityService() {
     private val localLlmClient = LocalLlmClient(this)
     
     private lateinit var overlayManager: OverlayManager
+    private var syncPrefsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+    private var syncExecutor: ScheduledExecutorService? = null
+    private var syncTask: ScheduledFuture<*>? = null
+    @Volatile private var activeSyncIntervalMin: Int = -1
+    @Volatile private var activeSyncUrl: String = ""
     
     // -- Undo Cache --
     private var lastNode: AccessibilityNodeInfo? = null
@@ -74,7 +87,68 @@ class MyAccessibilityService : AccessibilityService() {
             isSnippetSelectionVisible = false 
         }
         startPersistentNotification()
+        scheduleRemoteSyncIfEnabled()
+        val prefs = getSharedPreferences("GeminiConfig", Context.MODE_PRIVATE)
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "config_json") {
+                scheduleRemoteSyncIfEnabled()
+            }
+        }
+        syncPrefsListener = listener
+        prefs.registerOnSharedPreferenceChangeListener(listener)
         Log.d(TAG, "Service Connected")
+    }
+
+    private fun scheduleRemoteSyncIfEnabled() {
+        try {
+            val prefs = getSharedPreferences("GeminiConfig", Context.MODE_PRIVATE)
+            val raw = prefs.getString("config_json", null) ?: run {
+                stopRemoteSyncScheduler()
+                return
+            }
+            val cfg = Gson().fromJson(raw, AppConfig::class.java)
+            val syncCfg = cfg?.remoteSyncConfig ?: RemoteSyncConfig()
+            val url = syncCfg.syncUrl.trim()
+            if (!syncCfg.enabled || !RemoteConfigSyncEngine.isValidSyncUrl(url)) {
+                stopRemoteSyncScheduler()
+                return
+            }
+            val intervalMin = syncCfg.intervalMinutes.coerceIn(5, 1440)
+            if (syncTask != null && activeSyncIntervalMin == intervalMin && activeSyncUrl == url) {
+                return
+            }
+            stopRemoteSyncScheduler()
+            val executor = Executors.newSingleThreadScheduledExecutor { r ->
+                Thread(r, "typeassist-remote-sync").apply { isDaemon = true }
+            }
+            syncExecutor = executor
+            activeSyncIntervalMin = intervalMin
+            activeSyncUrl = url
+            syncTask = executor.scheduleWithFixedDelay(
+                {
+                    try {
+                        RemoteConfigSyncClient.syncNow(this, client)
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Periodic remote sync failed: ${e.message}")
+                    }
+                },
+                intervalMin.toLong(),
+                intervalMin.toLong(),
+                TimeUnit.MINUTES
+            )
+            Log.i(TAG, "Remote config sync scheduled every ${intervalMin}m")
+        } catch (e: Exception) {
+            Log.e(TAG, "Error configuring remote sync scheduler", e)
+        }
+    }
+
+    private fun stopRemoteSyncScheduler() {
+        syncTask?.cancel(false)
+        syncTask = null
+        syncExecutor?.shutdownNow()
+        syncExecutor = null
+        activeSyncIntervalMin = -1
+        activeSyncUrl = ""
     }
 
     private fun startPersistentNotification() {
@@ -564,6 +638,12 @@ class MyAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         super.onDestroy()
+        syncPrefsListener?.let { listener ->
+            getSharedPreferences("GeminiConfig", Context.MODE_PRIVATE)
+                .unregisterOnSharedPreferenceChangeListener(listener)
+        }
+        syncPrefsListener = null
+        stopRemoteSyncScheduler()
         unloadModel()
         if (::overlayManager.isInitialized) {
             overlayManager.hideAll()
