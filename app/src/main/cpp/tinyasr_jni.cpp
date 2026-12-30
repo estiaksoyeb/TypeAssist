@@ -1,5 +1,6 @@
 #include <jni.h>
 #include <android/log.h>
+#include <sched.h>
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
@@ -38,6 +39,59 @@ void throw_runtime(JNIEnv* env, const std::string& msg) {
     if (cls) {
         env->ThrowNew(cls, msg.c_str());
     }
+}
+
+int pin_to_big_cores() {
+    int cap[CPU_SETSIZE];
+    int n = 0;
+    int max_cap = 0;
+    int big = 0;
+    for (; n < CPU_SETSIZE; ++n) {
+        char path[96];
+        std::snprintf(path, sizeof(path), "/sys/devices/system/cpu/cpu%d/cpu_capacity", n);
+        FILE* f = std::fopen(path, "r");
+        if (!f) break;
+        if (std::fscanf(f, "%d", &cap[n]) != 1) cap[n] = 0;
+        std::fclose(f);
+        if (cap[n] > max_cap) max_cap = cap[n];
+    }
+    cpu_set_t set;
+    CPU_ZERO(&set);
+    for (int i = 0; i < n; ++i) {
+        if (max_cap > 0 && cap[i] * 10 >= max_cap * 9) {
+            CPU_SET(i, &set);
+            big++;
+        }
+    }
+    if (big > 0) {
+        sched_setaffinity(0, sizeof(set), &set);
+    }
+    return big;
+}
+
+bool configure_models(
+        tinyasr_models* models,
+        jint requested_threads,
+        const char* para_path,
+        std::string& out_err) {
+    if (requested_threads <= 0) {
+        int big = pin_to_big_cores();
+        tinyasr_set_threads(models, static_cast<uint32_t>(big > 0 ? big : 1));
+    } else {
+        if (requested_threads > 1) {
+            pin_to_big_cores();
+        }
+        tinyasr_set_threads(models, static_cast<uint32_t>(requested_threads));
+    }
+    if (para_path && para_path[0] != '\0') {
+        char err[512] = {0};
+        if (tinyasr_set_para_file(models, para_path, err, sizeof(err)) != 1) {
+            out_err = err[0] ? std::string("tinyasr_set_para_file failed: ") + err
+                             : "tinyasr_set_para_file failed";
+            return false;
+        }
+    }
+    return true;
 }
 
 void append_utf8(std::string& out, uint32_t cp) {
@@ -294,14 +348,60 @@ jstring make_error(JNIEnv* env, const std::string& msg) {
 } // namespace
 
 extern "C" JNIEXPORT jstring JNICALL
+Java_com_typeassist_app_voice_TinyAsrNative_getModelLanguages(
+        JNIEnv* env,
+        jobject /* thiz */,
+        jstring model_path_j,
+        jstring vad_path_j) {
+    if (!model_path_j || !vad_path_j) {
+        return make_error(env, "Invalid arguments: modelPath and vadPath must be non-null");
+    }
+    const char* model_path = env->GetStringUTFChars(model_path_j, nullptr);
+    const char* vad_path = env->GetStringUTFChars(vad_path_j, nullptr);
+    if (!model_path || !vad_path) {
+        if (vad_path) env->ReleaseStringUTFChars(vad_path_j, vad_path);
+        if (model_path) env->ReleaseStringUTFChars(model_path_j, model_path);
+        return make_error(env, "Failed to access JNI string memory");
+    }
+
+    char err[512] = {0};
+    tinyasr_models* models = tinyasr_load_file(model_path, vad_path, err, sizeof(err));
+    env->ReleaseStringUTFChars(vad_path_j, vad_path);
+    env->ReleaseStringUTFChars(model_path_j, model_path);
+
+    if (!models) {
+        std::string msg = err[0] ? std::string("tinyasr_load_file failed: ") + err
+                                 : "tinyasr_load_file failed with an unknown error";
+        return make_error(env, msg);
+    }
+
+    uint32_t count = tinyasr_lang_count(models);
+    std::string langs_json = "[";
+    for (uint32_t i = 0; i < count; ++i) {
+        const char* code = tinyasr_lang(models, i);
+        if (!code || !code[0]) continue;
+        if (langs_json.size() > 1) langs_json.push_back(',');
+        langs_json.append(json_escape(code));
+    }
+    langs_json.push_back(']');
+    tinyasr_free(models);
+
+    std::string result = std::string("{\"ok\":true,\"languages\":") + langs_json + "}";
+    return env->NewStringUTF(result.c_str());
+}
+
+extern "C" JNIEXPORT jstring JNICALL
 Java_com_typeassist_app_voice_TinyAsrNative_transcribe(
         JNIEnv* env,
         jobject /* thiz */,
         jstring model_path_j,
         jstring vad_path_j,
+        jstring para_path_j,
+        jstring lang_j,
+        jint threads_j,
         jfloatArray pcm_j) {
-    if (!model_path_j || !vad_path_j || !pcm_j) {
-        return make_error(env, "Invalid arguments: modelPath, vadPath, and pcm must be non-null");
+    if (!model_path_j || !vad_path_j || !lang_j || !pcm_j) {
+        return make_error(env, "Invalid arguments: modelPath, vadPath, lang, and pcm must be non-null");
     }
 
     const jsize pcm_len = env->GetArrayLength(pcm_j);
@@ -311,13 +411,26 @@ Java_com_typeassist_app_voice_TinyAsrNative_transcribe(
 
     const char* model_path = env->GetStringUTFChars(model_path_j, nullptr);
     const char* vad_path = env->GetStringUTFChars(vad_path_j, nullptr);
+    const char* lang = env->GetStringUTFChars(lang_j, nullptr);
+    const char* para_path = para_path_j ? env->GetStringUTFChars(para_path_j, nullptr) : nullptr;
     jfloat* pcm_ptr = env->GetFloatArrayElements(pcm_j, nullptr);
 
-    if (!model_path || !vad_path || !pcm_ptr) {
+    if (!model_path || !vad_path || !lang || !pcm_ptr || (para_path_j && !para_path)) {
         if (pcm_ptr) env->ReleaseFloatArrayElements(pcm_j, pcm_ptr, JNI_ABORT);
+        if (para_path) env->ReleaseStringUTFChars(para_path_j, para_path);
+        if (lang) env->ReleaseStringUTFChars(lang_j, lang);
         if (vad_path) env->ReleaseStringUTFChars(vad_path_j, vad_path);
         if (model_path) env->ReleaseStringUTFChars(model_path_j, model_path);
         return make_error(env, "Failed to access JNI string or PCM array memory");
+    }
+
+    if (!lang[0]) {
+        env->ReleaseFloatArrayElements(pcm_j, pcm_ptr, JNI_ABORT);
+        if (para_path) env->ReleaseStringUTFChars(para_path_j, para_path);
+        env->ReleaseStringUTFChars(lang_j, lang);
+        env->ReleaseStringUTFChars(vad_path_j, vad_path);
+        env->ReleaseStringUTFChars(model_path_j, model_path);
+        return make_error(env, "Language code must not be empty");
     }
 
     char err[512] = {0};
@@ -329,19 +442,34 @@ Java_com_typeassist_app_voice_TinyAsrNative_transcribe(
         std::string msg = err[0] ? std::string("tinyasr_load_file failed: ") + err
                                  : "tinyasr_load_file failed with an unknown error";
         env->ReleaseFloatArrayElements(pcm_j, pcm_ptr, JNI_ABORT);
+        if (para_path) env->ReleaseStringUTFChars(para_path_j, para_path);
+        env->ReleaseStringUTFChars(lang_j, lang);
         env->ReleaseStringUTFChars(vad_path_j, vad_path);
         env->ReleaseStringUTFChars(model_path_j, model_path);
         return make_error(env, msg);
     }
 
+    std::string cfg_err;
+    if (!configure_models(models, threads_j, para_path, cfg_err)) {
+        tinyasr_free(models);
+        env->ReleaseFloatArrayElements(pcm_j, pcm_ptr, JNI_ABORT);
+        if (para_path) env->ReleaseStringUTFChars(para_path_j, para_path);
+        env->ReleaseStringUTFChars(lang_j, lang);
+        env->ReleaseStringUTFChars(vad_path_j, vad_path);
+        env->ReleaseStringUTFChars(model_path_j, model_path);
+        return make_error(env, cfg_err);
+    }
+
     const double decode_t0 = monotonic_ms();
     std::memset(err, 0, sizeof(err));
-    tinyasr_file* file = tinyasr_file_new(models, "en", 0, err, sizeof(err));
+    tinyasr_file* file = tinyasr_file_new(models, lang, 0, err, sizeof(err));
     if (!file) {
         std::string msg = err[0] ? std::string("tinyasr_file_new failed: ") + err
                                  : "tinyasr_file_new failed with an unknown error";
         tinyasr_free(models);
         env->ReleaseFloatArrayElements(pcm_j, pcm_ptr, JNI_ABORT);
+        if (para_path) env->ReleaseStringUTFChars(para_path_j, para_path);
+        env->ReleaseStringUTFChars(lang_j, lang);
         env->ReleaseStringUTFChars(vad_path_j, vad_path);
         env->ReleaseStringUTFChars(model_path_j, model_path);
         return make_error(env, msg);
@@ -365,6 +493,8 @@ Java_com_typeassist_app_voice_TinyAsrNative_transcribe(
     tinyasr_file_free(file);
     tinyasr_free(models);
     env->ReleaseFloatArrayElements(pcm_j, pcm_ptr, JNI_ABORT);
+    if (para_path) env->ReleaseStringUTFChars(para_path_j, para_path);
+    env->ReleaseStringUTFChars(lang_j, lang);
     env->ReleaseStringUTFChars(vad_path_j, vad_path);
     env->ReleaseStringUTFChars(model_path_j, model_path);
 
@@ -380,18 +510,34 @@ Java_com_typeassist_app_voice_TinyAsrNative_sessionCreate(
         JNIEnv* env,
         jobject /* thiz */,
         jstring model_path_j,
-        jstring vad_path_j) {
-    if (!model_path_j || !vad_path_j) {
-        throw_runtime(env, "Invalid arguments: modelPath and vadPath must be non-null");
+        jstring vad_path_j,
+        jstring para_path_j,
+        jstring lang_j,
+        jint threads_j) {
+    if (!model_path_j || !vad_path_j || !lang_j) {
+        throw_runtime(env, "Invalid arguments: modelPath, vadPath, and lang must be non-null");
         return 0;
     }
 
     const char* model_path = env->GetStringUTFChars(model_path_j, nullptr);
     const char* vad_path = env->GetStringUTFChars(vad_path_j, nullptr);
-    if (!model_path || !vad_path) {
+    const char* lang = env->GetStringUTFChars(lang_j, nullptr);
+    const char* para_path = para_path_j ? env->GetStringUTFChars(para_path_j, nullptr) : nullptr;
+    if (!model_path || !vad_path || !lang || (para_path_j && !para_path)) {
+        if (para_path) env->ReleaseStringUTFChars(para_path_j, para_path);
+        if (lang) env->ReleaseStringUTFChars(lang_j, lang);
         if (vad_path) env->ReleaseStringUTFChars(vad_path_j, vad_path);
         if (model_path) env->ReleaseStringUTFChars(model_path_j, model_path);
         throw_runtime(env, "Failed to access JNI string memory");
+        return 0;
+    }
+
+    if (!lang[0]) {
+        if (para_path) env->ReleaseStringUTFChars(para_path_j, para_path);
+        env->ReleaseStringUTFChars(lang_j, lang);
+        env->ReleaseStringUTFChars(vad_path_j, vad_path);
+        env->ReleaseStringUTFChars(model_path_j, model_path);
+        throw_runtime(env, "Language code must not be empty");
         return 0;
     }
 
@@ -403,12 +549,25 @@ Java_com_typeassist_app_voice_TinyAsrNative_sessionCreate(
     if (!models) {
         std::string msg = err[0] ? std::string("tinyasr_load_file failed: ") + err
                                  : "tinyasr_load_file failed with an unknown error";
+        if (para_path) env->ReleaseStringUTFChars(para_path_j, para_path);
+        env->ReleaseStringUTFChars(lang_j, lang);
         throw_runtime(env, msg);
         return 0;
     }
 
+    std::string cfg_err;
+    if (!configure_models(models, threads_j, para_path, cfg_err)) {
+        tinyasr_free(models);
+        if (para_path) env->ReleaseStringUTFChars(para_path_j, para_path);
+        env->ReleaseStringUTFChars(lang_j, lang);
+        throw_runtime(env, cfg_err);
+        return 0;
+    }
+    if (para_path) env->ReleaseStringUTFChars(para_path_j, para_path);
+
     std::memset(err, 0, sizeof(err));
-    tinyasr_session* session = tinyasr_session_new(models, "en", monotonic_s, 0, 0, err, sizeof(err));
+    tinyasr_session* session = tinyasr_session_new(models, lang, monotonic_s, 0, 0, err, sizeof(err));
+    env->ReleaseStringUTFChars(lang_j, lang);
     if (!session) {
         std::string msg = err[0] ? std::string("tinyasr_session_new failed: ") + err
                                  : "tinyasr_session_new failed with an unknown error";

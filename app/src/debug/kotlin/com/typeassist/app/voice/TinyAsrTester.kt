@@ -24,6 +24,12 @@ private data class NativeTranscribeResponse(
     val error: String? = null
 )
 
+private data class NativeLanguagesResponse(
+    val ok: Boolean = false,
+    val languages: List<String>? = null,
+    val error: String? = null
+)
+
 internal object TinyAsrTester {
     private const val ASSET_MODEL = "en-ru-uk.tzf"
     private const val ASSET_VAD = "silero_vad.onnx"
@@ -46,18 +52,41 @@ internal object TinyAsrTester {
         return readMono16kPcm16Wav(wavFile)
     }
 
-    suspend fun transcribeSample(context: Context): Result<TinyAsrRunResult> = mutex.withLock {
+    suspend fun transcribeSample(
+        context: Context,
+        language: String = TinyAsrDebugPrefs.getSelectedLanguage(context),
+        threads: Int = TinyAsrDebugPrefs.getThreadCount(context),
+        paraPath: String? = null
+    ): Result<TinyAsrRunResult> = mutex.withLock {
         runCatching {
             val (modelFile, vadFile) = ensureModelAndVadFiles(context)
             val pcm = readSampleWavPcm(context)
             val audioDurationSec = pcm.size.toDouble() / SAMPLE_RATE_HZ
 
             val rawJson = TinyAsrNative.transcribe(
-                modelFile.absolutePath,
-                vadFile.absolutePath,
-                pcm
+                modelPath = modelFile.absolutePath,
+                vadPath = vadFile.absolutePath,
+                paraPath = paraPath,
+                lang = language,
+                threads = threads,
+                pcm = pcm
             )
             parseTranscribeResult(rawJson, audioDurationSec)
+        }
+    }
+
+    fun probeModelLanguages(modelFile: File, vadFile: File): Result<List<String>> {
+        return runCatching {
+            val rawJson = TinyAsrNative.getModelLanguages(
+                modelFile.absolutePath,
+                vadFile.absolutePath
+            )
+            val parsed = gson.fromJson(rawJson, NativeLanguagesResponse::class.java)
+                ?: error("Failed to parse native languages response: $rawJson")
+            if (!parsed.ok) {
+                error(parsed.error ?: "Unknown native language query error")
+            }
+            parsed.languages.orEmpty().filter { it.isNotBlank() }
         }
     }
 

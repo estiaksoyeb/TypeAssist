@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,6 +27,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,6 +42,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -86,6 +89,26 @@ fun TinyAsrTestScreen(onBack: () -> Unit) {
     var floatingEnabled by remember { mutableStateOf(DebugVoiceBridge.isFloatingEnabled(context)) }
     var isAccessibilityOn by remember { mutableStateOf(checkAccessibility()) }
     var hasMicPermission by remember { mutableStateOf(checkMicPermission()) }
+
+    var selectedLanguage by remember { mutableStateOf(TinyAsrDebugPrefs.getSelectedLanguage(context)) }
+    var threadCount by remember { mutableIntStateOf(TinyAsrDebugPrefs.getThreadCount(context)) }
+    var availableLanguages by remember { mutableStateOf(listOf("en", "ru", "uk")) }
+
+    LaunchedEffect(Unit) {
+        val probed = withContext(Dispatchers.IO) {
+            runCatching {
+                val (modelFile, vadFile) = TinyAsrTester.ensureModelAndVadFiles(context.applicationContext)
+                TinyAsrTester.probeModelLanguages(modelFile, vadFile).getOrNull()
+            }.getOrNull()
+        }
+        if (!probed.isNullOrEmpty()) {
+            availableLanguages = probed
+            if (selectedLanguage !in probed) {
+                selectedLanguage = probed.first()
+                TinyAsrDebugPrefs.setSelectedLanguage(context, selectedLanguage)
+            }
+        }
+    }
 
     var liveText by remember { mutableStateOf("") }
     var liveStatus by remember { mutableStateOf(LiveDictationStatus.Idle) }
@@ -257,8 +280,72 @@ fun TinyAsrTestScreen(onBack: () -> Unit) {
                 }
             }
 
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                )
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Language & Threads",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Language (one per session, from active model)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        availableLanguages.forEach { lang ->
+                            FilterChip(
+                                selected = selectedLanguage == lang,
+                                enabled = !isDictating && !isWavRunning,
+                                onClick = {
+                                    selectedLanguage = lang
+                                    TinyAsrDebugPrefs.setSelectedLanguage(context, lang)
+                                },
+                                label = { Text(lang) }
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Threads (0 = Auto big cores)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(0 to "Auto", 1 to "1", 2 to "2", 4 to "4").forEach { (count, label) ->
+                            FilterChip(
+                                selected = threadCount == count,
+                                enabled = !isDictating && !isWavRunning,
+                                onClick = {
+                                    threadCount = count
+                                    TinyAsrDebugPrefs.setThreadCount(context, count)
+                                },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                }
+            }
+
             Text(
-                text = "Live Voice Typing (TinyASR session, en)",
+                text = "Live Voice Typing (TinyASR session, $selectedLanguage)",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )

@@ -51,7 +51,13 @@ internal class TinyAsrLiveController(
     @Volatile
     private var activeBusyRelease: (() -> Unit)? = null
 
-    fun start(existingText: String, mode: DictationMode = DictationMode.Live): Boolean {
+    fun start(
+        existingText: String,
+        mode: DictationMode = DictationMode.Live,
+        language: String = TinyAsrDebugPrefs.getSelectedLanguage(appContext),
+        threads: Int = TinyAsrDebugPrefs.getThreadCount(appContext),
+        paraPath: String? = null
+    ): Boolean {
         if (!globalBusy.compareAndSet(false, true)) {
             return false
         }
@@ -63,8 +69,9 @@ internal class TinyAsrLiveController(
             }
         }
 
+        val resolvedLang = language.trim().ifEmpty { TinyAsrDebugPrefs.DEFAULT_LANGUAGE }
         val runId = currentRunId.incrementAndGet()
-        Log.i(TAG, "start runId=$runId mode=$mode")
+        Log.i(TAG, "start runId=$runId mode=$mode lang=$resolvedLang threads=$threads")
         activeBusyRelease = releaseBusyOnce
         activeModeRef.set(mode)
         stopRequested.set(false)
@@ -77,8 +84,12 @@ internal class TinyAsrLiveController(
         Thread({
             synchronized(nativeSessionLock) {
                 when (mode) {
-                    DictationMode.Live -> runLiveSessionLoop(existingText, runId, releaseBusyOnce)
-                    DictationMode.Record -> runRecordAndTranscribeLoop(existingText, runId, releaseBusyOnce)
+                    DictationMode.Live -> runLiveSessionLoop(
+                        existingText, resolvedLang, threads, paraPath, runId, releaseBusyOnce
+                    )
+                    DictationMode.Record -> runRecordAndTranscribeLoop(
+                        existingText, resolvedLang, threads, paraPath, runId, releaseBusyOnce
+                    )
                 }
             }
         }, "TinyAsrSessionThread").start()
@@ -139,6 +150,9 @@ internal class TinyAsrLiveController(
 
     private fun runLiveSessionLoop(
         prefix: String,
+        language: String,
+        threads: Int,
+        paraPath: String?,
         runId: Long,
         releaseBusyOnce: () -> Unit
     ) {
@@ -154,7 +168,13 @@ internal class TinyAsrLiveController(
                 return
             }
 
-            handle = TinyAsrNative.sessionCreate(modelFile.absolutePath, vadFile.absolutePath)
+            handle = TinyAsrNative.sessionCreate(
+                modelPath = modelFile.absolutePath,
+                vadPath = vadFile.absolutePath,
+                paraPath = paraPath,
+                lang = language,
+                threads = threads
+            )
             if (handle == 0L) {
                 postToMain(runId) { onError("Failed to create TinyASR session") }
                 return
@@ -215,6 +235,9 @@ internal class TinyAsrLiveController(
 
     private fun runRecordAndTranscribeLoop(
         prefix: String,
+        language: String,
+        threads: Int,
+        paraPath: String?,
         runId: Long,
         releaseBusyOnce: () -> Unit
     ) {
@@ -275,9 +298,12 @@ internal class TinyAsrLiveController(
             }
 
             val rawJson = TinyAsrNative.transcribe(
-                modelFile.absolutePath,
-                vadFile.absolutePath,
-                fullPcm
+                modelPath = modelFile.absolutePath,
+                vadPath = vadFile.absolutePath,
+                paraPath = paraPath,
+                lang = language,
+                threads = threads,
+                pcm = fullPcm
             )
             if (cancelled.get() || currentRunId.get() != runId) {
                 return

@@ -16,8 +16,24 @@ class TinyAsrSessionInstrumentedTest {
     @Test
     fun session100msChunksMatchesFileApi() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val fileResult = runBlocking { TinyAsrTester.transcribeSample(context) }.getOrThrow()
         val (modelFile, vadFile) = TinyAsrTester.ensureModelAndVadFiles(context)
+        val languages = TinyAsrTester.probeModelLanguages(modelFile, vadFile).getOrThrow()
+        Log.i(TAG, "Probed languages for ${modelFile.name}: $languages")
+        assertTrue("Model should report 'en' in languages: $languages", "en" in languages)
+
+        val singleThreadResult = runBlocking {
+            TinyAsrTester.transcribeSample(context, language = "en", threads = 1)
+        }.getOrThrow()
+        val autoBigCoreResult = runBlocking {
+            TinyAsrTester.transcribeSample(context, language = "en", threads = 0)
+        }.getOrThrow()
+        Log.i(
+            TAG,
+            "Thread benchmark sample_en.wav: threads=1 load=%.1fms decode=%.1fms | threads=0(big-cores) load=%.1fms decode=%.1fms"
+                .format(singleThreadResult.modelLoadMs, singleThreadResult.decodeMs, autoBigCoreResult.modelLoadMs, autoBigCoreResult.decodeMs)
+        )
+        assertEquals(singleThreadResult.transcript, autoBigCoreResult.transcript)
+        val fileResult = autoBigCoreResult
         val pcm = TinyAsrTester.readSampleWavPcm(context)
 
         val chunkSize = 1600 // 100 ms at 16 kHz
