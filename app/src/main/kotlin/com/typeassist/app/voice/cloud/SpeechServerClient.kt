@@ -1,9 +1,11 @@
 package com.typeassist.app.voice.cloud
 
+import android.content.Context
 import android.util.Base64
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.typeassist.app.R
 import com.typeassist.app.data.SpeechServerProfile
 import okhttp3.Call
 import okhttp3.Connection
@@ -130,12 +132,14 @@ internal object SpeechServerClient {
     }
 
     fun transcribeWithFailover(
+        context: Context,
         primary: SpeechServerProfile,
         backup: SpeechServerProfile?,
         wavFile: File,
         languageOverride: String? = null
     ): Result<Pair<String, String?>> {
         val primaryResult = transcribeSingle(
+            context = context,
             profile = primary,
             wavFile = wavFile,
             language = effectiveLanguage(primary, languageOverride),
@@ -147,6 +151,7 @@ internal object SpeechServerClient {
         val err = primaryResult.exceptionOrNull()
         if (err is PrimaryUnavailableException && backup != null && backup.isConfigured()) {
             val backupRes = transcribeSingle(
+                context = context,
                 profile = backup,
                 wavFile = wavFile,
                 language = effectiveLanguage(backup, languageOverride),
@@ -154,15 +159,15 @@ internal object SpeechServerClient {
             )
             return backupRes.map { text -> text to backup.name }
         }
-        return Result.failure(err ?: IOException("Transcription failed"))
+        return Result.failure(err ?: IOException(context.getString(R.string.voice_err_transcription_failed)))
     }
 
-    fun testConnection(profile: SpeechServerProfile, cacheDir: File): Result<String> {
+    fun testConnection(context: Context, profile: SpeechServerProfile, cacheDir: File): Result<String> {
         if (profile.endpoint.isBlank()) {
-            return Result.failure(IllegalArgumentException("Endpoint URL is empty"))
+            return Result.failure(IllegalArgumentException(context.getString(R.string.voice_server_err_empty_url)))
         }
         if (!profile.isConfigured()) {
-            return Result.failure(IllegalArgumentException("API key is required (or enable 'No API key needed')"))
+            return Result.failure(IllegalArgumentException(context.getString(R.string.voice_server_err_api_key_required)))
         }
 
         val probeFile = File(cacheDir, "speech_probe.wav")
@@ -179,19 +184,19 @@ internal object SpeechServerClient {
                 val body = resp.body?.string()?.trim().orEmpty()
                 if (resp.isSuccessful) {
                     val modeNote = if (SpeechProviderPresets.isChatCompletions(endpoint)) {
-                        "Chat audio probe passed (HTTP ${resp.code})"
+                        context.getString(R.string.voice_server_probe_chat_ok, resp.code)
                     } else {
-                        "Connection OK (HTTP ${resp.code})"
+                        context.getString(R.string.voice_server_probe_ok, resp.code)
                     }
                     Result.success(modeNote)
                 } else {
-                    Result.failure(IOException(formatHttpError(resp.code, body, profile)))
+                    Result.failure(IOException(formatHttpError(context, resp.code, body, profile)))
                 }
             }
         } catch (uhe: UnknownHostException) {
-            Result.failure(IOException("Cannot reach host. Check internet and endpoint URL.", uhe))
+            Result.failure(IOException(context.getString(R.string.voice_server_err_unreachable), uhe))
         } catch (ste: SocketTimeoutException) {
-            Result.failure(IOException("Connection timed out.", ste))
+            Result.failure(IOException(context.getString(R.string.voice_server_err_timeout), ste))
         } catch (t: Throwable) {
             Result.failure(t)
         } finally {
@@ -200,22 +205,23 @@ internal object SpeechServerClient {
     }
 
     private fun transcribeSingle(
+        context: Context,
         profile: SpeechServerProfile,
         wavFile: File,
         language: String,
         failFastConnect: Boolean
     ): Result<String> {
         if (!profile.isConfigured()) {
-            return Result.failure(IllegalStateException("Speech server '${profile.name}' is not configured"))
+            return Result.failure(IllegalStateException(context.getString(R.string.voice_server_err_not_configured, profile.name)))
         }
         if (!wavFile.isFile || wavFile.length() <= 44L) {
-            return Result.failure(IllegalArgumentException("Captured audio is empty"))
+            return Result.failure(IllegalArgumentException(context.getString(R.string.voice_server_err_empty_audio)))
         }
 
         val endpoint = SpeechProviderPresets.normalizeEndpoint(profile.endpoint)
         val isChat = SpeechProviderPresets.isChatCompletions(endpoint)
         if (isChat && wavFile.length() > MAX_CHAT_AUDIO_BYTES) {
-            return Result.failure(IllegalArgumentException("Audio exceeds 25 MB limit for /chat/completions; use /audio/transcriptions"))
+            return Result.failure(IllegalArgumentException(context.getString(R.string.voice_server_err_too_large_chat)))
         }
 
         val request = if (isChat) {
@@ -238,7 +244,7 @@ internal object SpeechServerClient {
             client.newCall(request).execute().use { resp ->
                 val body = resp.body?.string()?.trim().orEmpty()
                 if (!resp.isSuccessful) {
-                    return Result.failure(IOException(formatHttpError(resp.code, body, profile)))
+                    return Result.failure(IOException(formatHttpError(context, resp.code, body, profile)))
                 }
                 val text = TranscriptionResponseParser.extractText(body)
                 Result.success(text)
@@ -343,20 +349,25 @@ internal object SpeechServerClient {
         return builder
     }
 
-    private fun formatHttpError(code: Int, body: String, profile: SpeechServerProfile): String {
+    private fun formatHttpError(
+        context: Context,
+        code: Int,
+        body: String,
+        profile: SpeechServerProfile
+    ): String {
         val detail = TranscriptionResponseParser.errorMessage(body)
         val base = when (code) {
             401 -> if (profile.noApiKeyNeeded) {
-                "Server requires authentication (401)"
+                context.getString(R.string.voice_server_err_http_401_auth_needed)
             } else {
-                "Invalid API key (401)"
+                context.getString(R.string.voice_server_err_http_401_invalid_key)
             }
-            403 -> "Access forbidden (403)"
-            404 -> "Not found (404): check endpoint URL and model name"
-            400, 422 -> "Request rejected ($code): check model name"
-            429 -> "Rate limit exceeded (429)"
-            in 500..599 -> "Server error ($code)"
-            else -> "HTTP error ($code)"
+            403 -> context.getString(R.string.voice_server_err_http_403)
+            404 -> context.getString(R.string.voice_server_err_http_404)
+            400, 422 -> context.getString(R.string.voice_server_err_http_bad_request, code)
+            429 -> context.getString(R.string.voice_server_err_http_429)
+            in 500..599 -> context.getString(R.string.voice_server_err_http_5xx, code)
+            else -> context.getString(R.string.voice_server_err_http_other, code)
         }
         return if (detail.isNullOrBlank()) base else "$base: $detail"
     }

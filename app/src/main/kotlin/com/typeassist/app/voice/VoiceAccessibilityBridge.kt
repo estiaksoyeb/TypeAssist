@@ -25,6 +25,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import com.typeassist.app.R
 import com.typeassist.app.data.VOICE_MODE_SERVER
 import com.typeassist.app.data.VoiceConfig
 
@@ -94,7 +95,7 @@ internal object VoiceAccessibilityBridge {
             onError = { msg -> handleError(msg) },
             onCompleted = { finalText -> handleCompleted(finalText) },
             onCancelled = { handleCancelled() },
-            onMaxDurationReached = { showToast("Max recording limit reached — finishing") },
+            onMaxDurationReached = { showToastRes(R.string.voice_toast_max_duration) },
             onInfoToast = { msg -> showToast(msg) }
         )
 
@@ -276,7 +277,7 @@ internal object VoiceAccessibilityBridge {
                     if (currentFocus == null || currentFocus != node || !isUsableTarget(currentFocus)) {
                         detachToClipboard(
                             showToastMsg = if (mode == DictationMode.Live) {
-                                "Field switched — transcript copied to clipboard"
+                                service.getString(R.string.voice_toast_field_switched)
                             } else {
                                 null
                             }
@@ -382,7 +383,7 @@ internal object VoiceAccessibilityBridge {
             return
         }
         if (activeMode != null || TinyAsrLiveController.isAnySessionActive()) {
-            showToast("Another voice session is already running")
+            showToastRes(R.string.voice_session_already_running)
             return
         }
         startDictation(DictationMode.Live)
@@ -391,7 +392,7 @@ internal object VoiceAccessibilityBridge {
     private fun handleRecordButtonTap() {
         val service = serviceRef ?: return
         if (activeMode != null || isAiCleaning || TinyAsrLiveController.isAnySessionActive()) {
-            showToast("Another voice session is already running")
+            showToastRes(R.string.voice_session_already_running)
             return
         }
         val voiceConfig = VoiceSettingsStore.loadVoiceConfig(service)
@@ -433,19 +434,19 @@ internal object VoiceAccessibilityBridge {
             Manifest.permission.RECORD_AUDIO
         ) == PackageManager.PERMISSION_GRANTED
         if (!hasMic) {
-            showToast("Microphone permission off — grant it in TypeAssist → Permissions or Voice Dictation")
+            showToastRes(R.string.voice_toast_mic_off)
             return
         }
 
         val voiceConfig = VoiceSettingsStore.loadVoiceConfig(service)
         if (mode == DictationMode.ServerRecord) {
             if (!voiceConfig.activeSpeechProfile().isConfigured()) {
-                showToast("Speech server not configured — open TypeAssist → Voice Dictation → Server")
+                showToastRes(R.string.voice_toast_server_not_configured)
                 return
             }
         } else {
             if (VoiceModelStore.resolveActiveModelFiles(service, voiceConfig.selectedModelId) == null) {
-                showToast("No voice model downloaded — open TypeAssist → Voice Dictation → Models")
+                showToastRes(R.string.voice_toast_no_model)
                 return
             }
         }
@@ -460,7 +461,7 @@ internal object VoiceAccessibilityBridge {
         if (!started) {
             resetTargetState()
             refreshOverlayVisibility()
-            showToast("Another voice session is already running")
+            showToastRes(R.string.voice_session_already_running)
         }
     }
 
@@ -639,7 +640,7 @@ internal object VoiceAccessibilityBridge {
 
         if (finalDictated.isBlank()) {
             if (mode == DictationMode.Record || mode == DictationMode.ServerRecord) {
-                showToast("No speech detected")
+                showToastRes(R.string.voice_toast_no_speech)
             }
             resetTargetState()
             refreshOverlayVisibility()
@@ -649,7 +650,7 @@ internal object VoiceAccessibilityBridge {
         val service = serviceRef
         if (captureWasPassword || (service != null && (isFocusedNodePassword(service) || isCurrentEditorPassword(service)))) {
             copyToClipboard(finalDictated)
-            showToast("Password field — copied transcript to clipboard")
+            showToastRes(R.string.voice_toast_password_copied)
             resetTargetState()
             refreshOverlayVisibility()
             return
@@ -677,7 +678,7 @@ internal object VoiceAccessibilityBridge {
                     val textToUse = if (result.isSuccess && cleaned.isNotEmpty()) {
                         cleaned
                     } else {
-                        showToast("AI cleanup failed — kept raw transcript")
+                        showToastRes(R.string.voice_toast_ai_cleanup_failed)
                         finalDictated
                     }
                     finalizeDictationOutput(mode, textToUse)
@@ -710,17 +711,17 @@ internal object VoiceAccessibilityBridge {
                 insertWithFallback(service, finalDictated, fallbackTargetNode, capturePackageName)
             } else {
                 copyToClipboard(finalDictated)
-                showToast("Transcript copied to clipboard")
+                showToastRes(R.string.voice_toast_copied)
             }
         } else {
             if (detached || targetNode == null) {
                 copyToClipboard(finalDictated)
-                val msg = if (targetNode == null) {
-                    "No editable field — copied transcript to clipboard"
+                val msgId = if (targetNode == null) {
+                    R.string.voice_toast_no_editable_field
                 } else {
-                    "Transcript copied to clipboard"
+                    R.string.voice_toast_copied
                 }
-                showToast(msg)
+                showToastRes(msgId)
             } else {
                 val ok = writeDictatedTextToTarget(finalDictated, isFinal = true)
                 if (ok) {
@@ -759,14 +760,14 @@ internal object VoiceAccessibilityBridge {
         val node = targetNode
         if (node == null || !node.refresh() || !isUsableTarget(node)) {
             if (allowFallbackOnFail) {
-                detachToClipboard("No editable field — copied transcript to clipboard", dictated)
+                detachToClipboard(service.getString(R.string.voice_toast_no_editable_field), dictated)
             }
             return false
         }
 
         val currentFocus = service.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
         if (currentFocus == null || currentFocus != node || !isUsableTarget(currentFocus)) {
-            detachToClipboard("Field switched — transcript copied to clipboard", dictated)
+            detachToClipboard(service.getString(R.string.voice_toast_field_switched), dictated)
             return false
         }
 
@@ -776,7 +777,7 @@ internal object VoiceAccessibilityBridge {
             if (activeMode == DictationMode.Live) {
                 stopLiveOnManualEdit()
             } else {
-                detachToClipboard("Field edited — transcript copied to clipboard", dictated)
+                detachToClipboard(service.getString(R.string.voice_toast_field_edited), dictated)
             }
             return false
         }
@@ -801,7 +802,7 @@ internal object VoiceAccessibilityBridge {
         val ok = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, setArgs)
         if (!ok) {
             if (allowFallbackOnFail) {
-                detachToClipboard("Couldn't insert text — copied to clipboard", dictated)
+                detachToClipboard(service.getString(R.string.voice_toast_insert_failed), dictated)
             }
             return false
         }
@@ -823,7 +824,7 @@ internal object VoiceAccessibilityBridge {
     ) {
         val textToInsert = LiveFieldEditDetector.sanitizeForTarget(rawText, pkg)
         if (textToInsert.isBlank()) {
-            showToast("No speech detected")
+            showToastRes(R.string.voice_toast_no_speech)
             return
         }
 
@@ -833,7 +834,7 @@ internal object VoiceAccessibilityBridge {
 
         if (candidateNode?.isPassword == true || isFocusedNodePassword(service) || isCurrentEditorPassword(service)) {
             copyToClipboard(textToInsert)
-            showToast("Password field — copied transcript to clipboard")
+            showToastRes(R.string.voice_toast_password_copied)
             return
         }
 
@@ -864,7 +865,7 @@ internal object VoiceAccessibilityBridge {
             }
         }
 
-        showToast("Copied transcript to clipboard")
+        showToastRes(R.string.voice_toast_copied)
     }
 
     private fun restoreOriginalFieldText() {
@@ -903,7 +904,7 @@ internal object VoiceAccessibilityBridge {
             ?: FloatingPillMode.OnDevice
         overlay?.updateState(FloatingPillState.Idle, pillMode)
         refreshOverlayVisibility()
-        showToast("Live typing stopped")
+        showToastRes(R.string.voice_toast_live_stopped)
     }
 
     private fun detachToClipboard(showToastMsg: String?, overrideText: String? = null) {
@@ -983,7 +984,12 @@ internal object VoiceAccessibilityBridge {
     private fun copyToClipboard(text: String) {
         val service = serviceRef ?: return
         val clipboard = service.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("TypeAssist Voice Dictation", text))
+        clipboard.setPrimaryClip(ClipData.newPlainText(service.getString(R.string.voice_clipboard_label), text))
+    }
+
+    private fun showToastRes(resId: Int) {
+        val service = serviceRef ?: return
+        showToast(service.getString(resId))
     }
 
     private fun showToast(message: String) {

@@ -569,12 +569,12 @@ class MyAccessibilityService : AccessibilityService() {
         val prefs = getSharedPreferences("GeminiConfig", Context.MODE_PRIVATE)
         val configJson = prefs.getString("config_json", null)
         if (configJson == null) {
-            callback(Result.failure(IllegalStateException("TypeAssist AI config not initialized")))
+            callback(Result.failure(IllegalStateException(getString(R.string.voice_err_config_not_initialized))))
             return
         }
         val config = runCatching { Gson().fromJson(configJson, AppConfig::class.java) }.getOrNull()
         if (config == null) {
-            callback(Result.failure(IllegalStateException("Invalid TypeAssist AI config")))
+            callback(Result.failure(IllegalStateException(getString(R.string.voice_err_invalid_config))))
             return
         }
         performAICall(config, prompt, rawText) { result ->

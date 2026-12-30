@@ -1,4 +1,441 @@
 <resources>
+    <!-- Main application name displayed in the launcher and app bar. -->
     <string name="app_name">TypeAssist</string>
+    <!-- Label for TypeAssist's Android Accessibility Service in system accessibility settings. -->
     <string name="app_name_service">TypeAssist AI</string>
+
+    <!-- Generic Back button content description for screen readers on top app bars. -->
+    <string name="voice_nav_back">Back</string>
+
+    <!-- Home Menu & Settings entry points for Voice Dictation -->
+    <!-- Title on the Home screen card opening Voice Dictation setup and studio. -->
+    <string name="voice_card_title">Voice Dictation</string>
+    <!-- Subtitle when Cloud Speech Server mode is active and configured, showing the active profile name. -->
+    <string name="voice_card_server_active">Cloud Server • %1$s</string>
+    <!-- Subtitle when Cloud Speech Server mode is active but credentials or URL are still missing. -->
+    <string name="voice_card_server_setup">Cloud Server • Setup needed</string>
+    <!-- Subtitle when an on-device TinyASR pack and VAD are installed, showing pack ID and active language. -->
+    <string name="voice_card_on_device_active">On-Device • %1$s (%2$s)</string>
+    <!-- Subtitle shown on a fresh install when no local voice model or server profile is set up yet. -->
+    <string name="voice_card_setup_hint">Download models or set up speech server</string>
+    <!-- Section heading for Voice Dictation inside Settings General tab. -->
+    <string name="settings_voice_section_title">Voice Dictation</string>
+    <!-- Row title in Settings opening Voice Studio for model downloads and server profiles. -->
+    <string name="settings_voice_item_title">Models &amp; Speech Server Setup</string>
+    <!-- Supporting description under the Voice Dictation row in Settings. -->
+    <string name="settings_voice_item_desc">Manage cloud-downloaded TinyASR packs, speech servers, and floating voice buttons.</string>
+
+    <!-- Permissions screen optional Voice Dictation section -->
+    <!-- Section header above the optional microphone permission row in Permissions setup. -->
+    <string name="permissions_optional_voice_section">OPTIONAL (VOICE DICTATION)</string>
+    <!-- Title for the runtime RECORD_AUDIO permission row on the Permissions screen. -->
+    <string name="permissions_mic_title">Microphone</string>
+    <!-- Description explaining microphone permission is only needed for floating voice dictation. -->
+    <string name="permissions_mic_desc">Required only if you enable floating voice dictation.</string>
+
+    <!-- Voice Studio screen header, tabs, and mode controls -->
+    <!-- Top app bar title for VoiceStudioScreen. -->
+    <string name="voice_studio_title">Voice Dictation</string>
+    <!-- Tab title for downloading, importing, benchmarking, and selecting on-device TinyASR models. -->
+    <string name="voice_tab_models">Models</string>
+    <!-- Tab title for configuring OpenAI-compatible or Gemini cloud speech transcription servers. -->
+    <string name="voice_tab_server">Server</string>
+    <!-- Tab title for recognition threads, recording duration caps, history/undo, and AI cleanup options. -->
+    <string name="voice_tab_options">Options</string>
+    <!-- Master switch label enabling or disabling the floating accessibility overlay voice buttons. -->
+    <string name="voice_floating_buttons_title">Floating Voice Buttons</string>
+    <!-- Active status summary when cloud server dictation mode is active and ready. -->
+    <string name="voice_status_server_ready">Cloud Server • %1$s</string>
+    <!-- Active status summary when cloud server dictation mode is selected but missing setup. -->
+    <string name="voice_status_server_unconfigured">Cloud Server • Not configured yet</string>
+    <!-- Active status summary when on-device TinyASR model and VAD are both ready. -->
+    <string name="voice_status_on_device_ready">On-Device • %1$s (%2$s)</string>
+    <!-- Active status summary when on-device mode has no downloaded model or VAD yet. -->
+    <string name="voice_status_on_device_empty">On-Device • No model downloaded yet</string>
+    <!-- Filter chip label selecting offline on-device TinyASR dictation. -->
+    <string name="voice_mode_on_device">On-Device (Offline)</string>
+    <!-- Filter chip label selecting remote HTTP speech-to-text server dictation. -->
+    <string name="voice_mode_cloud_server">Cloud Speech Server</string>
+    <!-- Warning banner shown in Voice Studio when TypeAssist's accessibility service is turned off. -->
+    <string name="voice_accessibility_off">Accessibility Service is off</string>
+    <!-- Action button opening Android Accessibility Settings to enable TypeAssist. -->
+    <string name="voice_action_enable">Enable</string>
+    <!-- Warning banner shown in Voice Studio when RECORD_AUDIO runtime permission has not been granted. -->
+    <string name="voice_mic_permission_off">Microphone permission is off</string>
+    <!-- Action button requesting Android runtime RECORD_AUDIO permission. -->
+    <string name="voice_action_grant">Grant</string>
+    <!-- Error banner displayed after the user denies the RECORD_AUDIO runtime permission dialog. -->
+    <string name="voice_mic_permission_denied">Microphone permission denied. Grant RECORD_AUDIO permission to dictate.</string>
+    <!-- Section title for the inline test dictation area inside Voice Studio. -->
+    <string name="voice_quick_test_title">Quick Mic Test</string>
+    <!-- Toggle link hiding the inline Quick Mic Test box. -->
+    <string name="voice_action_hide">Hide</string>
+    <!-- Toggle link expanding the inline Quick Mic Test box. -->
+    <string name="voice_action_try_here">Try Here</string>
+    <!-- Floating label on the inline test dictation input field. -->
+    <string name="voice_test_field_label">Test dictation field</string>
+    <!-- Placeholder text inside the empty inline test dictation field. -->
+    <string name="voice_test_field_placeholder">Tap Start and speak...</string>
+    <!-- Primary button label to start recording for Cloud Speech Server inside Quick Mic Test. -->
+    <string name="voice_test_start_server">Start Server Recording</string>
+    <!-- Primary button label to start on-device live streaming dictation inside Quick Mic Test. -->
+    <string name="voice_test_start_live">Start Live Dictation</string>
+    <!-- Button label to stop an active microphone recording or live dictation test. -->
+    <string name="voice_action_stop">Stop</string>
+    <!-- Voice controller idle state text. -->
+    <string name="voice_status_idle">Idle</string>
+    <!-- Voice controller model loading state text. -->
+    <string name="voice_status_loading">Loading…</string>
+    <!-- Voice controller active audio capture state text. -->
+    <string name="voice_status_listening">Listening</string>
+    <!-- Voice controller live session finalizing state text. -->
+    <string name="voice_status_finishing">Finishing…</string>
+    <!-- Voice controller full-file offline decoding state text. -->
+    <string name="voice_status_processing">Processing…</string>
+    <!-- Voice controller cloud speech upload state text. -->
+    <string name="voice_status_uploading">Uploading…</string>
+    <!-- Error message shown when starting a new voice session while another is still active. -->
+    <string name="voice_session_already_running">Another voice session is already running</string>
+    <!-- Text button dismissing an inline error card. -->
+    <string name="voice_action_dismiss">Dismiss</string>
+
+    <!-- Model Management tab & dialogs -->
+    <!-- Card title showing the currently selected on-device TinyASR model pack. -->
+    <string name="voice_active_model">Active Model: %1$s</string>
+    <!-- Card title shown on fresh install or after deleting all local models. -->
+    <string name="voice_no_model_installed">No Voice Model Installed</string>
+    <!-- Guidance shown when no local TinyASR weights are installed yet. -->
+    <string name="voice_empty_models_hint">Fresh installs contain no bundled speech weights. Choose your language below and download a verified pack from cloud, or import a .tzf/.tzf.gz file.</string>
+    <!-- Helper explaining that TinyASR recognizes one selected language per dictation session. -->
+    <string name="voice_language_single_hint">Dictation language (TinyASR processes one selected language at a time):</string>
+    <!-- Chip text formatting a language display name alongside its code. -->
+    <string name="voice_language_chip_format">%1$s (%2$s)</string>
+    <!-- Library filter chip showing compatible TinyASR packs for the chosen language. -->
+    <string name="voice_tab_by_language">By Language</string>
+    <!-- Library filter chip showing downloaded and partial-download model packs with count. -->
+    <string name="voice_tab_downloaded">Downloaded (%1$d)</string>
+    <!-- Button label opening the searchable language picker showing the current filter language. -->
+    <string name="voice_language_button">Language: %1$s (%2$s)</string>
+    <!-- Action button launching the system document picker to import a local .tzf or .tzf.gz model file. -->
+    <string name="voice_action_import_file">Import File</string>
+    <!-- Input label for searching all 38 catalog packs by language code or pack name. -->
+    <string name="voice_filter_packs_label">Filter all 38 packs by language or name (optional)</string>
+    <!-- Empty state text in the Downloaded tab when no models or partial downloads exist. -->
+    <string name="voice_no_models_downloaded">No models downloaded yet.</string>
+    <!-- Empty state text when the catalog search query matches no TinyASR pack. -->
+    <string name="voice_no_packs_matching">No matching packs found.</string>
+    <!-- Button inside the empty Downloaded card switching back to the By Language catalog view. -->
+    <string name="voice_action_browse_language">Browse by Language</string>
+    <!-- Highlight badge shown on the top suggested pack for the chosen language. -->
+    <string name="voice_badge_recommended">Recommended</string>
+    <!-- Pack header showing display title and compressed download size in megabytes. -->
+    <string name="voice_pack_title_size">%1$s · %2$.1f MB</string>
+    <!-- Button label pausing an active cloud download while keeping partial bytes for resume. -->
+    <string name="voice_action_pause">Pause</string>
+    <!-- Disabled button label indicating a downloaded model pack is currently active. -->
+    <string name="voice_action_active">Active</string>
+    <!-- Button label activating a downloaded model pack for on-device dictation. -->
+    <string name="voice_action_use">Use</string>
+    <!-- Button label shown while running an on-device speed benchmark. -->
+    <string name="voice_action_testing">Testing…</string>
+    <!-- Button label starting an offline speed benchmark on an installed TinyASR pack. -->
+    <string name="voice_action_test_speed">Test Speed</string>
+    <!-- Action button removing an installed model pack from local storage. -->
+    <string name="voice_action_remove">Remove</string>
+    <!-- Button label resuming a paused download from its saved percentage. -->
+    <string name="voice_action_resume_percent">Resume (%1$d%%)</string>
+    <!-- Action button starting a verified cloud download of a TinyASR pack. -->
+    <string name="voice_action_download">Download</string>
+    <!-- Action button importing a local file to satisfy a specific catalog pack. -->
+    <string name="voice_action_import">Import</string>
+    <!-- Action button deleting an incomplete partial download. -->
+    <string name="voice_action_discard">Discard</string>
+    <!-- Title format for custom imported .tzf packs not in the built-in catalog. -->
+    <string name="voice_imported_pack_title">%1$s (Imported) · %2$.1f MB</string>
+    <!-- Card header for shared Silero VAD, optional TinyPAR, and third-party notices. -->
+    <string name="voice_support_components_title">Shared Components &amp; Licenses</string>
+    <!-- Title for the Silero Voice Activity Detection component row. -->
+    <string name="voice_silero_vad_title">Silero VAD</string>
+    <!-- Subtitle shown once Silero VAD has been downloaded and verified by SHA-256. -->
+    <string name="voice_silero_vad_ready">Downloaded &amp; SHA-256 verified (2.2 MB)</string>
+    <!-- Subtitle shown before Silero VAD has been fetched from cloud. -->
+    <string name="voice_silero_vad_needed">Required (~2.2 MB) — downloaded automatically with your first model</string>
+    <!-- Compact button label to fetch a single supporting component from cloud. -->
+    <string name="voice_action_get">Get</string>
+    <!-- Title for the optional TinyPAR paragraph formatting component row. -->
+    <string name="voice_tinypar_title">TinyPAR Line &amp; Paragraph Formatting</string>
+    <!-- Subtitle when tinypar.tpar has been downloaded and verified. -->
+    <string name="voice_tinypar_installed">tinypar.tpar installed</string>
+    <!-- Subtitle when tinypar.tpar is not installed yet. -->
+    <string name="voice_tinypar_optional">Optional (~0.8 MB download)</string>
+    <!-- Button opening the third-party open-source license notices dialog. -->
+    <string name="voice_action_third_party_notices">Third-Party Notices (TinyASR / Silero VAD)</string>
+    <!-- Title of the Third-Party Notices dialog. -->
+    <string name="voice_notices_title">Third-Party Notices</string>
+    <!-- Fallback license text used if reading third_party_notices.txt from assets fails. -->
+    <string name="voice_notices_fallback">TinyASR (Apache-2.0)\nSilero VAD (MIT)</string>
+    <!-- Dismiss button label for informational dialogs. -->
+    <string name="voice_action_close">Close</string>
+    <!-- Dialog title for searching and picking among 75+ TinyASR languages. -->
+    <string name="voice_lang_picker_title">Choose Dictation Language</string>
+    <!-- Search field label inside the dictation language picker dialog. -->
+    <string name="voice_lang_picker_search">Search language or code</string>
+    <!-- Status tag shown beside languages already covered by an installed pack. -->
+    <string name="voice_badge_installed">Installed</string>
+    <!-- Confirmation dialog title when deleting a local model pack. -->
+    <string name="voice_delete_pack_title">Remove %1$s?</string>
+    <!-- Confirmation dialog body explaining model weights will be deleted from storage. -->
+    <string name="voice_delete_pack_message">This deletes the downloaded model weights from your device.</string>
+    <!-- Generic Cancel button label in confirmation and creation dialogs. -->
+    <string name="voice_action_cancel">Cancel</string>
+    <!-- Initial status text shown while a SAF model import begins. -->
+    <string name="voice_import_in_progress">Importing model…</string>
+    <!-- Status text shown while importing Silero VAD from the document picker. -->
+    <string name="voice_importing_vad">Importing Silero VAD…</string>
+    <!-- Status text shown while preparing a model transfer or verifying free space. -->
+    <string name="voice_transfer_preparing">Preparing transfer…</string>
+    <!-- Status text shown while automatically downloading Silero VAD before the ASR pack. -->
+    <string name="voice_transfer_downloading_vad">Downloading Silero VAD (2.2 MB)…</string>
+    <!-- Live transfer progress text showing percentage and megabytes transferred. -->
+    <string name="voice_transfer_downloading_pct">Downloading… %1$d%% (%2$.1f / %3$.1f MB)</string>
+    <!-- Status text shown while verifying SHA-256 and file size after transfer completes. -->
+    <string name="voice_transfer_verifying">Verifying SHA-256 checksum…</string>
+    <!-- Status text shown while gunzipping and testing loadability via TinyASR native API. -->
+    <string name="voice_transfer_unpacking">Unpacking &amp; validating model…</string>
+
+    <!-- Cloud Speech Server setup tab -->
+    <!-- Card header for saved speech server endpoint profiles. -->
+    <string name="voice_server_profiles_title">Server Profiles</string>
+    <!-- Action button opening the dialog to add a new speech server profile. -->
+    <string name="voice_action_new_profile">+ New</string>
+    <!-- Action button removing the currently selected speech server profile. -->
+    <string name="voice_action_delete">Delete</string>
+    <!-- Subheading above horizontal one-tap provider preset chips. -->
+    <string name="voice_provider_presets_label">Provider Presets</string>
+    <!-- Chip label representing a custom user-entered speech endpoint URL. -->
+    <string name="voice_preset_custom">Custom</string>
+    <!-- Subheading shown above quick OpenRouter audio model suggestions. -->
+    <string name="voice_openrouter_suggestions_label">OpenRouter Suggestions</string>
+    <!-- Input label for the editable speech server profile name. -->
+    <string name="voice_profile_name_label">Profile name</string>
+    <!-- Fallback display name when a server profile name field is left blank. -->
+    <string name="voice_default_server_name">Server</string>
+    <!-- Default name assigned when creating a new custom server profile with blank input. -->
+    <string name="voice_custom_server_name">Custom Server</string>
+    <!-- Input label for the OpenAI-compatible speech endpoint URL. -->
+    <string name="voice_endpoint_label">Endpoint URL (/audio/transcriptions or /chat/completions)</string>
+    <!-- Switch label allowing unauthenticated self-hosted Whisper servers without an API key. -->
+    <string name="voice_no_api_key_title">No API key needed</string>
+    <!-- Helper explaining when to enable No API key needed. -->
+    <string name="voice_no_api_key_desc">Enable for unauthenticated local servers (whisper.cpp / faster-whisper)</string>
+    <!-- Input label for the speech server Bearer token / API key. -->
+    <string name="voice_api_key_label">API Key</string>
+    <!-- Accessibility description for the eye icon toggling API key masking. -->
+    <string name="voice_toggle_api_key_visibility">Toggle API key visibility</string>
+    <!-- Input label for the transcription model ID sent to the server. -->
+    <string name="voice_model_label">Model</string>
+    <!-- Input label for comma-separated speech language codes or auto-detect when blank. -->
+    <string name="voice_server_languages_label">Language code (blank = auto-detect)</string>
+    <!-- Input label for optional server vocabulary or transcription style prompt. -->
+    <string name="voice_prompt_hint_label">Prompt / vocabulary hint (optional)</string>
+    <!-- Subheading above backup/failover profile chips. -->
+    <string name="voice_backup_server_label">Backup / Failover Server (3s connect timeout)</string>
+    <!-- Chip label disabling backup speech server failover. -->
+    <string name="voice_backup_server_off">Off</string>
+    <!-- Chip text showing backup profile name alongside its redacted endpoint origin. -->
+    <string name="voice_backup_server_option">%1$s (%2$s)</string>
+    <!-- Action button sending a silent 100ms WAV probe to validate server credentials and URL. -->
+    <string name="voice_action_test">Test</string>
+    <!-- Primary button saving the server profile draft and activating Cloud Speech Server mode. -->
+    <string name="voice_action_save_use_server">Save &amp; Use Server</string>
+    <!-- Inline confirmation message after saving and activating Cloud Speech Server mode. -->
+    <string name="voice_server_saved_toast">Saved and switched floating control to Cloud Speech Server</string>
+    <!-- Dialog title for creating an additional speech server profile. -->
+    <string name="voice_new_profile_dialog_title">New Speech Server Profile</string>
+    <!-- Input label inside the New Speech Server Profile dialog. -->
+    <string name="voice_new_profile_name_label">Profile name (e.g. Groq, Local Whisper)</string>
+    <!-- Confirm button creating the new speech server profile. -->
+    <string name="voice_action_create">Create</string>
+
+    <!-- Dictation Options tab -->
+    <!-- Card header in Voice Options tab. -->
+    <string name="voice_options_title">Performance &amp; Safety</string>
+    <!-- Label explaining on-device TinyASR CPU thread selection. -->
+    <string name="voice_threads_label">On-Device Threads (0 = Auto big cores)</string>
+    <!-- Chip label enabling automatic big-core pinning and thread count selection. -->
+    <string name="voice_thread_auto">Auto</string>
+    <!-- Subheading above maximum audio capture duration chips. -->
+    <string name="voice_max_duration_label">Max Recording Duration</string>
+    <!-- Chip label setting a 2-minute safety recording cap. -->
+    <string name="voice_duration_2m">2m</string>
+    <!-- Chip label setting a 5-minute safety recording cap. -->
+    <string name="voice_duration_5m">5m</string>
+    <!-- Chip label setting the default 10-minute safety recording cap. -->
+    <string name="voice_duration_10m">10m</string>
+    <!-- Chip label disabling the recording duration cap. -->
+    <string name="voice_duration_unlimited">Unlimited</string>
+    <!-- Switch label enabling TypeAssist History logging and UNDO button support for dictations. -->
+    <string name="voice_history_undo_title">Save to History &amp; Undo</string>
+    <!-- Helper explaining History and Undo integration for voice dictations. -->
+    <string name="voice_history_undo_desc">Log finished dictations to History and show the Undo overlay</string>
+    <!-- Switch label enabling AI post-processing cleanup on finished dictation transcripts. -->
+    <string name="voice_ai_cleanup_title">AI Cleanup After Dictation</string>
+    <!-- Helper explaining AI cleanup reuses TypeAssist's configured LLM provider. -->
+    <string name="voice_ai_cleanup_desc">Post-process final transcript using TypeAssist\'s configured AI provider</string>
+    <!-- Input label for customizing the AI cleanup instruction prompt. -->
+    <string name="voice_ai_cleanup_prompt_label">AI cleanup prompt</string>
+
+    <!-- Floating accessibility overlay pill buttons & descriptions -->
+    <!-- Drag grip symbol and spoken hint for moving the floating voice control. -->
+    <string name="voice_grip_description">Move voice buttons</string>
+    <!-- Button label on the floating pill in Cloud Server mode to start voice recording. -->
+    <string name="voice_pill_voice">Voice</string>
+    <!-- Button label on the floating pill in On-Device mode to start live streaming dictation. -->
+    <string name="voice_pill_live">Live</string>
+    <!-- Button label on the floating pill in On-Device mode to record and transcribe on confirm. -->
+    <string name="voice_pill_rec">Rec</string>
+    <!-- Pill status label while TinyASR is loading model weights for live capture. -->
+    <string name="voice_pill_loading">Loading…</string>
+    <!-- Pill button label while streaming live dictation, showing stop symbol and Live. -->
+    <string name="voice_pill_live_stop">■ Live</string>
+    <!-- Pill status label while live recognition finishes final audio chunks. -->
+    <string name="voice_pill_stopping">Stopping…</string>
+    <!-- Checkmark pill button confirming a finished recording for transcription/upload. -->
+    <string name="voice_pill_confirm">✓</string>
+    <!-- Cross pill button cancelling active recording, processing, upload, or AI cleanup. -->
+    <string name="voice_pill_cancel">✕</string>
+    <!-- Pill status label while transcribing a full recorded buffer offline. -->
+    <string name="voice_pill_processing">Processing…</string>
+    <!-- Pill status label while uploading recorded audio to a cloud speech server. -->
+    <string name="voice_pill_uploading">Uploading…</string>
+    <!-- Pill status label while post-processing transcript with an AI provider. -->
+    <string name="voice_pill_polishing">Polishing…</string>
+
+    <!-- Accessibility bridge, controller, benchmark, and cloud server runtime messages -->
+    <!-- Toast shown when recording reaches the configured safety duration limit and finishes automatically. -->
+    <string name="voice_toast_max_duration">Max recording limit reached — finishing</string>
+    <!-- Toast shown when user taps floating voice control without RECORD_AUDIO permission. -->
+    <string name="voice_toast_mic_off">Microphone permission off — grant it in TypeAssist → Permissions or Voice Dictation</string>
+    <!-- Toast shown when user taps floating Voice in Server mode before configuring endpoint/credentials. -->
+    <string name="voice_toast_server_not_configured">Speech server not configured — open TypeAssist → Voice Dictation → Server</string>
+    <!-- Toast shown when user taps floating Live or Rec in On-Device mode before downloading a model. -->
+    <string name="voice_toast_no_model">No voice model downloaded — open TypeAssist → Voice Dictation → Models</string>
+    <!-- Toast shown when finished recording detected no audible speech. -->
+    <string name="voice_toast_no_speech">No speech detected</string>
+    <!-- Toast shown when focused field is a password field; dictated text is placed on clipboard only. -->
+    <string name="voice_toast_password_copied">Password field — copied transcript to clipboard</string>
+    <!-- Toast shown when optional AI cleanup fails so the user knows the raw transcript was kept. -->
+    <string name="voice_toast_ai_cleanup_failed">AI cleanup failed — kept raw transcript</string>
+    <!-- Toast shown when a finished transcript could only be delivered via clipboard. -->
+    <string name="voice_toast_copied">Transcript copied to clipboard</string>
+    <!-- Toast shown when no editable text field is focused so transcript is copied to clipboard. -->
+    <string name="voice_toast_no_editable_field">No editable field — copied transcript to clipboard</string>
+    <!-- Toast shown during live dictation when focus moves to another field. -->
+    <string name="voice_toast_field_switched">Field switched — transcript copied to clipboard</string>
+    <!-- Toast shown if the target field text changes externally in Record mode. -->
+    <string name="voice_toast_field_edited">Field edited — transcript copied to clipboard</string>
+    <!-- Toast shown if ACTION_SET_TEXT fails and text falls back to clipboard. -->
+    <string name="voice_toast_insert_failed">Couldn\'t insert text — copied to clipboard</string>
+    <!-- Toast shown when manual keyboard typing/deleting/pasting immediately stops Live dictation. -->
+    <string name="voice_toast_live_stopped">Live typing stopped</string>
+    <!-- Clipboard entry label attached when copying voice dictation text. -->
+    <string name="voice_clipboard_label">TypeAssist Voice Dictation</string>
+    <!-- Toast notifying user that primary speech server was unreachable and backup failover succeeded. -->
+    <string name="voice_toast_used_backup">Used backup server (%1$s)</string>
+    <!-- Error when AI post-processing cleanup runs before AppConfig has been saved once. -->
+    <string name="voice_err_config_not_initialized">TypeAssist AI config not initialized</string>
+    <!-- Error when AI post-processing cleanup cannot parse saved AppConfig JSON. -->
+    <string name="voice_err_invalid_config">Invalid TypeAssist AI config</string>
+    <!-- Error when native tinyasr_session_new returns null without a specific detail string. -->
+    <string name="voice_err_session_create_failed">Failed to start TinyASR session</string>
+    <!-- Error when AudioRecord reports an unsupported 16 kHz mono PCM16 minimum buffer size. -->
+    <string name="voice_err_audio_config">Unsupported AudioRecord configuration (minBufferSize=%1$d)</string>
+    <!-- Error when AudioRecord fails to initialize. -->
+    <string name="voice_err_audio_init">Failed to initialize AudioRecord</string>
+    <!-- Error when AudioRecord fails to enter recording state. -->
+    <string name="voice_err_audio_start">Failed to start audio recording</string>
+    <!-- Error when AudioRecord returns a negative read status code. -->
+    <string name="voice_err_audio_read">AudioRecord read failed (code=%1$d)</string>
+    <!-- Error when AudioRecord throws SecurityException due to missing microphone permission. -->
+    <string name="voice_err_mic_denied">Microphone permission denied: %1$s</string>
+    <!-- Fallback detail string when SecurityException message is null. -->
+    <string name="voice_err_mic_required_fallback">RECORD_AUDIO required</string>
+    <!-- Error wrapper for unexpected audio capture thread failures. -->
+    <string name="voice_err_audio_capture">Audio capture failed: %1$s</string>
+    <!-- Error when JNI JSON transcription output cannot be parsed. -->
+    <string name="voice_err_invalid_native_response">Invalid native transcription response</string>
+    <!-- Fallback error message when native transcription fails without details. -->
+    <string name="voice_err_transcription_failed">Transcription failed</string>
+    <!-- Fallback error message when native speed benchmark fails without details. -->
+    <string name="voice_err_benchmark_failed">Benchmark transcription failed</string>
+    <!-- Error when running speed benchmark before Silero VAD has been downloaded. -->
+    <string name="voice_err_vad_missing">Silero VAD missing</string>
+    <!-- Error when running speed benchmark on a model ID not present on disk. -->
+    <string name="voice_err_model_missing">Model %1$s is not installed</string>
+    <!-- Qualitative rating label for speed >= 6x realtime. -->
+    <string name="voice_rating_excellent">Excellent</string>
+    <!-- Qualitative rating label for speed >= 3x realtime. -->
+    <string name="voice_rating_fast">Fast</string>
+    <!-- Qualitative rating label for speed >= 1.5x realtime. -->
+    <string name="voice_rating_fair">Fair</string>
+    <!-- Qualitative rating label for speed under 1.5x realtime. -->
+    <string name="voice_rating_slow">Slow</string>
+    <!-- Formatted benchmark summary line showing speed factor, rating, cold load ms, and decode ms. -->
+    <string name="voice_benchmark_summary">%1$.1fx realtime (%2$s) • load %3$.0f ms, decode %4$.0f ms</string>
+
+    <!-- Cloud Speech Server validation & error messages -->
+    <!-- Error when testing or calling a server profile whose endpoint URL is empty. -->
+    <string name="voice_server_err_empty_url">Endpoint URL is empty</string>
+    <!-- Error when API key is blank while No API key needed is off. -->
+    <string name="voice_server_err_api_key_required">API key is required (or enable \'No API key needed\')</string>
+    <!-- Success status returned after a 100ms silent WAV probe passes on a /chat/completions audio endpoint. -->
+    <string name="voice_server_probe_chat_ok">Chat audio probe passed (HTTP %1$d)</string>
+    <!-- Success status returned after a 100ms silent WAV probe passes on an /audio/transcriptions endpoint. -->
+    <string name="voice_server_probe_ok">Connection OK (HTTP %1$d)</string>
+    <!-- Diagnostic message when DNS resolution fails for the speech server hostname. -->
+    <string name="voice_server_err_unreachable">Cannot reach host. Check internet and endpoint URL.</string>
+    <!-- Diagnostic message when connecting or uploading to the speech server times out. -->
+    <string name="voice_server_err_timeout">Connection timed out.</string>
+    <!-- Error when captured WAV file contains no audio payload. -->
+    <string name="voice_server_err_empty_audio">Captured audio is empty</string>
+    <!-- Error when captured WAV exceeds the 25 MB limit supported by inline /chat/completions base64 uploads. -->
+    <string name="voice_server_err_too_large_chat">Audio exceeds 25 MB limit for /chat/completions; use /audio/transcriptions</string>
+    <!-- Error when attempting upload with an incomplete server profile. -->
+    <string name="voice_server_err_not_configured">Speech server \'%1$s\' is not configured</string>
+    <!-- HTTP 401 diagnostic when server rejected an unauthenticated request. -->
+    <string name="voice_server_err_http_401_auth_needed">Server requires authentication (401)</string>
+    <!-- HTTP 401 diagnostic when server rejected the configured API key. -->
+    <string name="voice_server_err_http_401_invalid_key">Invalid API key (401)</string>
+    <!-- HTTP 403 diagnostic when access is denied by the speech provider. -->
+    <string name="voice_server_err_http_403">Access forbidden (403)</string>
+    <!-- HTTP 404 diagnostic when endpoint path or model name is wrong. -->
+    <string name="voice_server_err_http_404">Not found (404): check endpoint URL and model name</string>
+    <!-- HTTP 400 or 422 diagnostic when the speech server rejected request parameters. -->
+    <string name="voice_server_err_http_bad_request">Request rejected (%1$d): check model name</string>
+    <!-- HTTP 429 diagnostic when rate limit was reached. -->
+    <string name="voice_server_err_http_429">Rate limit exceeded (429)</string>
+    <!-- HTTP 5xx diagnostic for speech server outages. -->
+    <string name="voice_server_err_http_5xx">Server error (%1$d)</string>
+    <!-- Fallback HTTP status error diagnostic. -->
+    <string name="voice_server_err_http_other">HTTP error (%1$d)</string>
+
+    <!-- Specific language variant names that differ from standard Locale tags -->
+    <!-- Human-readable name for Simplified Chinese voice models. -->
+    <string name="voice_lang_zh_hans">Chinese (Simplified)</string>
+    <!-- Human-readable name for Traditional Chinese voice models. -->
+    <string name="voice_lang_zh_hant">Chinese (Traditional)</string>
+    <!-- Human-readable name for Serbian Latin script voice models. -->
+    <string name="voice_lang_sr_latn">Serbian (Latin)</string>
+    <!-- Human-readable name for Uzbek Latin script voice models. -->
+    <string name="voice_lang_uz_latn">Uzbek (Latin)</string>
+    <!-- Human-readable name for Uzbek Cyrillic script voice models. -->
+    <string name="voice_lang_uz_cyrl">Uzbek (Cyrillic)</string>
+    <!-- Human-readable name for Kurdish Kurmanji voice models. -->
+    <string name="voice_lang_ku_kurmanji">Kurdish (Kurmanji)</string>
+    <!-- Human-readable name for Kurdish Sorani voice models. -->
+    <string name="voice_lang_ku_sorani">Kurdish (Sorani)</string>
+    <!-- Human-readable name for Norwegian Bokmal voice models. -->
+    <string name="voice_lang_nb">Norwegian (Bokmål)</string>
+    <!-- Human-readable name for Norwegian Nynorsk voice models. -->
+    <string name="voice_lang_nn">Norwegian (Nynorsk)</string>
 </resources>

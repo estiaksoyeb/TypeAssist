@@ -30,12 +30,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.typeassist.app.R
 import com.typeassist.app.utils.XiaomiUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -221,7 +223,7 @@ fun PermissionsScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = "OPTIONAL (VOICE DICTATION)",
+                text = stringResource(R.string.permissions_optional_voice_section),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.secondary
@@ -229,8 +231,8 @@ fun PermissionsScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             PermissionToggle(
-                title = "Microphone",
-                description = "Required only if you enable floating voice dictation.",
+                title = stringResource(R.string.permissions_mic_title),
+                description = stringResource(R.string.permissions_mic_desc),
                 isGranted = isMicEnabled,
                 onClick = {
                     if (!isMicEnabled) {

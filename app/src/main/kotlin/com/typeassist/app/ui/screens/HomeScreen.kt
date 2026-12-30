@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -326,14 +327,15 @@ fun HomeScreen(config: AppConfig, context: Context, updateInfo: GitHubRelease?, 
                 val vc = config.voiceConfig
                 if (vc.engineMode == VOICE_MODE_SERVER) {
                     val srv = vc.activeSpeechProfile()
-                    if (srv.isConfigured()) "Cloud Server • ${srv.name}" else "Cloud Server • Setup needed"
+                    if (srv.isConfigured()) context.getString(R.string.voice_card_server_active, srv.name)
+                    else context.getString(R.string.voice_card_server_setup)
                 } else {
                     if (vc.selectedModelId.isNotBlank() &&
                         VoiceModelStore.resolveActiveModelFiles(context, vc.selectedModelId) != null
                     ) {
-                        "On-Device • ${vc.selectedModelId} (${vc.language})"
+                        context.getString(R.string.voice_card_on_device_active, vc.selectedModelId, vc.language)
                     } else {
-                        "Download models or set up speech server"
+                        context.getString(R.string.voice_card_setup_hint)
                     }
                 }
             }
@@ -359,7 +361,7 @@ fun HomeScreen(config: AppConfig, context: Context, updateInfo: GitHubRelease?, 
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Voice Dictation",
+                            text = stringResource(R.string.voice_card_title),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface

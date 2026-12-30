@@ -3,10 +3,9 @@ package com.typeassist.app.voice
 import android.content.Context
 import androidx.annotation.Keep
 import com.google.gson.Gson
+import com.typeassist.app.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.util.Locale
 
 @Keep
 internal data class NativeTranscribeResponse(
@@ -64,9 +63,13 @@ internal object VoiceSpeedBenchmark {
     ): Result<VoiceBenchmarkResult> = withContext(Dispatchers.Default) {
         runCatching {
             val vadFile = VoiceModelStore.vadFile(context)
-            require(VoiceModelStore.isVadInstalled(context)) { "Silero VAD missing" }
+            require(VoiceModelStore.isVadInstalled(context)) {
+                context.getString(R.string.voice_err_vad_missing)
+            }
             val modelFile = VoiceModelStore.packFile(context, packId)
-            require(modelFile.isFile) { "Model $packId is not installed" }
+            require(modelFile.isFile) {
+                context.getString(R.string.voice_err_model_missing, packId)
+            }
 
             // Deterministic 8 s low-amplitude test buffer (zero bundled audio assets needed).
             val pcm = FloatArray(PROBE_SECONDS * SAMPLE_RATE) { i ->
@@ -83,7 +86,7 @@ internal object VoiceSpeedBenchmark {
                 threads = threads,
                 pcm = pcm
             )
-            val parsedCold = parseResponse(rawCold)
+            val parsedCold = parseResponse(context, rawCold)
 
             val rawWarm = TinyAsrNative.transcribe(
                 modelPath = modelFile.absolutePath,
@@ -93,7 +96,7 @@ internal object VoiceSpeedBenchmark {
                 threads = threads,
                 pcm = pcm
             )
-            val parsedWarm = parseResponse(rawWarm)
+            val parsedWarm = parseResponse(context, rawWarm)
 
             val durationMs = PROBE_SECONDS * 1000L
             val effectiveDecodeMs = parsedWarm.decodeMs.coerceAtLeast(1.0)
@@ -128,16 +131,15 @@ internal object VoiceSpeedBenchmark {
             .apply()
     }
 
-    fun formatSummary(result: VoiceBenchmarkResult): String {
+    fun formatSummary(context: Context, result: VoiceBenchmarkResult): String {
         val ratingLabel = when (result.rating) {
-            SpeedRating.EXCELLENT -> "Excellent"
-            SpeedRating.FAST -> "Fast"
-            SpeedRating.FAIR -> "Fair"
-            SpeedRating.SLOW -> "Slow"
+            SpeedRating.EXCELLENT -> context.getString(R.string.voice_rating_excellent)
+            SpeedRating.FAST -> context.getString(R.string.voice_rating_fast)
+            SpeedRating.FAIR -> context.getString(R.string.voice_rating_fair)
+            SpeedRating.SLOW -> context.getString(R.string.voice_rating_slow)
         }
-        return String.format(
-            Locale.US,
-            "%.1fx realtime (%s) • load %.0f ms, decode %.0f ms",
+        return context.getString(
+            R.string.voice_benchmark_summary,
             result.speedRealtime,
             ratingLabel,
             result.coldLoadMs,
@@ -145,10 +147,10 @@ internal object VoiceSpeedBenchmark {
         )
     }
 
-    private fun parseResponse(rawJson: String): NativeTranscribeResponse {
+    private fun parseResponse(context: Context, rawJson: String): NativeTranscribeResponse {
         val parsed = gson.fromJson(rawJson, NativeTranscribeResponse::class.java)
-            ?: error("Invalid native response: $rawJson")
-        if (!parsed.ok) error(parsed.error ?: "Benchmark transcription failed")
+            ?: error(context.getString(R.string.voice_err_invalid_native_response))
+        if (!parsed.ok) error(parsed.error ?: context.getString(R.string.voice_err_benchmark_failed))
         return parsed
     }
 }

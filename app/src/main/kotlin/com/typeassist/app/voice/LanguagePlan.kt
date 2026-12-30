@@ -1,5 +1,7 @@
 package com.typeassist.app.voice
 
+import android.content.Context
+import com.typeassist.app.R
 import java.util.Locale
 
 internal object LanguagePlan {
@@ -44,6 +46,21 @@ internal object LanguagePlan {
         val mapped = TinyCatalog.asrLanguageCode(preferredCode)
         if (mapped in packLanguages) return mapped
         return packLanguages.firstOrNull() ?: "en"
+    }
+
+    fun displayName(context: Context, code: String): String = when (code) {
+        "zh" -> context.getString(R.string.voice_lang_zh_hans)
+        "zh-Hant" -> context.getString(R.string.voice_lang_zh_hant)
+        "sr-Latn" -> context.getString(R.string.voice_lang_sr_latn)
+        "uz" -> context.getString(R.string.voice_lang_uz_latn)
+        "uz-Cyrl" -> context.getString(R.string.voice_lang_uz_cyrl)
+        "ku" -> context.getString(R.string.voice_lang_ku_kurmanji)
+        "ckb" -> context.getString(R.string.voice_lang_ku_sorani)
+        "nb" -> context.getString(R.string.voice_lang_nb)
+        "nn" -> context.getString(R.string.voice_lang_nn)
+        else -> Locale.forLanguageTag(code).getDisplayName(Locale.ENGLISH)
+            .takeIf { it.isNotBlank() && !it.equals(code, ignoreCase = true) }
+            ?: code.uppercase()
     }
 
     fun displayName(code: String): String = when (code) {

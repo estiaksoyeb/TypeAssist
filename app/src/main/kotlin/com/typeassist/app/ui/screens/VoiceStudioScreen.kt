@@ -1,6 +1,7 @@
 package com.typeassist.app.ui.screens
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Settings
@@ -61,6 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -69,6 +71,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.typeassist.app.R
 import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.SpeechServerProfile
 import com.typeassist.app.data.VOICE_MODE_ON_DEVICE
@@ -92,7 +95,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
 import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -135,7 +137,6 @@ fun VoiceStudioScreen(
     var isAccessibilityOn by remember { mutableStateOf(checkAccessibility()) }
     var hasMicPermission by remember { mutableStateOf(checkMicPermission()) }
 
-    // Installed / catalog state
     var installedModels by remember { mutableStateOf<List<InstalledVoiceModel>>(emptyList()) }
     var vadInstalled by remember { mutableStateOf(VoiceModelStore.isVadInstalled(context)) }
     var tinyParInstalled by remember { mutableStateOf(VoiceModelStore.isTinyParInstalled(context)) }
@@ -148,7 +149,6 @@ fun VoiceStudioScreen(
     var pendingImportPack by remember { mutableStateOf<TinyModelPack?>(null) }
     var showNoticesDialog by remember { mutableStateOf(false) }
 
-    // Test dictation state
     var showTestBox by remember { mutableStateOf(false) }
     var testText by remember { mutableStateOf("") }
     var testStatus by remember { mutableStateOf(LiveDictationStatus.Idle) }
@@ -199,7 +199,7 @@ fun VoiceStudioScreen(
                 controller.start(latestTestText, mode, voiceConfig)
             }
         } else {
-            errorMessage = "Microphone permission denied. Grant RECORD_AUDIO permission to dictate."
+            errorMessage = context.getString(R.string.voice_mic_permission_denied)
         }
     }
 
@@ -212,10 +212,10 @@ fun VoiceStudioScreen(
         errorMessage = null
         activeTransferId = expectedPack?.id ?: "import"
         transferProgress = null
-        transferStatusText = "Importing model…"
+        transferStatusText = context.getString(R.string.voice_import_in_progress)
         transferJob = scope.launch {
             val res = VoiceModelStore.importModelFromUri(context.applicationContext, uri, expectedPack) { phase ->
-                transferStatusText = formatPhase(phase)
+                transferStatusText = formatPhase(context, phase)
                 transferProgress = (phase as? TransferPhase.Downloading)?.percent?.div(100f)
             }
             res.onSuccess { imported ->
@@ -246,7 +246,7 @@ fun VoiceStudioScreen(
         if (uri == null || transferJob != null) return@rememberLauncherForActivityResult
         errorMessage = null
         activeTransferId = "vad"
-        transferStatusText = "Importing Silero VAD…"
+        transferStatusText = context.getString(R.string.voice_importing_vad)
         transferJob = scope.launch {
             VoiceModelStore.importVadFromUri(context.applicationContext, uri)
                 .onSuccess { refreshStoreState() }
@@ -278,10 +278,10 @@ fun VoiceStudioScreen(
         errorMessage = null
         activeTransferId = pack.id
         transferProgress = null
-        transferStatusText = "Preparing download…"
+        transferStatusText = context.getString(R.string.voice_transfer_preparing)
         transferJob = scope.launch {
             val res = VoiceModelStore.downloadPack(context.applicationContext, pack) { phase ->
-                transferStatusText = formatPhase(phase)
+                transferStatusText = formatPhase(context, phase)
                 transferProgress = (phase as? TransferPhase.Downloading)?.percent?.div(100f)
             }
             res.onSuccess { installed ->
@@ -310,13 +310,16 @@ fun VoiceStudioScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Voice Dictation") },
+                title = { Text(stringResource(R.string.voice_studio_title)) },
                 navigationIcon = {
                     IconButton(onClick = {
                         controller.stop("back")
                         onBack()
                     }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.voice_nav_back)
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -336,17 +339,17 @@ fun VoiceStudioScreen(
                 Tab(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
-                    text = { Text("Models") }
+                    text = { Text(stringResource(R.string.voice_tab_models)) }
                 )
                 Tab(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    text = { Text("Server") }
+                    text = { Text(stringResource(R.string.voice_tab_server)) }
                 )
                 Tab(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
-                    text = { Text("Options") }
+                    text = { Text(stringResource(R.string.voice_tab_options)) }
                 )
             }
 
@@ -392,7 +395,7 @@ fun VoiceStudioScreen(
                                         DictationMode.Live
                                     }
                                     if (!controller.start(testText, mode, voiceConfig)) {
-                                        errorMessage = "Another voice session is already running"
+                                        errorMessage = context.getString(R.string.voice_session_already_running)
                                     }
                                 } else {
                                     startTestAfterPermission = true
@@ -425,7 +428,7 @@ fun VoiceStudioScreen(
                                 )
                             }
                             TextButton(onClick = { errorMessage = null }) {
-                                Text("Dismiss")
+                                Text(stringResource(R.string.voice_action_dismiss))
                             }
                         }
                     }
@@ -506,10 +509,10 @@ fun VoiceStudioScreen(
                             if (transferJob != null) return@VoiceModelsTab
                             errorMessage = null
                             activeTransferId = "vad"
-                            transferStatusText = "Downloading Silero VAD…"
+                            transferStatusText = context.getString(R.string.voice_transfer_downloading_vad)
                             transferJob = scope.launch {
                                 VoiceModelStore.downloadVad(context.applicationContext) { phase ->
-                                    transferStatusText = formatPhase(phase)
+                                    transferStatusText = formatPhase(context, phase)
                                 }.onSuccess {
                                     refreshStoreState()
                                 }.onFailure {
@@ -525,10 +528,10 @@ fun VoiceStudioScreen(
                             if (transferJob != null) return@VoiceModelsTab
                             errorMessage = null
                             activeTransferId = "tinypar"
-                            transferStatusText = "Downloading TinyPAR…"
+                            transferStatusText = context.getString(R.string.voice_transfer_preparing)
                             transferJob = scope.launch {
                                 VoiceModelStore.downloadTinyPar(context.applicationContext) { phase ->
-                                    transferStatusText = formatPhase(phase)
+                                    transferStatusText = formatPhase(context, phase)
                                     transferProgress = (phase as? TransferPhase.Downloading)?.percent?.div(100f)
                                 }.onSuccess {
                                     updateVoiceConfig { it.copy(tinyParEnabled = true) }
@@ -563,21 +566,24 @@ fun VoiceStudioScreen(
     }
 
     if (showNoticesDialog) {
-        val noticeText = remember {
+        val fallbackNotices = stringResource(R.string.voice_notices_fallback)
+        val noticeText = remember(fallbackNotices) {
             runCatching {
                 context.assets.open("third_party_notices.txt").bufferedReader().use { it.readText() }
-            }.getOrElse { "TinyASR (Apache-2.0)\nSilero VAD (MIT)" }
+            }.getOrElse { fallbackNotices }
         }
         AlertDialog(
             onDismissRequest = { showNoticesDialog = false },
-            title = { Text("Third-Party Notices") },
+            title = { Text(stringResource(R.string.voice_notices_title)) },
             text = {
                 SelectionContainer {
                     Text(text = noticeText, style = MaterialTheme.typography.bodySmall)
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showNoticesDialog = false }) { Text("Close") }
+                TextButton(onClick = { showNoticesDialog = false }) {
+                    Text(stringResource(R.string.voice_action_close))
+                }
             }
         )
     }
@@ -605,15 +611,15 @@ private fun VoiceHeaderCard(
     val activeServer = voiceConfig.activeSpeechProfile()
     val statusSummary = if (voiceConfig.engineMode == VOICE_MODE_SERVER) {
         if (activeServer.isConfigured()) {
-            "Cloud Server • ${activeServer.name}"
+            stringResource(R.string.voice_status_server_ready, activeServer.name)
         } else {
-            "Cloud Server • Not configured yet"
+            stringResource(R.string.voice_status_server_unconfigured)
         }
     } else {
         if (activeModel != null && vadInstalled) {
-            "On-Device • ${activeModel.id} (${voiceConfig.language})"
+            stringResource(R.string.voice_status_on_device_ready, activeModel.id, voiceConfig.language)
         } else {
-            "On-Device • No model downloaded yet"
+            stringResource(R.string.voice_status_on_device_empty)
         }
     }
 
@@ -632,7 +638,7 @@ private fun VoiceHeaderCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Floating Voice Buttons",
+                        text = stringResource(R.string.voice_floating_buttons_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -653,13 +659,13 @@ private fun VoiceHeaderCard(
                     selected = voiceConfig.engineMode == VOICE_MODE_ON_DEVICE,
                     enabled = testStatus == LiveDictationStatus.Idle,
                     onClick = { onSelectEngineMode(VOICE_MODE_ON_DEVICE) },
-                    label = { Text("On-Device (Offline)") }
+                    label = { Text(stringResource(R.string.voice_mode_on_device)) }
                 )
                 FilterChip(
                     selected = voiceConfig.engineMode == VOICE_MODE_SERVER,
                     enabled = testStatus == LiveDictationStatus.Idle,
                     onClick = { onSelectEngineMode(VOICE_MODE_SERVER) },
-                    label = { Text("Cloud Speech Server") }
+                    label = { Text(stringResource(R.string.voice_mode_cloud_server)) }
                 )
             }
 
@@ -672,12 +678,14 @@ private fun VoiceHeaderCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Accessibility Service is off",
+                            text = stringResource(R.string.voice_accessibility_off),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.weight(1f)
                         )
-                        TextButton(onClick = onOpenAccessibility) { Text("Enable") }
+                        TextButton(onClick = onOpenAccessibility) {
+                            Text(stringResource(R.string.voice_action_enable))
+                        }
                     }
                 }
                 if (!hasMicPermission) {
@@ -687,12 +695,14 @@ private fun VoiceHeaderCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Microphone permission is off",
+                            text = stringResource(R.string.voice_mic_permission_off),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.weight(1f)
                         )
-                        TextButton(onClick = onRequestMic) { Text("Grant") }
+                        TextButton(onClick = onRequestMic) {
+                            Text(stringResource(R.string.voice_action_grant))
+                        }
                     }
                 }
             }
@@ -705,12 +715,16 @@ private fun VoiceHeaderCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Quick Mic Test",
+                    text = stringResource(R.string.voice_quick_test_title),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold
                 )
                 TextButton(onClick = onToggleTestBox) {
-                    Text(if (showTestBox) "Hide" else "Try Here")
+                    Text(
+                        stringResource(
+                            if (showTestBox) R.string.voice_action_hide else R.string.voice_action_try_here
+                        )
+                    )
                 }
             }
 
@@ -720,20 +734,22 @@ private fun VoiceHeaderCard(
                     value = testText,
                     onValueChange = onTestTextChanged,
                     readOnly = busy,
-                    label = { Text("Test dictation field") },
-                    placeholder = { Text("Tap Start and speak...") },
+                    label = { Text(stringResource(R.string.voice_test_field_label)) },
+                    placeholder = { Text(stringResource(R.string.voice_test_field_placeholder)) },
                     minLines = 3,
                     maxLines = 6,
                     modifier = Modifier.fillMaxWidth()
                 )
-                val statusLabel = when (testStatus) {
-                    LiveDictationStatus.Idle -> "Idle"
-                    LiveDictationStatus.Loading -> "Loading…"
-                    LiveDictationStatus.Listening -> "Listening"
-                    LiveDictationStatus.Finishing -> "Finishing…"
-                    LiveDictationStatus.Processing -> "Processing…"
-                    LiveDictationStatus.Uploading -> "Uploading…"
-                }
+                val statusLabel = stringResource(
+                    when (testStatus) {
+                        LiveDictationStatus.Idle -> R.string.voice_status_idle
+                        LiveDictationStatus.Loading -> R.string.voice_status_loading
+                        LiveDictationStatus.Listening -> R.string.voice_status_listening
+                        LiveDictationStatus.Finishing -> R.string.voice_status_finishing
+                        LiveDictationStatus.Processing -> R.string.voice_status_processing
+                        LiveDictationStatus.Uploading -> R.string.voice_status_uploading
+                    }
+                )
                 Button(
                     onClick = onStartOrStopTest,
                     enabled = testStatus == LiveDictationStatus.Idle ||
@@ -743,10 +759,17 @@ private fun VoiceHeaderCard(
                 ) {
                     when (testStatus) {
                         LiveDictationStatus.Idle -> Text(
-                            if (voiceConfig.engineMode == VOICE_MODE_SERVER) "Start Server Recording"
-                            else "Start Live Dictation"
+                            stringResource(
+                                if (voiceConfig.engineMode == VOICE_MODE_SERVER) {
+                                    R.string.voice_test_start_server
+                                } else {
+                                    R.string.voice_test_start_live
+                                }
+                            )
                         )
-                        LiveDictationStatus.Loading, LiveDictationStatus.Listening -> Text("Stop")
+                        LiveDictationStatus.Loading, LiveDictationStatus.Listening -> {
+                            Text(stringResource(R.string.voice_action_stop))
+                        }
                         else -> {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(8.dp))
@@ -799,7 +822,6 @@ private fun VoiceModelsTab(
         installedModels.flatMap { it.languages }.toSet()
     }
 
-    // Active model card
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
@@ -809,20 +831,23 @@ private fun VoiceModelsTab(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = if (activeInstalled != null) "Active Model: ${activeInstalled.catalogPack?.title ?: activeInstalled.id}"
-                else "No Voice Model Installed",
+                text = if (activeInstalled != null) {
+                    stringResource(R.string.voice_active_model, activeInstalled.catalogPack?.title ?: activeInstalled.id)
+                } else {
+                    stringResource(R.string.voice_no_model_installed)
+                },
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold
             )
             if (activeInstalled == null) {
                 Text(
-                    text = "Fresh installs contain no bundled speech weights. Choose your language below and download a verified pack from cloud, or import a .tzf/.tzf.gz file.",
+                    text = stringResource(R.string.voice_empty_models_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
                 Text(
-                    text = "Dictation language (TinyASR processes one selected language at a time):",
+                    text = stringResource(R.string.voice_language_single_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -837,7 +862,15 @@ private fun VoiceModelsTab(
                             selected = voiceConfig.language == lang,
                             enabled = !isTestBusy && activeTransferId == null,
                             onClick = { onSelectLanguage(lang) },
-                            label = { Text("${LanguagePlan.displayName(lang)} ($lang)") }
+                            label = {
+                                Text(
+                                    stringResource(
+                                        R.string.voice_language_chip_format,
+                                        LanguagePlan.displayName(context, lang),
+                                        lang
+                                    )
+                                )
+                            }
                         )
                     }
                 }
@@ -846,7 +879,7 @@ private fun VoiceModelsTab(
                 }
                 if (bench != null) {
                     Text(
-                        text = VoiceSpeedBenchmark.formatSummary(bench),
+                        text = VoiceSpeedBenchmark.formatSummary(context, bench),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -855,7 +888,6 @@ private fun VoiceModelsTab(
         }
     }
 
-    // Library tabs: By Language vs Downloaded
     val savedCount = TinyCatalog.packs.count {
         it.id in installedIds || VoiceModelStore.partialBytes(context, it) > 0L
     } + installedModels.count { it.catalogPack == null }
@@ -864,12 +896,12 @@ private fun VoiceModelsTab(
         FilterChip(
             selected = !showDownloadedOnly,
             onClick = { showDownloadedOnly = false },
-            label = { Text("By Language") }
+            label = { Text(stringResource(R.string.voice_tab_by_language)) }
         )
         FilterChip(
             selected = showDownloadedOnly,
             onClick = { showDownloadedOnly = true },
-            label = { Text("Downloaded ($savedCount)") }
+            label = { Text(stringResource(R.string.voice_tab_downloaded, savedCount)) }
         )
     }
 
@@ -883,19 +915,25 @@ private fun VoiceModelsTab(
                 onClick = { showLangPicker = true },
                 modifier = Modifier.weight(1f)
             ) {
-                Text("Language: ${LanguagePlan.displayName(browseLanguage)} ($browseLanguage)")
+                Text(
+                    stringResource(
+                        R.string.voice_language_button,
+                        LanguagePlan.displayName(context, browseLanguage),
+                        browseLanguage
+                    )
+                )
             }
             TextButton(
                 enabled = activeTransferId == null,
                 onClick = { onImportPack(null) }
             ) {
-                Text("Import File")
+                Text(stringResource(R.string.voice_action_import_file))
             }
         }
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            label = { Text("Filter all 38 packs by language or name (optional)") },
+            label = { Text(stringResource(R.string.voice_filter_packs_label)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -926,12 +964,14 @@ private fun VoiceModelsTab(
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = if (showDownloadedOnly) "No models downloaded yet." else "No matching packs found.",
+                    text = stringResource(
+                        if (showDownloadedOnly) R.string.voice_no_models_downloaded else R.string.voice_no_packs_matching
+                    ),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 if (showDownloadedOnly) {
                     Button(onClick = { showDownloadedOnly = false }) {
-                        Text("Browse by Language")
+                        Text(stringResource(R.string.voice_action_browse_language))
                     }
                 }
             }
@@ -970,19 +1010,25 @@ private fun VoiceModelsTab(
                     Column(modifier = Modifier.weight(1f)) {
                         if (isRecommended) {
                             Text(
-                                text = "Recommended",
+                                text = stringResource(R.string.voice_badge_recommended),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                         Text(
-                            text = "${pack.title} · ${String.format(Locale.US, "%.1f MB", pack.approxSizeMb)}",
+                            text = stringResource(R.string.voice_pack_title_size, pack.title, pack.approxSizeMb),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = pack.languages.joinToString(", ") { "${LanguagePlan.displayName(it)} ($it)" },
+                            text = pack.languages.joinToString(", ") { lang ->
+                                context.getString(
+                                    R.string.voice_language_chip_format,
+                                    LanguagePlan.displayName(context, lang),
+                                    lang
+                                )
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -991,7 +1037,7 @@ private fun VoiceModelsTab(
 
                 if (savedBench != null) {
                     Text(
-                        text = VoiceSpeedBenchmark.formatSummary(savedBench),
+                        text = VoiceSpeedBenchmark.formatSummary(context, savedBench),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -999,7 +1045,7 @@ private fun VoiceModelsTab(
 
                 if (isTransferring) {
                     Text(
-                        text = transferStatusText ?: "Downloading…",
+                        text = transferStatusText ?: stringResource(R.string.voice_transfer_preparing),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -1015,7 +1061,7 @@ private fun VoiceModelsTab(
                         onClick = onPauseOrCancelTransfer,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Pause")
+                        Text(stringResource(R.string.voice_action_pause))
                     }
                 } else if (installed != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1030,7 +1076,11 @@ private fun VoiceModelsTab(
                                 onActivateModel(installed, targetLang)
                             }
                         ) {
-                            Text(if (isChosen) "Active" else "Use")
+                            Text(
+                                stringResource(
+                                    if (isChosen) R.string.voice_action_active else R.string.voice_action_use
+                                )
+                            )
                         }
                         OutlinedButton(
                             enabled = activeTransferId == null && benchmarkBusyId == null && vadInstalled,
@@ -1039,22 +1089,26 @@ private fun VoiceModelsTab(
                                 onRunBenchmark(installed.id, targetLang)
                             }
                         ) {
-                            Text(if (benchmarkBusyId == installed.id) "Testing…" else "Test Speed")
+                            Text(
+                                stringResource(
+                                    if (benchmarkBusyId == installed.id) R.string.voice_action_testing else R.string.voice_action_test_speed
+                                )
+                            )
                         }
                         TextButton(
                             enabled = activeTransferId == null,
                             onClick = { deleteConfirmPack = installed }
                         ) {
-                            Text("Remove")
+                            Text(stringResource(R.string.voice_action_remove))
                         }
                     }
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val btnLabel = if (partialBytes > 0L) {
                             val pct = ((partialBytes * 100L) / pack.compressedBytes).toInt()
-                            "Resume ($pct%)"
+                            stringResource(R.string.voice_action_resume_percent, pct)
                         } else {
-                            "Download"
+                            stringResource(R.string.voice_action_download)
                         }
                         Button(
                             enabled = activeTransferId == null,
@@ -1066,14 +1120,14 @@ private fun VoiceModelsTab(
                             enabled = activeTransferId == null,
                             onClick = { onImportPack(pack) }
                         ) {
-                            Text("Import")
+                            Text(stringResource(R.string.voice_action_import))
                         }
                         if (partialBytes > 0L) {
                             TextButton(
                                 enabled = activeTransferId == null,
                                 onClick = { onDeletePartial(pack.id) }
                             ) {
-                                Text("Discard")
+                                Text(stringResource(R.string.voice_action_discard))
                             }
                         }
                     }
@@ -1090,7 +1144,7 @@ private fun VoiceModelsTab(
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "${custom.fileName} (Imported) · ${String.format(Locale.US, "%.1f MB", custom.sizeBytes / 1e6)}",
+                    text = stringResource(R.string.voice_imported_pack_title, custom.fileName, custom.sizeBytes / 1e6),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -1098,46 +1152,66 @@ private fun VoiceModelsTab(
                     Button(
                         enabled = activeTransferId == null && !isChosen,
                         onClick = { onActivateModel(custom, custom.languages.firstOrNull() ?: "en") }
-                    ) { Text(if (isChosen) "Active" else "Use") }
+                    ) {
+                        Text(
+                            stringResource(
+                                if (isChosen) R.string.voice_action_active else R.string.voice_action_use
+                            )
+                        )
+                    }
                     TextButton(
                         enabled = activeTransferId == null,
                         onClick = { deleteConfirmPack = custom }
-                    ) { Text("Remove") }
+                    ) { Text(stringResource(R.string.voice_action_remove)) }
                 }
             }
         }
     }
 
-    // Shared VAD, TinyPAR & Notices card
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Shared Components & Licenses", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(
+                stringResource(R.string.voice_support_components_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Silero VAD", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                     Text(
-                        if (vadInstalled) "Downloaded & SHA-256 verified (2.2 MB)"
-                        else "Required (~2.2 MB) — downloaded automatically with your first model",
+                        stringResource(R.string.voice_silero_vad_title),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        stringResource(if (vadInstalled) R.string.voice_silero_vad_ready else R.string.voice_silero_vad_needed),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 if (!vadInstalled) {
                     Row {
-                        TextButton(enabled = activeTransferId == null, onClick = onDownloadVad) { Text("Get") }
-                        TextButton(enabled = activeTransferId == null, onClick = onImportVad) { Text("Import") }
+                        TextButton(enabled = activeTransferId == null, onClick = onDownloadVad) {
+                            Text(stringResource(R.string.voice_action_get))
+                        }
+                        TextButton(enabled = activeTransferId == null, onClick = onImportVad) {
+                            Text(stringResource(R.string.voice_action_import))
+                        }
                     }
                 }
             }
             if (activeTransferId == "vad" || activeTransferId == "tinypar") {
-                Text(transferStatusText ?: "Working…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                Text(
+                    transferStatusText ?: stringResource(R.string.voice_transfer_preparing),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
             HorizontalDivider()
@@ -1147,9 +1221,13 @@ private fun VoiceModelsTab(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("TinyPAR Line & Paragraph Formatting", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                     Text(
-                        if (tinyParInstalled) "tinypar.tpar installed" else "Optional (~0.8 MB download)",
+                        stringResource(R.string.voice_tinypar_title),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        stringResource(if (tinyParInstalled) R.string.voice_tinypar_installed else R.string.voice_tinypar_optional),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1157,11 +1235,13 @@ private fun VoiceModelsTab(
                 if (tinyParInstalled) {
                     Switch(checked = voiceConfig.tinyParEnabled, onCheckedChange = onToggleTinyPar)
                 } else {
-                    TextButton(enabled = activeTransferId == null, onClick = onDownloadTinyPar) { Text("Get") }
+                    TextButton(enabled = activeTransferId == null, onClick = onDownloadTinyPar) {
+                        Text(stringResource(R.string.voice_action_get))
+                    }
                 }
             }
             OutlinedButton(onClick = onShowNotices, modifier = Modifier.fillMaxWidth()) {
-                Text("Third-Party Notices (TinyASR / Silero VAD)")
+                Text(stringResource(R.string.voice_action_third_party_notices))
             }
         }
     }
@@ -1172,18 +1252,18 @@ private fun VoiceModelsTab(
             val q = langQuery.trim().lowercase()
             if (q.isEmpty()) LanguagePlan.allCodes
             else LanguagePlan.allCodes.filter {
-                it.lowercase().contains(q) || LanguagePlan.displayName(it).lowercase().contains(q)
+                it.lowercase().contains(q) || LanguagePlan.displayName(context, it).lowercase().contains(q)
             }
         }
         AlertDialog(
             onDismissRequest = { showLangPicker = false },
-            title = { Text("Choose Dictation Language") },
+            title = { Text(stringResource(R.string.voice_lang_picker_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = langQuery,
                         onValueChange = { langQuery = it },
-                        label = { Text("Search language or code") },
+                        label = { Text(stringResource(R.string.voice_lang_picker_search)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1207,9 +1287,18 @@ private fun VoiceModelsTab(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Text("${LanguagePlan.displayName(code)} ($code)")
+                                        Text(
+                                            stringResource(
+                                                R.string.voice_language_chip_format,
+                                                LanguagePlan.displayName(context, code),
+                                                code
+                                            )
+                                        )
                                         if (code in installedCoveredLangs) {
-                                            Text("Installed", style = MaterialTheme.typography.labelSmall)
+                                            Text(
+                                                stringResource(R.string.voice_badge_installed),
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
                                         }
                                     }
                                 }
@@ -1219,7 +1308,9 @@ private fun VoiceModelsTab(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showLangPicker = false }) { Text("Close") }
+                TextButton(onClick = { showLangPicker = false }) {
+                    Text(stringResource(R.string.voice_action_close))
+                }
             }
         )
     }
@@ -1227,17 +1318,21 @@ private fun VoiceModelsTab(
     deleteConfirmPack?.let { target ->
         AlertDialog(
             onDismissRequest = { deleteConfirmPack = null },
-            title = { Text("Remove ${target.catalogPack?.title ?: target.fileName}?") },
-            text = { Text("This deletes the downloaded model weights from your device.") },
+            title = {
+                Text(stringResource(R.string.voice_delete_pack_title, target.catalogPack?.title ?: target.fileName))
+            },
+            text = { Text(stringResource(R.string.voice_delete_pack_message)) },
             confirmButton = {
                 Button(onClick = {
                     val id = target.id
                     deleteConfirmPack = null
                     onDeletePack(id)
-                }) { Text("Remove") }
+                }) { Text(stringResource(R.string.voice_action_remove)) }
             },
             dismissButton = {
-                TextButton(onClick = { deleteConfirmPack = null }) { Text("Cancel") }
+                TextButton(onClick = { deleteConfirmPack = null }) {
+                    Text(stringResource(R.string.voice_action_cancel))
+                }
             }
         )
     }
@@ -1271,7 +1366,7 @@ private fun VoiceServerTab(
     fun buildDraftProfile(): SpeechServerProfile {
         return SpeechServerProfile(
             id = activeProfile.id,
-            name = draftName.trim().ifBlank { "Server" },
+            name = draftName.trim().ifBlank { context.getString(R.string.voice_default_server_name) },
             endpoint = draftEndpoint.trim(),
             apiKey = draftApiKey.trim(),
             model = draftModel.trim(),
@@ -1303,9 +1398,15 @@ private fun VoiceServerTab(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Server Profiles", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(
+                    stringResource(R.string.voice_server_profiles_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { showNewProfileDialog = true }) { Text("+ New") }
+                    TextButton(onClick = { showNewProfileDialog = true }) {
+                        Text(stringResource(R.string.voice_action_new_profile))
+                    }
                     if (profiles.size > 1) {
                         TextButton(onClick = {
                             onUpdateVoiceConfig { vc ->
@@ -1318,7 +1419,7 @@ private fun VoiceServerTab(
                                     speechProfiles = cleaned
                                 )
                             }
-                        }) { Text("Delete") }
+                        }) { Text(stringResource(R.string.voice_action_delete)) }
                     }
                 }
             }
@@ -1341,7 +1442,11 @@ private fun VoiceServerTab(
                 }
             }
 
-            Text("Provider Presets", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                stringResource(R.string.voice_provider_presets_label),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             val matchedPresetIndex = SpeechProviderPresets.indexOf(draftEndpoint)
             Row(
                 modifier = Modifier
@@ -1372,12 +1477,16 @@ private fun VoiceServerTab(
                         }
                         testMessage = null
                     },
-                    label = { Text("Custom") }
+                    label = { Text(stringResource(R.string.voice_preset_custom)) }
                 )
             }
 
             if (SpeechProviderPresets.isOpenRouter(draftEndpoint)) {
-                Text("OpenRouter Suggestions", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    stringResource(R.string.voice_openrouter_suggestions_label),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1397,14 +1506,14 @@ private fun VoiceServerTab(
             OutlinedTextField(
                 value = draftName,
                 onValueChange = { draftName = it },
-                label = { Text("Profile name") },
+                label = { Text(stringResource(R.string.voice_profile_name_label)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
             OutlinedTextField(
                 value = draftEndpoint,
                 onValueChange = { draftEndpoint = it; testMessage = null },
-                label = { Text("Endpoint URL (/audio/transcriptions or /chat/completions)") },
+                label = { Text(stringResource(R.string.voice_endpoint_label)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -1415,9 +1524,13 @@ private fun VoiceServerTab(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("No API key needed", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Enable for unauthenticated local servers (whisper.cpp / faster-whisper)",
+                        stringResource(R.string.voice_no_api_key_title),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        stringResource(R.string.voice_no_api_key_desc),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1426,17 +1539,18 @@ private fun VoiceServerTab(
             }
 
             if (!draftNoKey) {
+                val toggleDesc = stringResource(R.string.voice_toggle_api_key_visibility)
                 OutlinedTextField(
                     value = draftApiKey,
                     onValueChange = { draftApiKey = it; testMessage = null },
-                    label = { Text("API Key") },
+                    label = { Text(stringResource(R.string.voice_api_key_label)) },
                     singleLine = true,
                     visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
                         IconButton(onClick = { showApiKey = !showApiKey }) {
                             Icon(
                                 imageVector = if (showApiKey) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = "Toggle API key visibility"
+                                contentDescription = toggleDesc
                             )
                         }
                     },
@@ -1447,31 +1561,30 @@ private fun VoiceServerTab(
             OutlinedTextField(
                 value = draftModel,
                 onValueChange = { draftModel = it; testMessage = null },
-                label = { Text("Model") },
+                label = { Text(stringResource(R.string.voice_model_label)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
             OutlinedTextField(
                 value = draftLanguages,
                 onValueChange = { draftLanguages = it },
-                label = { Text("Language code (blank = auto-detect)") },
+                label = { Text(stringResource(R.string.voice_server_languages_label)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
             OutlinedTextField(
                 value = draftPrompt,
                 onValueChange = { draftPrompt = it },
-                label = { Text("Prompt / vocabulary hint (optional)") },
+                label = { Text(stringResource(R.string.voice_prompt_hint_label)) },
                 minLines = 2,
                 maxLines = 3,
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // Backup failover profile selector
             val backupCandidates = profiles.filter { it.id != activeProfile.id && it.isConfigured() }
             if (backupCandidates.isNotEmpty()) {
                 Text(
-                    text = "Backup / Failover Server (3s connect timeout)",
+                    text = stringResource(R.string.voice_backup_server_label),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1484,13 +1597,21 @@ private fun VoiceServerTab(
                     FilterChip(
                         selected = draftBackupId == null,
                         onClick = { draftBackupId = null },
-                        label = { Text("Off") }
+                        label = { Text(stringResource(R.string.voice_backup_server_off)) }
                     )
                     backupCandidates.forEach { candidate ->
                         FilterChip(
                             selected = draftBackupId == candidate.id,
                             onClick = { draftBackupId = candidate.id },
-                            label = { Text("${candidate.name} (${SpeechProviderPresets.redactOrigin(candidate.endpoint)})") }
+                            label = {
+                                Text(
+                                    stringResource(
+                                        R.string.voice_backup_server_option,
+                                        candidate.name,
+                                        SpeechProviderPresets.redactOrigin(candidate.endpoint)
+                                    )
+                                )
+                            }
                         )
                     }
                 }
@@ -1506,7 +1627,11 @@ private fun VoiceServerTab(
                         val profileToTest = buildDraftProfile()
                         scope.launch {
                             val res = withContext(Dispatchers.IO) {
-                                SpeechServerClient.testConnection(profileToTest, context.cacheDir)
+                                SpeechServerClient.testConnection(
+                                    context.applicationContext,
+                                    profileToTest,
+                                    context.cacheDir
+                                )
                             }
                             testMessage = res.fold(
                                 onSuccess = { true to it },
@@ -1521,16 +1646,16 @@ private fun VoiceServerTab(
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(6.dp))
                     }
-                    Text("Test")
+                    Text(stringResource(R.string.voice_action_test))
                 }
                 Button(
                     onClick = {
                         saveDraft(activateServerMode = true)
-                        testMessage = true to "Saved and switched floating control to Cloud Speech Server"
+                        testMessage = true to context.getString(R.string.voice_server_saved_toast)
                     },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Save & Use Server")
+                    Text(stringResource(R.string.voice_action_save_use_server))
                 }
             }
 
@@ -1563,12 +1688,12 @@ private fun VoiceServerTab(
     if (showNewProfileDialog) {
         AlertDialog(
             onDismissRequest = { showNewProfileDialog = false },
-            title = { Text("New Speech Server Profile") },
+            title = { Text(stringResource(R.string.voice_new_profile_dialog_title)) },
             text = {
                 OutlinedTextField(
                     value = newProfileName,
                     onValueChange = { newProfileName = it },
-                    label = { Text("Profile name (e.g. Groq, Local Whisper)") },
+                    label = { Text(stringResource(R.string.voice_new_profile_name_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1577,7 +1702,7 @@ private fun VoiceServerTab(
                 Button(onClick = {
                     val created = SpeechServerProfile(
                         id = UUID.randomUUID().toString().take(8),
-                        name = newProfileName.trim().ifBlank { "Custom Server" },
+                        name = newProfileName.trim().ifBlank { context.getString(R.string.voice_custom_server_name) },
                         endpoint = SpeechProviderPresets.speechToText.first().endpoint,
                         model = SpeechProviderPresets.speechToText.first().model
                     )
@@ -1589,10 +1714,12 @@ private fun VoiceServerTab(
                     }
                     newProfileName = ""
                     showNewProfileDialog = false
-                }) { Text("Create") }
+                }) { Text(stringResource(R.string.voice_action_create)) }
             },
             dismissButton = {
-                TextButton(onClick = { showNewProfileDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showNewProfileDialog = false }) {
+                    Text(stringResource(R.string.voice_action_cancel))
+                }
             }
         )
     }
@@ -1610,16 +1737,25 @@ private fun VoiceOptionsTab(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Performance & Safety", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(
+                stringResource(R.string.voice_options_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
 
-            Text("On-Device Threads (0 = Auto big cores)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                stringResource(R.string.voice_threads_label),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                listOf(0 to "Auto", 1 to "1", 2 to "2", 4 to "4").forEach { (count, label) ->
+                val autoLabel = stringResource(R.string.voice_thread_auto)
+                listOf(0 to autoLabel, 1 to "1", 2 to "2", 4 to "4").forEach { (count, label) ->
                     FilterChip(
                         selected = voiceConfig.threads == count,
                         onClick = { onUpdateVoiceConfig { it.copy(threads = count) } },
@@ -1628,14 +1764,22 @@ private fun VoiceOptionsTab(
                 }
             }
 
-            Text("Max Recording Duration", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                stringResource(R.string.voice_max_duration_label),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                listOf(120 to "2m", 300 to "5m", 600 to "10m", 0 to "Unlimited").forEach { (sec, label) ->
+                val d2m = stringResource(R.string.voice_duration_2m)
+                val d5m = stringResource(R.string.voice_duration_5m)
+                val d10m = stringResource(R.string.voice_duration_10m)
+                val dUnl = stringResource(R.string.voice_duration_unlimited)
+                listOf(120 to d2m, 300 to d5m, 600 to d10m, 0 to dUnl).forEach { (sec, label) ->
                     FilterChip(
                         selected = voiceConfig.maxRecordingSeconds == sec,
                         onClick = { onUpdateVoiceConfig { it.copy(maxRecordingSeconds = sec) } },
@@ -1652,8 +1796,16 @@ private fun VoiceOptionsTab(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Save to History & Undo", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                    Text("Log finished dictations to History and show the Undo overlay", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        stringResource(R.string.voice_history_undo_title),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        stringResource(R.string.voice_history_undo_desc),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
                 Switch(
                     checked = voiceConfig.saveToHistoryAndUndo,
@@ -1667,8 +1819,16 @@ private fun VoiceOptionsTab(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("AI Cleanup After Dictation", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                    Text("Post-process final transcript using TypeAssist's configured AI provider", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        stringResource(R.string.voice_ai_cleanup_title),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        stringResource(R.string.voice_ai_cleanup_desc),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
                 Switch(
                     checked = voiceConfig.aiCleanupEnabled,
@@ -1683,7 +1843,7 @@ private fun VoiceOptionsTab(
                         promptDraft = updated
                         onUpdateVoiceConfig { it.copy(aiCleanupPrompt = updated) }
                     },
-                    label = { Text("AI cleanup prompt") },
+                    label = { Text(stringResource(R.string.voice_ai_cleanup_prompt_label)) },
                     minLines = 2,
                     maxLines = 4,
                     modifier = Modifier.fillMaxWidth()
@@ -1693,16 +1853,15 @@ private fun VoiceOptionsTab(
     }
 }
 
-private fun formatPhase(phase: TransferPhase): String = when (phase) {
-    TransferPhase.Preparing -> "Preparing transfer…"
-    TransferPhase.DownloadingVad -> "Downloading Silero VAD (2.2 MB)…"
-    is TransferPhase.Downloading -> String.format(
-        Locale.US,
-        "Downloading… %d%% (%.1f / %.1f MB)",
+private fun formatPhase(context: Context, phase: TransferPhase): String = when (phase) {
+    TransferPhase.Preparing -> context.getString(R.string.voice_transfer_preparing)
+    TransferPhase.DownloadingVad -> context.getString(R.string.voice_transfer_downloading_vad)
+    is TransferPhase.Downloading -> context.getString(
+        R.string.voice_transfer_downloading_pct,
         phase.percent,
         phase.downloadedBytes / 1e6,
         phase.totalBytes / 1e6
     )
-    TransferPhase.Verifying -> "Verifying SHA-256 checksum…"
-    TransferPhase.Unpacking -> "Unpacking & validating model…"
+    TransferPhase.Verifying -> context.getString(R.string.voice_transfer_verifying)
+    TransferPhase.Unpacking -> context.getString(R.string.voice_transfer_unpacking)
 }

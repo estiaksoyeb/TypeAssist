@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import com.google.gson.Gson
+import com.typeassist.app.R
 import com.typeassist.app.data.SpeechServerProfile
 import com.typeassist.app.data.VoiceConfig
 import com.typeassist.app.voice.cloud.SpeechServerClient
@@ -178,7 +179,7 @@ internal class TinyAsrLiveController(
             val files = VoiceModelStore.resolveActiveModelFiles(appContext, voiceConfig.selectedModelId)
             if (files == null) {
                 postToMain(runId) {
-                    onError("No voice model installed — open TypeAssist → Voice Dictation to download")
+                    onError(appContext.getString(R.string.voice_toast_no_model))
                 }
                 return
             }
@@ -197,7 +198,7 @@ internal class TinyAsrLiveController(
                 threads = voiceConfig.threads
             )
             if (handle == 0L) {
-                postToMain(runId) { onError("Failed to start TinyASR session") }
+                postToMain(runId) { onError(appContext.getString(R.string.voice_err_session_create_failed)) }
                 return
             }
 
@@ -263,7 +264,7 @@ internal class TinyAsrLiveController(
         val files = VoiceModelStore.resolveActiveModelFiles(appContext, voiceConfig.selectedModelId)
         if (files == null) {
             postToMain(runId) {
-                onError("No voice model installed — open TypeAssist → Voice Dictation to download")
+                onError(appContext.getString(R.string.voice_toast_no_model))
             }
             finishRunCleanup(runId, false, releaseBusyOnce)
             return
@@ -283,8 +284,8 @@ internal class TinyAsrLiveController(
                 pcm = fullPcm
             )
             val parsed = gson.fromJson(rawJson, NativeTranscribeResponse::class.java)
-                ?: error("Invalid native transcription response")
-            if (!parsed.ok) error(parsed.error ?: "Transcription failed")
+                ?: error(appContext.getString(R.string.voice_err_invalid_native_response))
+            if (!parsed.ok) error(parsed.error ?: appContext.getString(R.string.voice_err_transcription_failed))
             TinyAsrSessionState.composeDictation(prefix, parsed.transcript.orEmpty())
         }
     }
@@ -299,7 +300,7 @@ internal class TinyAsrLiveController(
         val primary: SpeechServerProfile = voiceConfig.activeSpeechProfile()
         if (!primary.isConfigured()) {
             postToMain(runId) {
-                onError("Speech server not configured — open TypeAssist → Voice Dictation → Server")
+                onError(appContext.getString(R.string.voice_toast_server_not_configured))
             }
             finishRunCleanup(runId, false, releaseBusyOnce)
             return
@@ -311,6 +312,7 @@ internal class TinyAsrLiveController(
             try {
                 WavAudioWriter.writePcm16Wav(fullPcm, wavFile, SAMPLE_RATE_HZ)
                 val outcome = SpeechServerClient.transcribeWithFailover(
+                    context = appContext,
                     primary = primary,
                     backup = backup,
                     wavFile = wavFile,
@@ -318,7 +320,7 @@ internal class TinyAsrLiveController(
                 )
                 val (transcript, usedBackupName) = outcome.getOrThrow()
                 if (!usedBackupName.isNullOrBlank()) {
-                    postToMain(runId) { onInfoToast("Used backup server ($usedBackupName)") }
+                    postToMain(runId) { onInfoToast(appContext.getString(R.string.voice_toast_used_backup, usedBackupName)) }
                 }
                 TinyAsrSessionState.composeDictation(prefix, transcript)
             } finally {
@@ -442,7 +444,7 @@ internal class TinyAsrLiveController(
             AudioFormat.ENCODING_PCM_16BIT
         )
         if (minBufBytes <= 0) {
-            postToMain(runId) { onError("Unsupported AudioRecord configuration (minBufferSize=$minBufBytes)") }
+            postToMain(runId) { onError(appContext.getString(R.string.voice_err_audio_config, minBufBytes)) }
             queue.put(QueueItem.EndOfStream)
             return
         }
@@ -460,13 +462,13 @@ internal class TinyAsrLiveController(
                 bufferBytes
             )
             if (audioRecord.state != AudioRecord.STATE_INITIALIZED) {
-                postToMain(runId) { onError("Failed to initialize AudioRecord") }
+                postToMain(runId) { onError(appContext.getString(R.string.voice_err_audio_init)) }
                 return
             }
 
             audioRecord.startRecording()
             if (audioRecord.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
-                postToMain(runId) { onError("Failed to start audio recording") }
+                postToMain(runId) { onError(appContext.getString(R.string.voice_err_audio_start)) }
                 return
             }
 
@@ -503,18 +505,20 @@ internal class TinyAsrLiveController(
                 } else if (read < 0) {
                     Log.e(TAG, "AudioRecord read failed code=$read runId=$runId")
                     if (capturing.get() && !stopRequested.get() && !cancelled.get() && currentRunId.get() == runId) {
-                        postToMain(runId) { onError("AudioRecord read failed (code=$read)") }
+                        postToMain(runId) { onError(appContext.getString(R.string.voice_err_audio_read, read)) }
                     }
                     break
                 }
             }
         } catch (se: SecurityException) {
             postToMain(runId) {
-                onError("Microphone permission denied: ${se.message ?: "RECORD_AUDIO required"}")
+                val detail = se.message?.takeIf { it.isNotBlank() }
+                    ?: appContext.getString(R.string.voice_err_mic_required_fallback)
+                onError(appContext.getString(R.string.voice_err_mic_denied, detail))
             }
         } catch (t: Throwable) {
             postToMain(runId) {
-                onError("Audio capture failed: ${t.message ?: t.toString()}")
+                onError(appContext.getString(R.string.voice_err_audio_capture, t.message ?: t.toString()))
             }
         } finally {
             try {

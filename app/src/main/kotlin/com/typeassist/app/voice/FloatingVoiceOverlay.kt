@@ -14,6 +14,7 @@ import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.typeassist.app.R
 import kotlin.math.abs
 
 internal enum class FloatingPillMode {
@@ -74,6 +75,7 @@ internal class FloatingVoiceOverlay(
 
             val grip = TextView(context).apply {
                 text = "⋮"
+                contentDescription = context.getString(R.string.voice_grip_description)
                 setTextColor(0xAAFFFFFF.toInt())
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
                 setPadding(dp(4), dp(4), dp(6), dp(4))
@@ -184,55 +186,55 @@ internal class FloatingVoiceOverlay(
                 if (mode == FloatingPillMode.Server) {
                     spacer.visibility = View.GONE
                     btn2.visibility = View.GONE
-                    styleButton(btn1, "Voice", 0xFF2563EB.toInt(), true) { onRecordClick() }
+                    styleButton(btn1, context.getString(R.string.voice_pill_voice), 0xFF2563EB.toInt(), true) { onRecordClick() }
                 } else {
                     spacer.visibility = View.VISIBLE
                     btn2.visibility = View.VISIBLE
-                    styleButton(btn1, "Live", 0xFF3B82F6.toInt(), true) { onLiveClick() }
-                    styleButton(btn2, "Rec", 0xFF475569.toInt(), true) { onRecordClick() }
+                    styleButton(btn1, context.getString(R.string.voice_pill_live), 0xFF3B82F6.toInt(), true) { onLiveClick() }
+                    styleButton(btn2, context.getString(R.string.voice_pill_rec), 0xFF475569.toInt(), true) { onRecordClick() }
                 }
             }
             FloatingPillState.LiveLoading -> {
                 spacer.visibility = View.VISIBLE
                 btn2.visibility = View.VISIBLE
-                styleButton(btn1, "Loading…", 0xFFD97706.toInt(), true) { onLiveClick() }
-                styleButton(btn2, "✕", 0xFFEF4444.toInt(), true) { onCancelClick() }
+                styleButton(btn1, context.getString(R.string.voice_pill_loading), 0xFFD97706.toInt(), true) { onLiveClick() }
+                styleButton(btn2, context.getString(R.string.voice_pill_cancel), 0xFFEF4444.toInt(), true) { onCancelClick() }
             }
             FloatingPillState.LiveListening -> {
                 spacer.visibility = View.VISIBLE
                 btn2.visibility = View.VISIBLE
-                styleButton(btn1, "■ Live", 0xFFDC2626.toInt(), true) { onLiveClick() }
-                styleButton(btn2, "✕", 0xFF475569.toInt(), true) { onCancelClick() }
+                styleButton(btn1, context.getString(R.string.voice_pill_live_stop), 0xFFDC2626.toInt(), true) { onLiveClick() }
+                styleButton(btn2, context.getString(R.string.voice_pill_cancel), 0xFF475569.toInt(), true) { onCancelClick() }
             }
             FloatingPillState.LiveFinishing -> {
                 spacer.visibility = View.VISIBLE
                 btn2.visibility = View.VISIBLE
-                styleButton(btn1, "Stopping…", 0xFF64748B.toInt(), false) {}
-                styleButton(btn2, "✕", 0xFF334155.toInt(), false) {}
+                styleButton(btn1, context.getString(R.string.voice_pill_stopping), 0xFF64748B.toInt(), false) {}
+                styleButton(btn2, context.getString(R.string.voice_pill_cancel), 0xFF334155.toInt(), false) {}
             }
             FloatingPillState.RecordListening -> {
                 spacer.visibility = View.VISIBLE
                 btn2.visibility = View.VISIBLE
-                styleButton(btn1, "✓", 0xFF16A34A.toInt(), true) { onRecordConfirmClick() }
-                styleButton(btn2, "✕", 0xFFDC2626.toInt(), true) { onCancelClick() }
+                styleButton(btn1, context.getString(R.string.voice_pill_confirm), 0xFF16A34A.toInt(), true) { onRecordConfirmClick() }
+                styleButton(btn2, context.getString(R.string.voice_pill_cancel), 0xFFDC2626.toInt(), true) { onCancelClick() }
             }
             FloatingPillState.RecordProcessing -> {
                 spacer.visibility = View.VISIBLE
                 btn2.visibility = View.VISIBLE
-                styleButton(btn1, "Processing…", 0xFFD97706.toInt(), false) {}
-                styleButton(btn2, "✕", 0xFFDC2626.toInt(), true) { onCancelClick() }
+                styleButton(btn1, context.getString(R.string.voice_pill_processing), 0xFFD97706.toInt(), false) {}
+                styleButton(btn2, context.getString(R.string.voice_pill_cancel), 0xFFDC2626.toInt(), true) { onCancelClick() }
             }
             FloatingPillState.Uploading -> {
                 spacer.visibility = View.VISIBLE
                 btn2.visibility = View.VISIBLE
-                styleButton(btn1, "Uploading…", 0xFF0284C7.toInt(), false) {}
-                styleButton(btn2, "✕", 0xFFDC2626.toInt(), true) { onCancelClick() }
+                styleButton(btn1, context.getString(R.string.voice_pill_uploading), 0xFF0284C7.toInt(), false) {}
+                styleButton(btn2, context.getString(R.string.voice_pill_cancel), 0xFFDC2626.toInt(), true) { onCancelClick() }
             }
             FloatingPillState.AiCleaning -> {
                 spacer.visibility = View.VISIBLE
                 btn2.visibility = View.VISIBLE
-                styleButton(btn1, "Polishing…", 0xFF0284C7.toInt(), false) {}
-                styleButton(btn2, "✕", 0xFFDC2626.toInt(), true) { onCancelClick() }
+                styleButton(btn1, context.getString(R.string.voice_pill_polishing), 0xFF0284C7.toInt(), false) {}
+                styleButton(btn2, context.getString(R.string.voice_pill_cancel), 0xFFDC2626.toInt(), true) { onCancelClick() }
             }
         }
     }
