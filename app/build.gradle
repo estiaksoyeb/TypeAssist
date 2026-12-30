@@ -142,11 +142,17 @@ tasks.register("buildTinyAsrNative", Exec) {
     inputs.file(file("src/main/cpp/tinyasr_jni.cpp"))
     outputs.file(tinyAsrWorkDir.map { it.file("jniLibs/arm64-v8a/libtinyasr_jni.so") })
     doFirst {
-        def sdkDir = android.sdkDirectory.absolutePath
-        def ndkDir = new File(android.sdkDirectory, "ndk/${android.ndkVersion}").absolutePath
         environment("TINYASR_WORK_DIR", tinyAsrWorkDir.get().asFile.absolutePath)
-        environment("ANDROID_SDK_ROOT", sdkDir)
-        environment("ANDROID_NDK_ROOT", ndkDir)
+        def lp = rootProject.file("local.properties")
+        if (lp.exists()) {
+            def props = new Properties()
+            lp.withInputStream { props.load(it) }
+            def sdkDir = props.getProperty("sdk.dir")
+            if (sdkDir) {
+                environment("ANDROID_SDK_ROOT", sdkDir)
+                environment("ANDROID_NDK_ROOT", new File(sdkDir, "ndk/${android.ndkVersion}").absolutePath)
+            }
+        }
     }
     commandLine("bash", rootProject.file("tools/build-tinyasr.sh").absolutePath)
 }
