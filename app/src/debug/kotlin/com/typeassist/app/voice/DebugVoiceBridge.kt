@@ -17,6 +17,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
@@ -50,6 +51,7 @@ internal object DebugVoiceBridge {
     private var suffixAfterCursor: String = ""
     private var lastWrittenText: String = ""
     private var previousWrittenText: String = ""
+    private val recentProgrammaticTexts = ArrayDeque<String>()
     private var latestDictatedText: String = ""
     private var detached: Boolean = false
     private var detachedNotified: Boolean = false
@@ -220,8 +222,11 @@ internal object DebugVoiceBridge {
                 }
             }
             AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> {
-                if (event.addedCount == 0 && event.removedCount == 0) return
+                val added = event.addedCount
+                val removed = event.removedCount
+                if (added == 0 && removed == 0) return
                 val eventText = event.text.joinToString("")
+                val eventSource = event.source
                 val now = SystemClock.uptimeMillis()
                 if (now <= suppressTriggersUntilMs &&
                     (eventText == expectedProgrammaticText || eventText == lastWrittenText)
@@ -231,8 +236,7 @@ internal object DebugVoiceBridge {
                 mainHandler.post {
                     if (activeMode == null || detached) return@post
                     val node = targetNode ?: return@post
-                    val source = event.source
-                    if (source != null && source != node) return@post
+                    if (eventSource != null && eventSource != node) return@post
                     if (!node.refresh()) return@post
                     val actual = readActualNodeText(node)
                     val isManualEdit = LiveFieldEditDetector.isManualFieldEdit(
@@ -240,9 +244,15 @@ internal object DebugVoiceBridge {
                         lastWritten = lastWrittenText,
                         previousWritten = previousWrittenText,
                         withinGrace = now <= writeGraceUntilMs,
-                        removedMoreThanAdded = event.removedCount > event.addedCount
+                        removedMoreThanAdded = removed > added,
+                        withinSuppress = now <= suppressTriggersUntilMs,
+                        matchesRecentProgrammatic = actual in recentProgrammaticTexts
                     )
                     if (isManualEdit) {
+                        Log.d(
+                            TAG,
+                            "Manual edit via event: actual='$actual' last='$lastWrittenText' prev='$previousWrittenText' grace=${now <= writeGraceUntilMs} add=$added rem=$removed eventText='$eventText'"
+                        )
                         if (mode == DictationMode.Live) {
                             stopLiveOnManualEdit()
                         } else {
@@ -342,6 +352,10 @@ internal object DebugVoiceBridge {
         }
 
         captureTargetNode(service)
+        Log.d(
+            TAG,
+            "startDictation mode=$mode pkg=${targetNode?.packageName} initLen=${initialFullText.length} sel=($initialSelStart,$initialSelEnd) detached=$detached"
+        )
         activeMode = mode
         latestDictatedText = ""
         pendingLiveText = null
@@ -389,6 +403,8 @@ internal object DebugVoiceBridge {
         suffixAfterCursor = fullText.substring(selEnd)
         lastWrittenText = fullText
         previousWrittenText = fullText
+        recentProgrammaticTexts.clear()
+        recentProgrammaticTexts.addLast(fullText)
         detached = false
         detachedNotified = false
     }
@@ -521,6 +537,10 @@ internal object DebugVoiceBridge {
         val now = SystemClock.uptimeMillis()
         val actualNow = readActualNodeText(node)
         if (now > writeGraceUntilMs && actualNow != lastWrittenText) {
+            Log.d(
+                TAG,
+                "Manual edit via poll: actual='$actualNow' last='$lastWrittenText' prev='$previousWrittenText' dictated='$dictated'"
+            )
             if (activeMode == DictationMode.Live) {
                 stopLiveOnManualEdit()
             } else {
@@ -538,11 +558,16 @@ internal object DebugVoiceBridge {
         expectedProgrammaticText = newFullText
         suppressTriggersUntilMs = now + TRIGGER_SUPPRESS_MS
         writeGraceUntilMs = now + WRITE_GRACE_MS
+        if (recentProgrammaticTexts.size >= 6) {
+            recentProgrammaticTexts.removeFirst()
+        }
+        recentProgrammaticTexts.addLast(newFullText)
 
         val setArgs = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, newFullText)
         }
         val ok = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, setArgs)
+        Log.d(TAG, "ACTION_SET_TEXT ok=$ok isFinal=$isFinal newLen=${newFullText.length} text='$newFullText'")
         if (!ok) {
             detachToClipboard("Couldn't insert text — copied to clipboard", dictated)
             return
@@ -620,6 +645,7 @@ internal object DebugVoiceBridge {
         suffixAfterCursor = ""
         lastWrittenText = ""
         previousWrittenText = ""
+        recentProgrammaticTexts.clear()
         latestDictatedText = ""
         pendingLiveText = null
         detached = false
@@ -673,6 +699,7 @@ internal object DebugVoiceBridge {
         }
     }
 
+    private const val TAG = "DebugVoiceBridge"
     private const val LIVE_WRITE_INTERVAL_MS = 250L
     private const val TRIGGER_SUPPRESS_MS = 800L
     private const val WRITE_GRACE_MS = 350L
@@ -686,11 +713,14 @@ internal object LiveFieldEditDetector {
         lastWritten: String,
         previousWritten: String,
         withinGrace: Boolean,
-        removedMoreThanAdded: Boolean
+        removedMoreThanAdded: Boolean,
+        withinSuppress: Boolean = false,
+        matchesRecentProgrammatic: Boolean = false
     ): Boolean {
         if (actual == lastWritten) return false
+        if (withinGrace) return false
         val manualDeleteToPrevious = removedMoreThanAdded && previousWritten.length < lastWritten.length
-        if (actual == previousWritten && withinGrace && !manualDeleteToPrevious) return false
+        if (withinSuppress && matchesRecentProgrammatic && !manualDeleteToPrevious) return false
         return true
     }
 }

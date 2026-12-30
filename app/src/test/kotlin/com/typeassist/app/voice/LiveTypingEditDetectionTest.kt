@@ -13,29 +13,40 @@ class LiveTypingEditDetectionTest {
                 actual = "Hello world",
                 lastWritten = "Hello world",
                 previousWritten = "Hello",
-                withinGrace = true,
+                withinGrace = false,
                 removedMoreThanAdded = false
             )
         )
         assertFalse(
             LiveFieldEditDetector.isManualFieldEdit(
                 actual = "Hel...",
-                lastWritten = "Hello",
+                lastWritten = "Hello.",
                 previousWritten = "Hel...",
                 withinGrace = true,
                 removedMoreThanAdded = true
             )
         )
+        assertFalse(
+            LiveFieldEditDetector.isManualFieldEdit(
+                actual = "Hello...",
+                lastWritten = "Hello.",
+                previousWritten = "Hello...",
+                withinGrace = false,
+                removedMoreThanAdded = true,
+                withinSuppress = true,
+                matchesRecentProgrammatic = true
+            )
+        )
     }
 
     @Test
-    fun typingDeletingAndPastingAreDetectedAsManualEdits() {
+    fun typingDeletingAndPastingOutsideGraceAreDetectedAsManualEdits() {
         assertTrue(
             LiveFieldEditDetector.isManualFieldEdit(
                 actual = "Hello world!",
                 lastWritten = "Hello world",
                 previousWritten = "Hello",
-                withinGrace = true,
+                withinGrace = false,
                 removedMoreThanAdded = false
             )
         )
@@ -44,7 +55,7 @@ class LiveTypingEditDetectionTest {
                 actual = "Hello worl",
                 lastWritten = "Hello world",
                 previousWritten = "Hello",
-                withinGrace = true,
+                withinGrace = false,
                 removedMoreThanAdded = true
             )
         )
@@ -53,8 +64,10 @@ class LiveTypingEditDetectionTest {
                 actual = "Hello",
                 lastWritten = "Hello world",
                 previousWritten = "Hello",
-                withinGrace = true,
-                removedMoreThanAdded = true
+                withinGrace = false,
+                removedMoreThanAdded = true,
+                withinSuppress = true,
+                matchesRecentProgrammatic = true
             )
         )
         assertTrue(

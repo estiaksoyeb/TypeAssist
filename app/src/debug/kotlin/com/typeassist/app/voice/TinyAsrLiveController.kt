@@ -7,6 +7,7 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -63,6 +64,7 @@ internal class TinyAsrLiveController(
         }
 
         val runId = currentRunId.incrementAndGet()
+        Log.i(TAG, "start runId=$runId mode=$mode")
         activeBusyRelease = releaseBusyOnce
         activeModeRef.set(mode)
         stopRequested.set(false)
@@ -83,7 +85,7 @@ internal class TinyAsrLiveController(
         return true
     }
 
-    fun stop() {
+    fun stop(reason: String = "caller") {
         while (true) {
             val current = statusRef.get()
             if (current == LiveDictationStatus.Idle ||
@@ -99,6 +101,7 @@ internal class TinyAsrLiveController(
             }
             if (statusRef.compareAndSet(current, nextStatus)) {
                 val runId = currentRunId.get()
+                Log.i(TAG, "stop runId=$runId reason=$reason prev=$current next=$nextStatus")
                 stopRequested.set(true)
                 capturing.set(false)
                 postToMain(runId) { onStatusChanged(nextStatus) }
@@ -107,7 +110,8 @@ internal class TinyAsrLiveController(
         }
     }
 
-    fun cancel(notify: Boolean = true) {
+    fun cancel(notify: Boolean = true, reason: String = "caller") {
+        Log.i(TAG, "cancel runId=${currentRunId.get()} notify=$notify reason=$reason")
         cancelled.set(true)
         stopRequested.set(true)
         capturing.set(false)
@@ -382,17 +386,24 @@ internal class TinyAsrLiveController(
                     }
                     queue.put(QueueItem.Audio(pcm))
                 } else if (read < 0) {
+                    Log.e(TAG, "AudioRecord read failed code=$read runId=$runId")
                     if (capturing.get() && !stopRequested.get() && !cancelled.get() && currentRunId.get() == runId) {
                         postToMain(runId) { onError("AudioRecord read failed (code=$read)") }
                     }
                     break
                 }
             }
+            Log.i(
+                TAG,
+                "Audio loop exit runId=$runId capturing=${capturing.get()} stop=${stopRequested.get()} cancel=${cancelled.get()}"
+            )
         } catch (se: SecurityException) {
+            Log.e(TAG, "Audio SecurityException runId=$runId", se)
             postToMain(runId) {
                 onError("Microphone permission denied: ${se.message ?: "RECORD_AUDIO required"}")
             }
         } catch (t: Throwable) {
+            Log.e(TAG, "Audio capture Throwable runId=$runId", t)
             postToMain(runId) {
                 onError("Audio capture failed: ${t.message ?: t.toString()}")
             }
@@ -420,6 +431,7 @@ internal class TinyAsrLiveController(
     }
 
     companion object {
+        private const val TAG = "TinyAsrController"
         private val globalBusy = AtomicBoolean(false)
         private val nativeSessionLock = Any()
 
