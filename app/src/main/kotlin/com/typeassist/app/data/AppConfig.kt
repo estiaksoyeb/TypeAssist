@@ -31,7 +31,15 @@ data class AppConfig(
     var enablePreviewDialog: Boolean = false,
     var allowTriggerAnywhere: Boolean = false,
     var ignorePrecedingWhitespace: Boolean = false,
-    var apiTimeoutSeconds: Long = 30L
+    var apiTimeoutSeconds: Long = 30L,
+    var mcpServerConfig: McpServerConfig = McpServerConfig()
+) : Serializable
+
+data class McpServerConfig(
+    var enabled: Boolean = false,
+    var port: Int = 8765,
+    var bindAllInterfaces: Boolean = false,
+    var authToken: String = ""
 ) : Serializable
 
 data class CloudflareConfig(
@@ -135,6 +143,7 @@ fun createDefaultConfig(): AppConfig {
         enablePreviewDialog = false,
         allowTriggerAnywhere = false,
         ignorePrecedingWhitespace = false,
-        apiTimeoutSeconds = 30L
+        apiTimeoutSeconds = 30L,
+        mcpServerConfig = McpServerConfig()
     )
 }
