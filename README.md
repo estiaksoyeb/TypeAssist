@@ -52,6 +52,11 @@ TypeAssist uses Accessibility to trigger AI actions via simple commands, with su
 *   **Snippets (Text Expander):** Expand shortcuts into full text blocks.
     *   Example: `..email` -> `user@example.com`
     *   **Quick Save:** Save new snippets instantly without opening the app: `(.save:trigger:content)`
+    *   **Snippet Macros:** Optional placeholders inside any snippet:
+        *   `#{date}` / `#{date:dd/MM/yyyy}` — inserts the current date (or custom `SimpleDateFormat` pattern).
+        *   `#{time}` / `#{now}` / `#{dateTime:PATTERN}` — inserts the current date and time.
+        *   `#{clipboard}` — pastes the clipboard contents (falls back to `ACTION_PASTE` on Android 10+).
+        *   `#{cursor}` — moves the caret to this exact position after expansion.
 *   **Date & Time:** Insert the current date or time using `.date` or `.now`. Both formats are customizable in Settings.
 *   **Password Generator:** Generate a random 12-character password on the fly with `.pass`.
 
