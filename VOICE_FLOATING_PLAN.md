@@ -61,40 +61,41 @@ Notes from `tinyasr.h`:
 ### Done
 - **Native build & JNI**:
   - `tools/build-tinyasr.sh`: builds `libtinyasr.a` (`cargo build --release --features c-api --target aarch64-linux-android`) and links `app/src/main/cpp/tinyasr_jni.cpp` into `app/src/main/jniLibs/arm64-v8a/libtinyasr_jni.so` (16 KB aligned, `-static-libstdc++`, depends only on `liblog`, `libdl`, `libm`, `libc`).
-  - `app/src/main/cpp/tinyasr_jni.cpp`: exposes `transcribe` (file API) and `sessionCreate`, `sessionPush`, `sessionFinish`, `sessionFree` (session API), currently passing `"en"`.
+  - `app/src/main/cpp/tinyasr_jni.cpp`: exposes `getModelLanguages`, `transcribe` (file API), and `sessionCreate`/`sessionPush`/`sessionFinish`/`sessionFree` (session API), parameterized with `lang`, `threads` (`pin_to_big_cores()` + `tinyasr_set_threads`), and optional `paraPath` (`tinyasr_set_para_file`). On `sample_en.wav` (`emulator-5554`), auto big-core pinning (`threads=0`) reduced decode time from `1211.9 ms` (`1` thread) to `823.4 ms`.
   - `app/src/debug/kotlin/com/typeassist/app/voice/TinyAsrNative.kt` & `TinyAsrSessionState.kt`: JNI wrapper + `commit`/`replace`/`partial`/`eou` accumulator + word `join` formatter.
-- **Debug assets & test screen**:
+- **Debug assets, prefs & test screen**:
   - `app/src/debug/assets/`: `en-ru-uk.tzf`, `silero_vad.onnx`, `sample_en.wav` (kept out of `release` builds and uncommitted).
-  - `app/src/debug/kotlin/com/typeassist/app/voice/TinyAsrTester.kt`: first-use copy to `filesDir/tinyasr_test` + 16 kHz mono PCM16 WAV parser + file API runner.
-  - `app/src/debug/kotlin/com/typeassist/app/voice/TinyAsrTestScreen.kt` (wired via `DebugVoiceEntry` in `HomeScreen.kt` / `TypeAssistApp.kt`, with release no-op stubs in `app/src/release/`): includes the `"Floating Voice Buttons"` toggle (`TinyAsrDebugPrefs`), Accessibility Service & `RECORD_AUDIO` status warnings/actions, live dictation box, and WAV `Transcribe` test.
+  - `app/src/debug/kotlin/com/typeassist/app/voice/TinyAsrDebugPrefs.kt`: stores active model pack, selected language, thread mode (`0` = Auto big cores), max recording limit (`600 s`), TinyPAR toggle (`false`), History/Undo toggle (`true`), AI cleanup toggle (`false`) & prompt, floating toggle, and overlay position.
+  - `app/src/debug/kotlin/com/typeassist/app/voice/TinyAsrTester.kt`: WAV parser, model language probing (`probeModelLanguages`), and file API runner.
+  - `app/src/debug/kotlin/com/typeassist/app/voice/TinyAsrTestScreen.kt` (wired via `DebugVoiceEntry` in `HomeScreen.kt` / `TypeAssistApp.kt`, with release no-op stubs in `app/src/release/`): includes the `"Floating Voice Buttons"` toggle, Accessibility Service & `RECORD_AUDIO` status warnings/actions, Language & Threads chips, Max recording cap chips, History/Undo & AI cleanup toggles, Model Pack / TinyPAR catalog & SAF import UI, live dictation box, and WAV `Transcribe` test.
+- **Model catalog & store (debug)**:
+  - `app/src/debug/kotlin/com/typeassist/app/voice/TinyCatalog.kt` & `VoiceModelStore.kt`: 37-pack TinyASR catalog, `.tzf.gz` download with progress + gzip extraction + native `tinyasr_load_file` validation, SAF `.tzf` import, model switching/deletion, and optional `tinypar.tpar` download + toggle under `filesDir/voice/`.
 - **Audio capture & controller**:
-  - `app/src/debug/kotlin/com/typeassist/app/voice/TinyAsrLiveController.kt`: dual-mode (`DictationMode.Live` and `DictationMode.Record`) controller using `AudioRecord` (`VOICE_RECOGNITION`, 16 kHz mono PCM16, 1600-sample / 100 ms `READ_BLOCKING` chunks → `FloatArray`) on `TinyAsrAudioThread`, decoupled via an unbounded `LinkedBlockingQueue` to `TinyAsrSessionThread` (all `session*` calls on one thread). Enforces one active session at a time (`globalBusy` + `nativeSessionLock`), supports `cancel(notify)` with `currentRunId` late-callback suppression, and verified background capture while Chrome is foregrounded on Android 13.
-- **Floating control, visibility, insertion & trigger isolation**:
-  - `app/src/debug/kotlin/com/typeassist/app/voice/FloatingVoiceOverlay.kt`: draggable `TYPE_ACCESSIBILITY_OVERLAY` pill (`FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCH_MODAL`) with `Live`, `Rec`, `✓`, `✕`, `Loading…`, `Stopping…`, `Processing…` states and persisted `(x, y)` position.
+  - `app/src/debug/kotlin/com/typeassist/app/voice/TinyAsrLiveController.kt`: dual-mode (`DictationMode.Live` and `DictationMode.Record`) controller using `AudioRecord` (`VOICE_RECOGNITION`, 16 kHz mono PCM16, 1600-sample / 100 ms `READ_BLOCKING` chunks → `FloatArray`) on `TinyAsrAudioThread`, decoupled via an unbounded `LinkedBlockingQueue` to `TinyAsrSessionThread` (all `session*` calls on one thread). Supports `language`, `threads`, `paraPath`, and `maxDurationSec` (default `600 s` / 10 min with graceful finish preserving captured audio), enforces one active session at a time (`globalBusy` + `nativeSessionLock`), supports `cancel(notify)` with `currentRunId` late-callback suppression, and verified background capture while Chrome is foregrounded on Android 13.
+- **Floating control, visibility, insertion, Undo/History & AI cleanup**:
+  - `app/src/debug/kotlin/com/typeassist/app/voice/FloatingVoiceOverlay.kt`: draggable `TYPE_ACCESSIBILITY_OVERLAY` pill (`FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCH_MODAL`) with `Live`, `Rec`, `✓`, `✕`, `Loading…`, `Stopping…`, `Processing…`, and `Polishing…` states and persisted `(x, y)` position.
   - `app/src/debug/res/xml/accessibility_service_config.xml`: enables `flagInputMethodEditor` in debug builds.
   - `app/src/debug/AndroidManifest.xml`: declares `RECORD_AUDIO` in debug builds only.
   - `app/src/debug/kotlin/com/typeassist/app/voice/DebugVoiceBridge.kt`:
-    - Shows overlay when a non-password editable node has `FOCUS_INPUT` **or** `TYPE_INPUT_METHOD` window is visible (debounced `50 ms` / `150 ms`); hides when neither is true or screen is locked (`ACTION_SCREEN_OFF` / `KeyguardManager`), except while recording/processing; never shows for password fields (`isPassword` or `EditorInfo` password `inputType`).
+    - Shows overlay when a non-password editable node has `FOCUS_INPUT` **or** `TYPE_INPUT_METHOD` window is visible (debounced `50 ms` / `150 ms`); hides when neither is true or screen is locked (`ACTION_SCREEN_OFF` / `KeyguardManager`), except while recording/processing/cleaning; never shows for password fields (`isPassword` or `EditorInfo` password `inputType`).
     - Inserts at cursor/selection while preserving surrounding text and ignoring `isShowingHintText`; throttles Live writes to ~4 Hz (`250 ms`); restores original text & selection on `✕`.
     - Manual edit (`LiveFieldEditDetector.isManualFieldEdit` for typing, deleting, or pasting, guarded by `350 ms` `writeGraceUntilMs` + `recentProgrammaticTexts`) stops Live mode immediately, leaves edits untouched, does not copy to clipboard, and shows `"Live typing stopped"`.
     - Field switching or failed insertion detaches and copies transcript to clipboard (+ toast).
     - Record-mode fallback (`insertWithFallback`) for non-`ACTION_SET_TEXT` apps (such as Termux): tries Android 13+ `service.inputMethod?.currentInputConnection?.commitText(...)`, then clipboard + `ACTION_PASTE`, then clipboard + toast; strips newlines for `com.termux*` without pressing Enter. Live mode in Termux does not crash and copies to clipboard on Stop.
-  - `app/src/main/kotlin/com/typeassist/app/service/MyAccessibilityService.kt`: delegates lifecycle/events to `DebugVoiceBridge` and suppresses TypeAssist text triggers via `DebugVoiceBridge.shouldIgnoreTextEvent(...)`.
+    - Integrates with `HistoryManager` (`insertedText` saved when enabled) and TypeAssist `Undo` overlay (`allowEmptyUndoCache` restores even originally-empty `ACTION_SET_TEXT` fields), plus optional `performAICall` post-processing (`AiCleaning` / `"Polishing…"` state, raw fallback on error or blank response, cancellable on `✕` or manual edit).
+  - `app/src/main/kotlin/com/typeassist/app/service/MyAccessibilityService.kt`: delegates lifecycle/events to `DebugVoiceBridge` (plus Undo/History and AI cleanup callbacks; release build uses no-op stubs) and suppresses TypeAssist text triggers via `DebugVoiceBridge.shouldIgnoreTextEvent(...)`.
 - **Automated tests**:
-  - JVM unit tests: `TinyAsrSessionStateTest`, `LiveTypingEditDetectionTest`.
-  - Instrumented tests: `TinyAsrSessionInstrumentedTest` (100 ms chunk session vs file API match), `LiveTypingStopInstrumentedTest` (silent cancel + late callback suppression + immediate restart), `LiveSilence30sInstrumentedTest` (30 s mid-dictation pause keeps session alive).
+  - JVM unit tests: `TinyAsrSessionStateTest`, `LiveTypingEditDetectionTest`, `TinyCatalogTest`, `TinyAsrControllerCapTest`.
+  - Instrumented tests: `TinyAsrSessionInstrumentedTest` (language probing + thread benchmark + 100 ms chunk session vs file API match), `LiveTypingStopInstrumentedTest` (silent cancel + late callback suppression + immediate restart), `LiveSilence30sInstrumentedTest` (30 s mid-dictation pause keeps session alive).
 
 ### Partly Done
-- **End-to-end cross-app verification**: automated builds, unit tests, and instrumented tests pass, and basic chat/notes behavior was observed, but full manual checks across Termux (`commitText` vs `ACTION_PASTE`), Claude, Notes, Chrome, password fields, and pause/manual-edit flows are still pending user confirmation.
+- **End-to-end cross-app verification**: automated builds, unit tests, and instrumented tests pass, and basic chat/notes behavior was observed, but full manual checks across Termux (`commitText` vs `ACTION_PASTE`), Claude, Notes, Chrome, password fields, pause/manual-edit flows, catalog download/SAF import, AI cleanup, and History/Undo are still pending user confirmation.
 - **Background microphone support**: proven on Android 13 directly from `MyAccessibilityService` (no `FOREGROUND_SERVICE_MICROPHONE` service needed on API 33); Android 14+ (API 34+) behavior is untested.
 
-### Left to Do (not yet built)
-- Productionize voice modules from `app/src/debug/` to `app/src/main/` (gated by Settings config instead of debug-only bridge/prefs).
-- Language parameterization in JNI/Kotlin (removing hardcoded `"en"`), plus optional `tinyasr_set_threads` / `tinypar.tpar` / `tinylid.bin`.
-- Model catalog & downloader (`TinyCatalog`, `VoiceModelStore`: download `.tzf.gz`, SHA-256 verify, gunzip to `filesDir`, SAF import, delete) and shipping `silero_vad.onnx` + third-party license notices in main assets.
-- `VoiceConfig` in `AppConfig`, `SettingsScreen` "Voice Dictation" section, `VoiceModelsScreen`, and `RECORD_AUDIO` permission request flow in main manifest/UI.
-- Integration with TypeAssist Undo (`originalTextCache` / `overlayManager.showUndoButton`) and History (`HistoryManager`), plus optional AI cleanup post-processing (`performAICall`).
-- Recording safety caps (e.g. 10-minute max limit) and optional audio/haptic cues.
+### Left to Do (Productionization — deferred while keeping voice debug-only)
+- Promote core voice modules from `app/src/debug/` to `app/src/main/` (`VoiceConfig` in `AppConfig`, `SettingsScreen` section, `BackupManager` round-trip, third-party license notices, `silero_vad.onnx` in main assets, `RECORD_AUDIO` + `flagInputMethodEditor` in main manifest/config).
+- Optional `tinylid.bin` (`4.4 MB`) integration for `"auto"` language detection if desired, plus optional audio/haptic cues.
+- Verify background capture on Android 14+ (add `FOREGROUND_SERVICE_MICROPHONE` service if OS restricts `AccessibilityService` mic capture on API 34+).
 - Release build & ProGuard verification once voice moves to `main`.
 
 ---
@@ -112,31 +113,25 @@ Notes from `tinyasr.h`:
 
 ## 5. Remaining Work (Small Steps)
 
-1. **Verify current debug prototype across target apps**
-   - *Done when*: Hand tests pass in Termux (`Rec` → `✓` prompt insertion without Enter, `Live` no-crash), Claude, Notes, Chrome (Omnibox + web form), password fields (control stays hidden), 30 s pause mid-dictation, manual edit stop (`"Live typing stopped"`), and existing TypeAssist triggers.
-2. **Parameterize language & JNI options**
-   - *Done when*: `TinyAsrNative.transcribe` and `sessionCreate` accept a `lang: String` parameter instead of hardcoding `"en"`, and `tinyasr_set_threads` (or big-core pinning) is benchmarked on-device.
+1. **Verify debug prototype & new controls across target apps**
+   - *Done when*: Hand tests pass in Termux (`Rec` → `✓` prompt insertion without Enter, `Live` no-crash), Claude, Notes, Chrome (Omnibox + web form), password fields (control stays hidden), 30 s pause mid-dictation, manual edit stop (`"Live typing stopped"`), language/model pack switching, TinyPAR formatting, max recording cap, History/Undo, AI cleanup, and existing TypeAssist triggers.
+2. **Optional `tinylid` / cues (if desired)**
+   - *Done when*: Decision is finalized on whether to include `tinylid.bin` (`4.4 MB`) for `"auto"` language detection or audio/haptic cues.
 3. **Promote core voice engine from `src/debug` to `src/main`**
-   - *Done when*: `TinyAsrNative`, `TinyAsrSessionState`, `TinyAsrLiveController`, `FloatingVoiceOverlay`, and the voice bridge live in `src/main`, debug-only test assets/screens stay in `src/debug`, and `RECORD_AUDIO` (plus `flagInputMethodEditor`) are properly scoped in `src/main`.
-4. **Add `VoiceConfig` and Settings UI**
-   - *Done when*: `AppConfig` stores `VoiceConfig` (enabled, model pack, language, optional AI cleanup & prompt), `SettingsScreen` toggles the floating control on/off cleanly, and `BackupManager` round-trips old and new configs.
-5. **Build `TinyCatalog` & `VoiceModelStore`**
-   - *Done when*: Users can download, SHA-256 verify, gunzip, import (SAF), switch, and delete `.tzf` model packs in `filesDir/voice/models/` with progress UI, and `silero_vad.onnx` + third-party notices (`Apache-2.0` / `MIT`) are packaged in `src/main/assets/`.
-6. **Add Undo / History & optional AI cleanup**
-   - *Done when*: Final inserted text from `Live`/`Rec` integrates with `HistoryManager` and `Undo` (when enabled), and optional `performAICall` cleanup replaces the inserted span on success or preserves raw text on failure without firing triggers.
-7. **Add Android 14+ microphone FGS (if needed) & recording limits**
-   - *Done when*: Recording from background/other apps is verified on Android 14+ (via a `FOREGROUND_SERVICE_MICROPHONE` service if OS blocks `AccessibilityService` mic capture there) and long recordings stop gracefully at a configured max duration (e.g. 10 min).
-8. **Release build & regression check**
+   - *Done when*: `TinyAsrNative`, `TinyAsrSessionState`, `TinyAsrLiveController`, `FloatingVoiceOverlay`, `TinyCatalog`, `VoiceModelStore`, and the voice bridge live in `src/main` with `VoiceConfig` in `AppConfig` + `SettingsScreen` + `BackupManager`, third-party notices + `silero_vad.onnx` in `src/main/assets/`, and `RECORD_AUDIO` + `flagInputMethodEditor` in `src/main` (keeping sample WAV/test screen in `src/debug`).
+4. **Add Android 14+ microphone FGS (if needed)**
+   - *Done when*: Background mic capture from another app is verified on Android 14+ (or handled via a `FOREGROUND_SERVICE_MICROPHONE` service if OS blocks `AccessibilityService` capture on API 34+).
+5. **Release build & regression check**
    - *Done when*: `./gradlew test assembleFullRelease assembleFdroidRelease` passes, ProGuard keeps JNI entry points, and release APKs contain no debug test WAV/model assets.
 
 ---
 
-## 6. Decisions Needed From You
+## 6. Open Decisions & Simple Defaults Currently Used
 
-1. **Floating control UI (`Live` + `Rec` vs single button & preview card)**: Keep the current two-button pill (`Live` and `Rec`) writing straight into the field, or merge into one mode / add the §4.3 floating live-preview card for apps where `ACTION_SET_TEXT` doesn't work?
-2. **Termux Live mode**: Keep Termux as `Record`-only insertion (`commitText` on `✓`, clipboard on `Live`), or also stream `Live` via `AccessibilityInputConnection.commitText()`?
-3. **Model packs & language selection**: Ship download UI for `en-ru-uk` only at first or the full 38-pack `TinyCatalog`? And use a manual language picker only in v1, or include `tinylid.bin` (`4.4 MB`) for `"auto"` language detection?
-4. **TinyPAR (`tinypar.tpar`, `0.8 MB`)**: Bundle and load `tinypar.tpar` for automatic line/paragraph formatting?
-5. **AI cleanup & Undo/History**: Include optional AI post-processing (`performAICall`) and TypeAssist Undo/History integration in v1, or defer to a later milestone?
-6. **Android 14+ microphone FGS**: Add a `FOREGROUND_SERVICE_MICROPHONE` service proactively now, or wait until we test on an Android 14+ device?
-7. **ABI scope**: Keep `arm64-v8a` only (matching `app/build.gradle`) or also build `x86_64` for x86_64 emulators?
+- **Two-button pill (`Live` + `Rec`)**: Kept (`Live` streams into the focused field; `Rec` transcribes on `✓` with `commitText`/`ACTION_PASTE` fallback). Can be tuned/simplified later.
+- **Termux Live mode**: Kept `Record`-only insertion for terminals (`commitText` on `✓`, clipboard on `Live`). Can add live `commitText` streaming later if needed.
+- **Model catalog & language selection**: Full 37-pack `TinyCatalog` + bundled `en-ru-uk.tzf` default (`"en"` default language, auto big-core threads `0`, manual chip selector populated by `getModelLanguages`). Manual language picker used instead of `tinylid.bin`.
+- **TinyPAR (`tinypar.tpar`, `0.8 MB`)**: Opt-in (off by default, downloadable on the debug screen without inflating APK size).
+- **Recording cap**: Default `600 s` (`10m`), tunable (`2m`, `5m`, `10m`, `No limit`) on the debug screen.
+- **History, Undo & AI cleanup**: `History & Undo` enabled by default (`true`); `AI cleanup` disabled by default (`false`) with editable default prompt (`"Fix grammar, punctuation, and capitalization of this voice transcript. Return only the cleaned text."`).
+- **Android 14+ FGS & ABI**: Deferred `FOREGROUND_SERVICE_MICROPHONE` (Android 13 tested working directly) and kept `arm64-v8a` only.
