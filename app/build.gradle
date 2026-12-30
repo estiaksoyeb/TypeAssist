@@ -63,7 +63,7 @@ android {
 
     sourceSets {
         main {
-            jniLibs.srcDir(layout.buildDirectory.dir("tinyasr/jniLibs"))
+            jniLibs.srcDir(file("build/tinyasr/jniLibs"))
         }
     }
 
