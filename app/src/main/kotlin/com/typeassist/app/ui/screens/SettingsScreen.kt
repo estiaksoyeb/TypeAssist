@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -38,11 +39,16 @@ import androidx.core.view.WindowCompat
 import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.CloudflareConfig
 import com.typeassist.app.data.CustomApiConfig
+import com.typeassist.app.data.RemoteSyncConfig
 import com.typeassist.app.data.isReasoningModel
+import com.typeassist.app.sync.RemoteConfigSyncClient
+import com.typeassist.app.sync.RemoteConfigSyncEngine
 import com.typeassist.app.api.CloudflareApiClient
 import com.typeassist.app.api.CustomApiClient
 import com.typeassist.app.BuildConfig
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.*
 import java.io.IOException
 
@@ -79,7 +85,7 @@ fun SettingsScreen(config: AppConfig, client: OkHttpClient, onSave: (AppConfig) 
             
             Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
                 when (selectedTab) {
-                    0 -> GeneralSettingsTab(config, onSave, onNavigate)
+                    0 -> GeneralSettingsTab(config, client, onSave, onNavigate)
                     1 -> AiProviderSettingsTab(config, client, onSave)
                     2 -> {
                         LocalLlmSetup(config, onSave)
@@ -104,7 +110,7 @@ fun SettingsScreen(config: AppConfig, client: OkHttpClient, onSave: (AppConfig) 
 }
 
 @Composable
-fun GeneralSettingsTab(config: AppConfig, onSave: (AppConfig) -> Unit, onNavigate: (String) -> Unit) {
+fun GeneralSettingsTab(config: AppConfig, client: OkHttpClient, onSave: (AppConfig) -> Unit, onNavigate: (String) -> Unit) {
     val context = LocalContext.current
     var enableUndoOverlay by remember { mutableStateOf(config.enableUndoOverlay) }
     var enableLoadingOverlay by remember { mutableStateOf(config.enableLoadingOverlay) }
@@ -307,6 +313,140 @@ fun GeneralSettingsTab(config: AppConfig, onSave: (AppConfig) -> Unit, onNavigat
         valueRange = 10f..120f,
         steps = 22 // (120-10)/5 = 22 intervals for 5s steps (10, 15, ..., 120)
     )
+
+    Spacer(Modifier.height(16.dp))
+    HorizontalDivider()
+    Spacer(Modifier.height(16.dp))
+
+    Spacer(Modifier.height(16.dp))
+    HorizontalDivider()
+    Spacer(Modifier.height(16.dp))
+
+    // Remote Config Pull Sync (opt-in)
+    val syncScope = rememberCoroutineScope()
+    val syncCfg = config.remoteSyncConfig ?: RemoteSyncConfig()
+    var syncEnabled by remember(syncCfg.enabled) { mutableStateOf(syncCfg.enabled) }
+    var syncUrl by remember(syncCfg.syncUrl) { mutableStateOf(syncCfg.syncUrl) }
+    var syncToken by remember(syncCfg.bearerToken) { mutableStateOf(syncCfg.bearerToken) }
+    var syncInterval by remember(syncCfg.intervalMinutes) { mutableStateOf(syncCfg.intervalMinutes) }
+    var showSyncToken by remember { mutableStateOf(false) }
+    var syncStatus by remember(syncCfg.lastSyncStatus) { mutableStateOf(syncCfg.lastSyncStatus) }
+    var isSyncing by remember { mutableStateOf(false) }
+
+    Text("Remote Config Sync", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.primary)
+    Spacer(Modifier.height(8.dp))
+    Text(
+        "Pull snippets and triggers from an HTTPS endpoint (ETag cached). Never modifies your AI provider or API keys.",
+        fontSize = 12.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Spacer(Modifier.height(12.dp))
+
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text("Enable Remote Config Sync", fontWeight = FontWeight.Bold)
+            Text("Periodically pulls schemaVersion=1 bundles in the background.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = syncEnabled, onCheckedChange = { enabled ->
+            syncEnabled = enabled
+            onSave(config.copy(remoteSyncConfig = syncCfg.copy(enabled = enabled, syncUrl = syncUrl.trim(), bearerToken = syncToken.trim(), intervalMinutes = syncInterval)))
+        })
+    }
+
+    if (syncEnabled) {
+        Spacer(Modifier.height(12.dp))
+        val urlValid = syncUrl.isBlank() || RemoteConfigSyncEngine.isValidSyncUrl(syncUrl)
+        OutlinedTextField(
+            value = syncUrl,
+            onValueChange = { v ->
+                syncUrl = v
+                onSave(config.copy(remoteSyncConfig = syncCfg.copy(enabled = syncEnabled, syncUrl = v.trim(), bearerToken = syncToken.trim(), intervalMinutes = syncInterval)))
+            },
+            label = { Text("HTTPS Sync URL") },
+            isError = !urlValid,
+            supportingText = if (!urlValid) {
+                { Text("Must use https:// (or http://127.0.0.1 / localhost)") }
+            } else null,
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = syncToken,
+            onValueChange = { v ->
+                syncToken = v
+                onSave(config.copy(remoteSyncConfig = syncCfg.copy(enabled = syncEnabled, syncUrl = syncUrl.trim(), bearerToken = v.trim(), intervalMinutes = syncInterval)))
+            },
+            label = { Text("Bearer Token (Optional)") },
+            visualTransformation = if (showSyncToken) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                IconButton(onClick = { showSyncToken = !showSyncToken }) {
+                    Icon(
+                        if (showSyncToken) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                        contentDescription = "Toggle sync token visibility"
+                    )
+                }
+            },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(8.dp))
+        Text("Sync Interval", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Spacer(Modifier.height(4.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(15 to "15m", 30 to "30m", 60 to "60m", 360 to "6h").forEach { (mins, label) ->
+                FilterChip(
+                    selected = syncInterval == mins,
+                    onClick = {
+                        syncInterval = mins
+                        onSave(config.copy(remoteSyncConfig = syncCfg.copy(enabled = syncEnabled, syncUrl = syncUrl.trim(), bearerToken = syncToken.trim(), intervalMinutes = mins)))
+                    },
+                    label = { Text(label) }
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = {
+                    if (isSyncing) return@Button
+                    isSyncing = true
+                    syncScope.launch {
+                        val outcome = withContext(Dispatchers.IO) {
+                            RemoteConfigSyncClient.syncNow(context, client)
+                        }
+                        isSyncing = false
+                        syncStatus = outcome.message
+                        outcome.updatedConfig?.let { onSave(it) }
+                        Toast.makeText(context, outcome.message, Toast.LENGTH_SHORT).show()
+                    }
+                },
+                enabled = !isSyncing && RemoteConfigSyncEngine.isValidSyncUrl(syncUrl),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(if (isSyncing) "Syncing..." else "Sync Now")
+            }
+            OutlinedButton(
+                onClick = {
+                    val restored = RemoteConfigSyncClient.rollbackLastSync(context)
+                    if (restored == null) {
+                        Toast.makeText(context, "No sync snapshot available", Toast.LENGTH_SHORT).show()
+                    } else {
+                        syncStatus = "Rolled back previous sync"
+                        onSave(restored)
+                        Toast.makeText(context, "Previous config restored", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Rollback")
+            }
+        }
+        if (syncStatus.isNotBlank()) {
+            Spacer(Modifier.height(6.dp))
+            Text("Status: $syncStatus", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 
     Spacer(Modifier.height(16.dp))
     HorizontalDivider()

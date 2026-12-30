@@ -31,7 +31,18 @@ data class AppConfig(
     var enablePreviewDialog: Boolean = false,
     var allowTriggerAnywhere: Boolean = false,
     var ignorePrecedingWhitespace: Boolean = false,
-    var apiTimeoutSeconds: Long = 30L
+    var apiTimeoutSeconds: Long = 30L,
+    var remoteSyncConfig: RemoteSyncConfig = RemoteSyncConfig()
+) : Serializable
+
+data class RemoteSyncConfig(
+    var enabled: Boolean = false,
+    var syncUrl: String = "",
+    var bearerToken: String = "",
+    var intervalMinutes: Int = 30,
+    var lastEtag: String = "",
+    var lastSyncedAtMs: Long = 0L,
+    var lastSyncStatus: String = ""
 ) : Serializable
 
 data class CloudflareConfig(
@@ -135,6 +146,7 @@ fun createDefaultConfig(): AppConfig {
         enablePreviewDialog = false,
         allowTriggerAnywhere = false,
         ignorePrecedingWhitespace = false,
-        apiTimeoutSeconds = 30L
+        apiTimeoutSeconds = 30L,
+        remoteSyncConfig = RemoteSyncConfig()
     )
 }
