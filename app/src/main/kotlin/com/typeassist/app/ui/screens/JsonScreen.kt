@@ -22,12 +22,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.gson.GsonBuilder
+import com.typeassist.app.R
 import com.typeassist.app.data.AppConfig
 import com.typeassist.app.utils.BackupManager
 import kotlinx.coroutines.launch
@@ -60,9 +62,9 @@ fun JsonScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () -> Uni
                     context.contentResolver.openOutputStream(it)?.use { os ->
                         os.write(bytes)
                     }
-                    Toast.makeText(context, "Backup Saved Successfully", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.backup_toast_saved), Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {
-                    Toast.makeText(context, "Export Failed: ${e.message}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, context.getString(R.string.backup_toast_export_failed, e.message.orEmpty()), Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -94,12 +96,12 @@ fun JsonScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () -> Uni
                             if (newConfig != null) {
                                 onSave(newConfig)
                                 txt = gson.toJson(newConfig) // Update UI
-                                Toast.makeText(context, "Restore Successful!", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.backup_toast_restored), Toast.LENGTH_SHORT).show()
                             }
                         }
                     }
                 } catch (e: Exception) {
-                    Toast.makeText(context, "Read Failed: ${e.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.backup_toast_read_failed, e.message.orEmpty()), Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -108,8 +110,8 @@ fun JsonScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () -> Uni
     Scaffold(
         topBar = { 
             TopAppBar(
-                title = { Text("Backup & Restore") }, 
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }, 
+                title = { Text(stringResource(R.string.backup_title)) }, 
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } }, 
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface) 
             ) 
         }
@@ -121,7 +123,7 @@ fun JsonScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () -> Uni
                 .verticalScroll(rememberScrollState())
         ) {
             // --- Actions Section ---
-            Text("Data Management", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.backup_data_management), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.height(16.dp))
             
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -133,31 +135,31 @@ fun JsonScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () -> Uni
                     }, 
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Backup to File")
+                    Text(stringResource(R.string.backup_to_file))
                 }
                 
                 OutlinedButton(
                     onClick = { openDocumentLauncher.launch(arrayOf("*/*")) }, 
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Restore from File")
+                    Text(stringResource(R.string.backup_restore_from_file))
                 }
             }
-            Text("Saves all settings, API keys, and snippets to a single .tabak file.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+            Text(stringResource(R.string.backup_description), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
 
             Spacer(Modifier.height(24.dp))
             HorizontalDivider()
             Spacer(Modifier.height(24.dp))
 
             // --- Raw JSON Section ---
-            Text("Advanced: Raw JSON", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.secondary)
+            Text(stringResource(R.string.backup_raw_json_section), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.secondary)
             Spacer(Modifier.height(8.dp))
             
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) { 
                 Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) { 
                     Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.onErrorContainer)
                     Spacer(Modifier.width(8.dp))
-                    Text("Contains API Keys. Edit carefully.", color = MaterialTheme.colorScheme.onErrorContainer, fontSize = 12.sp, fontWeight = FontWeight.Bold) 
+                    Text(stringResource(R.string.backup_raw_json_warning), color = MaterialTheme.colorScheme.onErrorContainer, fontSize = 12.sp, fontWeight = FontWeight.Bold) 
                 } 
             }
             
@@ -169,9 +171,26 @@ fun JsonScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () -> Uni
             )
             
             Row(modifier = Modifier.padding(top = 16.dp)) {
-                Button(onClick = { val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager; cm.setPrimaryClip(ClipData.newPlainText("Config", txt)); Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show() }, modifier = Modifier.weight(1f)) { Text("Copy JSON") }
+                Button(
+                    onClick = {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.backup_clipboard_label), txt))
+                        Toast.makeText(context, context.getString(R.string.backup_toast_copied), Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text(stringResource(R.string.backup_copy_json)) }
                 Spacer(Modifier.width(8.dp))
-                Button(onClick = { try { onSave(gson.fromJson(txt, AppConfig::class.java)); onBack() } catch(e:Exception){ Toast.makeText(context, "Invalid JSON", Toast.LENGTH_SHORT).show() } }, modifier = Modifier.weight(1f)) { Text("Apply JSON") }
+                Button(
+                    onClick = {
+                        try {
+                            onSave(gson.fromJson(txt, AppConfig::class.java))
+                            onBack()
+                        } catch (e: Exception) {
+                            Toast.makeText(context, context.getString(R.string.backup_toast_invalid_json), Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text(stringResource(R.string.backup_apply_json)) }
             }
         }
     }
@@ -180,20 +199,20 @@ fun JsonScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () -> Uni
     if (showBackupDialog) {
         AlertDialog(
             onDismissRequest = { showBackupDialog = false },
-            title = { Text("Create Backup") },
+            title = { Text(stringResource(R.string.backup_dialog_create_title)) },
             text = {
                 Column {
-                    Text("Would you like to encrypt this backup with a password?")
+                    Text(stringResource(R.string.backup_dialog_encrypt_prompt))
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = useEncryption, onCheckedChange = { useEncryption = it })
-                        Text("Encrypt with Password")
+                        Text(stringResource(R.string.backup_dialog_encrypt_checkbox))
                     }
                     if (useEncryption) {
                         OutlinedTextField(
                             value = password,
                             onValueChange = { password = it },
-                            label = { Text("Password") },
+                            label = { Text(stringResource(R.string.backup_password_label)) },
                             singleLine = true,
                             visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                             trailingIcon = {
@@ -203,23 +222,23 @@ fun JsonScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () -> Uni
                             },
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Text("Don't lose this password. Data cannot be recovered without it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        Text(stringResource(R.string.backup_password_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     }
                 }
             },
             confirmButton = {
                 Button(onClick = {
                     if (useEncryption && password.isBlank()) {
-                        Toast.makeText(context, "Password cannot be empty", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.backup_toast_empty_password), Toast.LENGTH_SHORT).show()
                     } else {
                         showBackupDialog = false
                         createDocumentLauncher.launch(BackupManager.generateFileName())
                     }
                 }) {
-                    Text("Backup")
+                    Text(stringResource(R.string.backup_action_backup))
                 }
             },
-            dismissButton = { TextButton(onClick = { showBackupDialog = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showBackupDialog = false }) { Text(stringResource(R.string.action_cancel)) } }
         )
     }
 
@@ -228,15 +247,15 @@ fun JsonScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () -> Uni
         AlertDialog(
             onDismissRequest = { showRestorePasswordDialog = false; pendingRestoreUri = null },
             icon = { Icon(Icons.Default.Lock, null) },
-            title = { Text("Encrypted Backup") },
+            title = { Text(stringResource(R.string.backup_restore_password_title)) },
             text = {
                 Column {
-                    Text("This file is encrypted. Please enter the password to restore.")
+                    Text(stringResource(R.string.backup_restore_password_prompt))
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it },
-                        label = { Text("Password") },
+                        label = { Text(stringResource(R.string.backup_password_label)) },
                         singleLine = true,
                         visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = {
@@ -258,21 +277,21 @@ fun JsonScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () -> Uni
                                     if (newConfig != null) {
                                         onSave(newConfig)
                                         txt = gson.toJson(newConfig)
-                                        Toast.makeText(context, "Restore Successful!", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, context.getString(R.string.backup_toast_restored), Toast.LENGTH_SHORT).show()
                                         showRestorePasswordDialog = false
                                         pendingRestoreUri = null
                                     }
                                 }
                             }
                         } catch (e: Exception) {
-                            Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, context.getString(R.string.backup_toast_error, e.message.orEmpty()), Toast.LENGTH_LONG).show()
                         }
                     }
                 }) {
-                    Text("Decrypt & Restore")
+                    Text(stringResource(R.string.backup_action_decrypt_restore))
                 }
             },
-            dismissButton = { TextButton(onClick = { showRestorePasswordDialog = false; pendingRestoreUri = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showRestorePasswordDialog = false; pendingRestoreUri = null }) { Text(stringResource(R.string.action_cancel)) } }
         )
     }
 }

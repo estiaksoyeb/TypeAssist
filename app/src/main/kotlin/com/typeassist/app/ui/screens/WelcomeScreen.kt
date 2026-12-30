@@ -17,10 +17,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.typeassist.app.R
 import com.typeassist.app.ui.components.TypingAnimationPreview
 import kotlinx.coroutines.launch
 
@@ -95,12 +97,12 @@ fun WelcomeContent(onNext: () -> Unit) {
         // 1. Header
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = "Welcome to",
+                text = stringResource(R.string.welcome_to),
                 fontSize = 20.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "TypeAssist",
+                text = stringResource(R.string.app_name),
                 fontSize = 32.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -112,7 +114,7 @@ fun WelcomeContent(onNext: () -> Unit) {
 
         // 3. Explanation
         Text(
-            text = "Type anywhere, add a trigger, and let AI handle the rest.",
+            text = stringResource(R.string.welcome_tagline),
             textAlign = TextAlign.Center,
             fontSize = 16.sp,
             color = MaterialTheme.colorScheme.onSurface,
@@ -126,7 +128,7 @@ fun WelcomeContent(onNext: () -> Unit) {
             modifier = Modifier.fillMaxWidth().height(50.dp),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
         ) {
-            Text("Next")
+            Text(stringResource(R.string.welcome_next))
             Spacer(modifier = Modifier.width(8.dp))
             Icon(Icons.Default.ArrowForward, contentDescription = null)
         }

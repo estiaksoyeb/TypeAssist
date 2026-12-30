@@ -12,10 +12,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
+import com.typeassist.app.R
 import com.typeassist.app.data.model.GitHubRelease
 import dev.jeziellago.compose.markdowntext.MarkdownText
 
@@ -33,13 +35,13 @@ fun UpdateDialog(release: GitHubRelease, onDismiss: () -> Unit) {
             Icon(Icons.Default.RocketLaunch, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp)) 
         },
         title = { 
-            Text(text = "New Update Available!", fontWeight = FontWeight.Bold) 
+            Text(text = stringResource(R.string.update_available_title), fontWeight = FontWeight.Bold) 
         },
         text = {
             Column {
-                Text("Version ${release.tagName} is now available.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.update_version_available, release.tagName), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(16.dp))
-                Text("What's New:", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(stringResource(R.string.update_whats_new), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Spacer(modifier = Modifier.height(8.dp))
                 Box(modifier = Modifier
                     .heightIn(max = 250.dp)
@@ -66,7 +68,7 @@ fun UpdateDialog(release: GitHubRelease, onDismiss: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
             ) {
-                Text("View Release")
+                Text(stringResource(R.string.update_view_release))
             }
         },
         dismissButton = {
@@ -74,7 +76,7 @@ fun UpdateDialog(release: GitHubRelease, onDismiss: () -> Unit) {
                 onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Later", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.update_later), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     )

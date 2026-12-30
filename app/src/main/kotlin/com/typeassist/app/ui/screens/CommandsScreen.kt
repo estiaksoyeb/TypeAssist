@@ -24,6 +24,8 @@ import androidx.core.view.WindowCompat
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.res.stringResource
+import com.typeassist.app.R
 import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.InlineCommand
 import com.typeassist.app.data.Trigger
@@ -53,11 +55,11 @@ fun CommandsScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () ->
     Scaffold(
         topBar = { 
             TopAppBar(
-                title = { Text("Commands") }, 
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") } },
+                title = { Text(stringResource(R.string.commands_title)) }, 
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.action_back)) } },
                 actions = {
                     IconButton(onClick = onNavigateLibrary) {
-                        Icon(Icons.Default.AutoAwesome, "Browse Gallery", tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.Default.AutoAwesome, stringResource(R.string.commands_browse_gallery_desc), tint = MaterialTheme.colorScheme.primary)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -78,7 +80,7 @@ fun CommandsScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () ->
                 }, 
                 containerColor = MaterialTheme.colorScheme.primary
             ) { 
-                Icon(Icons.Default.Add, "Add New Command") 
+                Icon(Icons.Default.Add, stringResource(R.string.commands_add_desc)) 
             } 
         }
     ) { p ->
@@ -88,8 +90,8 @@ fun CommandsScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () ->
                 containerColor = MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.primary
             ) {
-                Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Standard") })
-                Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Inline") })
+                Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text(stringResource(R.string.commands_tab_standard)) })
+                Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text(stringResource(R.string.commands_tab_inline)) })
             }
 
             LazyColumn(modifier = Modifier.padding(16.dp)) {
@@ -103,22 +105,22 @@ fun CommandsScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Default.Lightbulb, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Pro Tip: Edit Mid-Sentence", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                    Text(stringResource(R.string.commands_tip_title), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
                                     Spacer(Modifier.weight(1f))
                                     IconButton(onClick = { showTip = false }, modifier = Modifier.size(24.dp)) {
-                                        Icon(Icons.Default.Close, "Dismiss", tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                                        Icon(Icons.Default.Close, stringResource(R.string.commands_tip_dismiss_desc), tint = MaterialTheme.colorScheme.onSecondaryContainer)
                                     }
                                 }
                                 Spacer(Modifier.height(8.dp))
                                 Text(
-                                    "You can create custom commands to transform just a part of your text without losing context.",
+                                    stringResource(R.string.commands_tip_body),
                                     fontSize = 13.sp,
                                     lineHeight = 18.sp,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 Text(
-                                    "Example: Create a command '.syn' with prompt 'Find a synonym for the last word' to search for words on the fly!",
+                                    stringResource(R.string.commands_tip_example),
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f),
                                     fontWeight = FontWeight.Medium
@@ -163,24 +165,24 @@ fun CommandsScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () ->
         if (showEditDialog) {
             AlertDialog(
                 onDismissRequest = { showEditDialog = false },
-                title = { Text(if (originalPattern == null) "New Command" else "Edit Command") },
+                title = { Text(if (originalPattern == null) stringResource(R.string.commands_dialog_new_title) else stringResource(R.string.commands_dialog_edit_title)) },
                 text = {
                     Column {
                         OutlinedTextField(
                             value = tPattern, 
                             onValueChange = { tPattern = it }, 
-                            label = { Text("Pattern") },
+                            label = { Text(stringResource(R.string.commands_pattern_label)) },
                             singleLine = true
                         )
                         Spacer(Modifier.height(8.dp))
                         OutlinedTextField(
                             value = tPrompt, 
                             onValueChange = { tPrompt = it }, 
-                            label = { Text("System Prompt") }, 
+                            label = { Text(stringResource(R.string.commands_system_prompt_label)) }, 
                             minLines = 3
                         )
                         if (selectedTab == 1) {
-                            Text("Use '%' as placeholder for user text.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+                            Text(stringResource(R.string.commands_inline_placeholder_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                         }
                     }
                 },
@@ -202,10 +204,10 @@ fun CommandsScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () ->
                             onSave(config.copy(inlineCommands = n))
                         }
                         showEditDialog = false
-                    }) { Text("Save") }
+                    }) { Text(stringResource(R.string.action_save)) }
                 },
                 dismissButton = { 
-                    TextButton(onClick = { showEditDialog = false }) { Text("Cancel") } 
+                    TextButton(onClick = { showEditDialog = false }) { Text(stringResource(R.string.action_cancel)) } 
                 }
             )
         }
@@ -257,7 +259,7 @@ fun CommandItem(pattern: String, prompt: String, onEdit: () -> Unit, onDelete: (
                 Text(prompt, maxLines = 1, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) 
             }
             IconButton(onClick = onDelete) { 
-                Icon(Icons.Default.Delete, "Delete", tint = MaterialTheme.colorScheme.error) 
+                Icon(Icons.Default.Delete, stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error) 
             }
         }
     }
@@ -267,16 +269,16 @@ fun CommandItem(pattern: String, prompt: String, onEdit: () -> Unit, onDelete: (
 fun DeleteDialog(pattern: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Delete Command?") },
-        text = { Text("Are you sure you want to delete '$pattern'?") },
+        title = { Text(stringResource(R.string.commands_delete_title)) },
+        text = { Text(stringResource(R.string.commands_delete_message, pattern)) },
         confirmButton = {
             Button(
                 onClick = onConfirm,
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-            ) { Text("Delete") }
+            ) { Text(stringResource(R.string.action_delete)) }
         },
         dismissButton = { 
-            TextButton(onClick = onDismiss) { Text("Cancel") } 
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } 
         }
     )
 }

@@ -19,10 +19,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import com.typeassist.app.R
 import com.typeassist.app.data.HistoryManager
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -42,15 +44,15 @@ fun HistoryScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = { 
             TopAppBar(
-                title = { Text("History (Last 5 Min)") }, 
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") } },
+                title = { Text(stringResource(R.string.history_title)) }, 
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.action_back)) } },
                 actions = {
                     TextButton(onClick = {
                         HistoryManager.clear()
                         historyItems = HistoryManager.getHistory()
-                        Toast.makeText(context, "History Cleared", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.history_toast_cleared), Toast.LENGTH_SHORT).show()
                     }) {
-                        Text("Clear", color = MaterialTheme.colorScheme.primary)
+                        Text(stringResource(R.string.action_clear), color = MaterialTheme.colorScheme.primary)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface, titleContentColor = MaterialTheme.colorScheme.primary, navigationIconContentColor = MaterialTheme.colorScheme.primary)
@@ -59,7 +61,7 @@ fun HistoryScreen(onBack: () -> Unit) {
     ) { p ->
         if (historyItems.isEmpty()) {
             Box(modifier = Modifier.padding(p).fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No history available.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.history_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             LazyColumn(modifier = Modifier.padding(p).padding(16.dp)) {
@@ -79,10 +81,10 @@ fun HistoryScreen(onBack: () -> Unit) {
                                 )
                                 IconButton(onClick = {
                                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    cm.setPrimaryClip(ClipData.newPlainText("History Item", item.text))
-                                    Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+                                    cm.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.history_clipboard_label), item.text))
+                                    Toast.makeText(context, context.getString(R.string.backup_toast_copied), Toast.LENGTH_SHORT).show()
                                 }) {
-                                    Icon(Icons.Default.ContentCopy, "Copy", tint = primaryColor)
+                                    Icon(Icons.Default.ContentCopy, stringResource(R.string.action_copy), tint = primaryColor)
                                 }
                             }
                             Spacer(modifier = Modifier.height(4.dp))

@@ -115,10 +115,10 @@ fun PermissionsScreen(
         topBar = {
             if (isStandalone) {
                 TopAppBar(
-                    title = { Text("Troubleshooting") },
+                    title = { Text(stringResource(R.string.permissions_troubleshooting_title)) },
                     navigationIcon = {
                         IconButton(onClick = onFinished) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
                         }
                     }
                 )
@@ -133,7 +133,7 @@ fun PermissionsScreen(
         ) {
             if (!isStandalone) {
                 Text(
-                    text = "Permissions",
+                    text = stringResource(R.string.permissions_title),
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
@@ -141,7 +141,7 @@ fun PermissionsScreen(
                 Spacer(modifier = Modifier.height(8.dp))
             }
         Text(
-            text = "TypeAssist works best with these permissions.",
+            text = stringResource(R.string.permissions_subtitle),
             fontSize = 14.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -155,7 +155,7 @@ fun PermissionsScreen(
         ) {
             // --- REQUIRED ---
             Text(
-                text = "REQUIRED",
+                text = stringResource(R.string.permissions_required_section),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -163,8 +163,8 @@ fun PermissionsScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             PermissionToggle(
-                title = "Accessibility Service",
-                description = "Required to read and replace text.",
+                title = stringResource(R.string.permissions_accessibility_title),
+                description = stringResource(R.string.permissions_accessibility_desc),
                 isGranted = isAccessibilityEnabled,
                 onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
             )
@@ -173,7 +173,7 @@ fun PermissionsScreen(
 
             // --- RECOMMENDED ---
             Text(
-                text = "RECOMMENDED FOR STABILITY",
+                text = stringResource(R.string.permissions_recommended_section),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.secondary
@@ -182,8 +182,8 @@ fun PermissionsScreen(
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 PermissionToggle(
-                    title = "Notifications",
-                    description = "Required to keep the service running.",
+                    title = stringResource(R.string.permissions_notifications_title),
+                    description = stringResource(R.string.permissions_notifications_desc),
                     isGranted = isNotificationsEnabled,
                     onClick = { 
                         val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
@@ -196,8 +196,8 @@ fun PermissionsScreen(
             }
 
             PermissionToggle(
-                title = "Ignore Battery Opt.",
-                description = "Prevent system from killing the app.",
+                title = stringResource(R.string.permissions_battery_title),
+                description = stringResource(R.string.permissions_battery_desc),
                 isGranted = !isBatteryOptimized,
                 onClick = {
                     val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
@@ -210,8 +210,8 @@ fun PermissionsScreen(
             
             if (isXiaomi) {
                 PermissionToggle(
-                    title = "Xiaomi Setup",
-                    description = "Enable 'Autostart' & 'Pop-up windows'.",
+                    title = stringResource(R.string.permissions_xiaomi_title),
+                    description = stringResource(R.string.permissions_xiaomi_desc),
                     isGranted = isXiaomiBgStartEnabled,
                     onClick = { 
                         XiaomiUtils.openAutostartSettings(context)
@@ -260,15 +260,21 @@ fun PermissionsScreen(
                 disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant
             )
         ) {
-            Text(if (isStandalone) "Back to Settings" else "Get Started")
+            Text(
+                text = if (isStandalone) {
+                    stringResource(R.string.permissions_back_to_settings)
+                } else {
+                    stringResource(R.string.permissions_get_started)
+                }
+            )
         }
     } }
     
     if (showSkipDialog) {
         AlertDialog(
             onDismissRequest = { showSkipDialog = false },
-            title = { Text("Skip Stability Settings?") },
-            text = { Text("Without these permissions, TypeAssist may stop working unexpectedly.\n\nIf the app doesn't work then you have to grant permission.") },
+            title = { Text(stringResource(R.string.permissions_skip_title)) },
+            text = { Text(stringResource(R.string.permissions_skip_message)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -280,12 +286,12 @@ fun PermissionsScreen(
                         contentColor = MaterialTheme.colorScheme.onTertiaryContainer
                     )
                 ) {
-                    Text("Okay")
+                    Text(stringResource(R.string.permissions_skip_confirm))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showSkipDialog = false }) {
-                    Text("Go Back")
+                    Text(stringResource(R.string.permissions_skip_dismiss))
                 }
             }
         )

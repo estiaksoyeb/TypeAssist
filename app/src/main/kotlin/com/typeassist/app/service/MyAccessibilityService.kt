@@ -93,10 +93,10 @@ class MyAccessibilityService : AccessibilityService() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val channel = NotificationChannel(
                     "typeassist_service",
-                    "TypeAssist Service",
+                    getString(R.string.service_notification_channel_name),
                     NotificationManager.IMPORTANCE_LOW
                 ).apply {
-                    description = "Keeps TypeAssist running in the background"
+                    description = getString(R.string.service_notification_channel_desc)
                     setShowBadge(false)
                 }
                 val manager = getSystemService(NotificationManager::class.java)
@@ -109,8 +109,8 @@ class MyAccessibilityService : AccessibilityService() {
             val largeIcon = android.graphics.BitmapFactory.decodeResource(resources, R.mipmap.ic_launcher)
 
             val notification = NotificationCompat.Builder(this, "typeassist_service")
-                .setContentTitle("TypeAssist is Active")
-                .setContentText("Ready to assist with your typing.")
+                .setContentTitle(getString(R.string.service_notification_title))
+                .setContentText(getString(R.string.service_notification_text))
                 .setSmallIcon(R.drawable.ic_notification_monochrome) 
                 .setLargeIcon(largeIcon)
                 .setContentIntent(pendingIntent)
@@ -217,7 +217,7 @@ class MyAccessibilityService : AccessibilityService() {
                             result.onSuccess { aiText ->
                                 processAiResult(config, inputNode, currentText, aiText, replaceWhole = true)
                             }.onFailure {
-                                overlayManager.showToast(it.message ?: "Unknown error")
+                                overlayManager.showToast(it.message ?: getString(R.string.service_toast_unknown_error))
                             }
                         }
 
@@ -303,7 +303,7 @@ class MyAccessibilityService : AccessibilityService() {
                             prefs.edit().putString("config_json", gson.toJson(config)).apply()
                             val cleanText = currentText.replace(fullMatch, newContent)
                             pasteText(inputNode, cleanText)
-                            overlayManager.showToast("Snippet '$newTrigger' saved!")
+                            overlayManager.showToast(getString(R.string.service_toast_snippet_saved, newTrigger))
                             return
                         }
                     }
@@ -394,7 +394,7 @@ class MyAccessibilityService : AccessibilityService() {
                                     processAiResult(config, inputNode, currentText, newText, replaceWhole = true)
                                 }.onFailure {
                                     Log.e(TAG, "AI Failure: ${it.message}")
-                                    overlayManager.showToast(it.message ?: "Unknown error")
+                                    overlayManager.showToast(it.message ?: getString(R.string.service_toast_unknown_error))
                                 }
                             }
                             return
@@ -435,7 +435,7 @@ class MyAccessibilityService : AccessibilityService() {
                                         processAiResult(config, inputNode, null, finalText, replaceWhole = true)
                                     }.onFailure {
                                         Log.e(TAG, "AI Failure: ${it.message}")
-                                        overlayManager.showToast(it.message ?: "Unknown error")
+                                        overlayManager.showToast(it.message ?: getString(R.string.service_toast_unknown_error))
                                     }
                                 }
                             }
@@ -456,7 +456,7 @@ class MyAccessibilityService : AccessibilityService() {
 
         if (cleanedText.isBlank()) {
             Log.w(TAG, "AI returned empty result after cleaning. Raw length=${aiText.length}")
-            overlayManager.showToast("Model returned empty output — try a smarter model or increase max tokens")
+            overlayManager.showToast(getString(R.string.service_toast_empty_ai_output))
             return
         }
 
@@ -530,7 +530,7 @@ class MyAccessibilityService : AccessibilityService() {
         if (lastNode != null && hasRestorableText && timeSinceCache < 300000) {
             if (lastNode!!.refresh()) {
                 pasteText(lastNode!!, originalTextCache)
-                overlayManager.showToast("Undone!")
+                overlayManager.showToast(getString(R.string.service_toast_undone))
             }
         }
         allowEmptyUndoCache = false

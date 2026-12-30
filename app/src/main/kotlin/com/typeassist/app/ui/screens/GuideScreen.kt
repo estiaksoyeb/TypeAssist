@@ -22,10 +22,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import com.typeassist.app.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -36,8 +38,8 @@ fun GuideScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("User Guide") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") } },
+                title = { Text(stringResource(R.string.guide_title)) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.action_back)) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface, titleContentColor = MaterialTheme.colorScheme.primary, navigationIconContentColor = MaterialTheme.colorScheme.primary)
             )
         }
@@ -45,62 +47,62 @@ fun GuideScreen(onBack: () -> Unit) {
         LazyColumn(modifier = Modifier.padding(p).padding(16.dp)) {
             item {
                 Text(
-                    "Welcome to TypeAssist!",
+                    stringResource(R.string.guide_welcome_title),
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    "Master your new AI keyboard assistant.",
+                    stringResource(R.string.guide_welcome_subtitle),
                     fontSize = 14.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 16.dp)
                 )
             }
 
-            item { GuideSection("1. Basic AI Triggers", "Standard commands that work at the end of your text.", 
+            item { GuideSection(stringResource(R.string.guide_sec1_title), stringResource(R.string.guide_sec1_sub), 
                 listOf(
-                    GuideItem(".ta", "Ask AI", "Type your question and end with .ta\nExample: 'Capital of France? .ta'"),
-                    GuideItem(".g", "Fix Grammar", "Corrects spelling and grammar.\nExample: 'Im going home .g'"),
-                    GuideItem(".tr", "Translate", "Translates text to English.\nExample: 'Hola mundo .tr'"),
-                    GuideItem(".polite", "Polite Tone", "Rewrites text professionally.\nExample: 'Send me the file .polite'")
+                    GuideItem(".ta", stringResource(R.string.guide_item_ta_title), stringResource(R.string.guide_item_ta_desc)),
+                    GuideItem(".g", stringResource(R.string.guide_item_g_title), stringResource(R.string.guide_item_g_desc)),
+                    GuideItem(".tr", stringResource(R.string.guide_item_tr_title), stringResource(R.string.guide_item_tr_desc)),
+                    GuideItem(".polite", stringResource(R.string.guide_item_polite_title), stringResource(R.string.guide_item_polite_desc))
                 )) 
             }
 
-            item { GuideSection("2. Inline AI Commands", "Powerful commands you can place ANYWHERE in your text.", 
+            item { GuideSection(stringResource(R.string.guide_sec2_title), stringResource(R.string.guide_sec2_sub), 
                 listOf(
-                    GuideItem("(.ta: ... )", "Inline Ask", "Ask AI in the middle of a sentence.\nExample: 'I am visiting (.ta: capital of Japan) next week.'"),
-                    GuideItem("Custom", "Make Your Own", "You can create your own patterns like [fix:%] in the Commands tab.")
+                    GuideItem("(.ta: ... )", stringResource(R.string.guide_item_inline_title), stringResource(R.string.guide_item_inline_desc)),
+                    GuideItem(stringResource(R.string.guide_item_custom_trigger), stringResource(R.string.guide_item_custom_title), stringResource(R.string.guide_item_custom_desc))
                 ))
             }
 
-            item { GuideSection("3. Global Transformation", "Rewrite everything in the text box with one command.", 
+            item { GuideSection(stringResource(R.string.guide_sec3_title), stringResource(R.string.guide_sec3_sub), 
                 listOf(
-                    GuideItem("...instruction...", "Global Rewrite", "Transform the whole text field.\nExample: 'Hi, I am late ...make this polite...'\nResult: 'Hello, I apologize for being late.'"),
-                    GuideItem("Post-Correction", "Refine Output", "Quickly fix AI results.\nExample: '...remove markdown...' or '...translate to Spanish...'")
+                    GuideItem("...instruction...", stringResource(R.string.guide_item_global_title), stringResource(R.string.guide_item_global_desc)),
+                    GuideItem(stringResource(R.string.guide_item_post_trigger), stringResource(R.string.guide_item_post_title), stringResource(R.string.guide_item_post_desc))
                 ))
             }
 
-            item { GuideSection("4. Snippets (Text Expander)", "Save frequently used text for quick access.", 
+            item { GuideSection(stringResource(R.string.guide_sec4_title), stringResource(R.string.guide_sec4_sub), 
                 listOf(
-                    GuideItem("..name", "Expand Snippet", "Type the prefix '..' followed by the snippet name.\nExample: '..email' -> 'user@example.com'"),
-                    GuideItem("(.save:name:content)", "Quick Save", "Save a new snippet instantly.\nExample: '(.save:addr:123 Main St)'")
+                    GuideItem("..name", stringResource(R.string.guide_item_snip_expand_title), stringResource(R.string.guide_item_snip_expand_desc)),
+                    GuideItem("(.save:name:content)", stringResource(R.string.guide_item_snip_save_title), stringResource(R.string.guide_item_snip_save_desc))
                 ))
             }
 
-            item { GuideSection("5. Utility Belt (Offline Tools)", "Smart tools that run locally without AI.", 
+            item { GuideSection(stringResource(R.string.guide_sec5_title), stringResource(R.string.guide_sec5_sub), 
                 listOf(
-                    GuideItem("(.c: math )", "Calculator", "Solves math expressions.\nExample: '(.c: 25 * 4 + 10)' -> '110'\nSupports: +, -, *, /, ^, (), sqrt, sin, cos, log"),
-                    GuideItem(".now", "Time Stamp", "Inserts current time (YYYY-MM-DD HH:MM)."),
-                    GuideItem(".date", "Date Stamp", "Inserts current date. Format configurable in Settings > Triggers & History (default: Friday, Dec 19)."),
-                    GuideItem(".pass", "Password Gen", "Generates a strong random password.")
+                    GuideItem("(.c: math )", stringResource(R.string.guide_item_calc_title), stringResource(R.string.guide_item_calc_desc)),
+                    GuideItem(".now", stringResource(R.string.guide_item_now_title), stringResource(R.string.guide_item_now_desc)),
+                    GuideItem(".date", stringResource(R.string.guide_item_date_title), stringResource(R.string.guide_item_date_desc)),
+                    GuideItem(".pass", stringResource(R.string.guide_item_pass_title), stringResource(R.string.guide_item_pass_desc))
                 ))
             }
 
-            item { GuideSection("6. Safety & History", "Never lose your work.", 
+            item { GuideSection(stringResource(R.string.guide_sec6_title), stringResource(R.string.guide_sec6_sub), 
                 listOf(
-                    GuideItem("Undo", "Global Undo", "Press the UNDO button or type '.undo' to revert changes. Works for 5 minutes."),
-                    GuideItem("History", "Clipboard History", "View and copy the last 5 minutes of original text from the History screen.")
+                    GuideItem(stringResource(R.string.guide_item_undo_trigger), stringResource(R.string.guide_item_undo_title), stringResource(R.string.guide_item_undo_desc)),
+                    GuideItem(stringResource(R.string.guide_item_history_trigger), stringResource(R.string.guide_item_history_title), stringResource(R.string.guide_item_history_desc))
                 ))
             }
             

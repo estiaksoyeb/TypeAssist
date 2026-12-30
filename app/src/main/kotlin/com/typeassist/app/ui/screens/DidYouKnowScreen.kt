@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -31,6 +32,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import com.typeassist.app.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -42,9 +44,9 @@ fun DidYouKnowScreen(onFinished: () -> Unit) {
 
     val features = listOf(
         DiscoveryFeature(
-            title = "Prompt Anywhere",
-            subtitle = "Reshape text with custom prompts",
-            description = "Instead of fixed trigger commands, this super command lets you add custom trigger commands to reshape your texts.\n\nWrite your prompts between ...here... and it will process according to your prompts.\n\nImagine you are writing an email and want to make it formal. You don't need to delete and rewrite. Just append ...Make it formal... and watch the magic happen.",
+            title = stringResource(R.string.dyk_prompt_anywhere_title),
+            subtitle = stringResource(R.string.dyk_prompt_anywhere_subtitle),
+            description = stringResource(R.string.dyk_prompt_anywhere_desc),
             examples = listOf(
                 "Hey boss i cant come today ...Make it formal..." to "Dear Manager,\nI am writing to inform you that I will be unable to attend work today.",
                 "Hola amigo ...Translate to English..." to "Hello friend",
@@ -54,9 +56,9 @@ fun DidYouKnowScreen(onFinished: () -> Unit) {
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer
         ),
         DiscoveryFeature(
-            title = "Instant Math",
-            subtitle = "Calculate inside any app",
-            description = "Solve math problems instantly. Just wrap the expression in '(.c: ... )'.\n\nGreat for calculating costs, splitting bills, or quick conversions while chatting.",
+            title = stringResource(R.string.dyk_instant_math_title),
+            subtitle = stringResource(R.string.dyk_instant_math_subtitle),
+            description = stringResource(R.string.dyk_instant_math_desc),
             examples = listOf(
                 "Total: (.c: 25 * 4)" to "Total: 100",
                 "Share: (.c: 150 / 3)" to "Share: 50",
@@ -66,9 +68,9 @@ fun DidYouKnowScreen(onFinished: () -> Unit) {
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer
         ),
         DiscoveryFeature(
-            title = "Snippets",
-            subtitle = "Text Expander",
-            description = "Save frequently used text for quick access.\n\nType the prefix '..' followed by the snippet name to expand it.\n\nUse '(.save:name:content)' to save a new snippet instantly without opening the app.",
+            title = stringResource(R.string.dyk_snippets_title),
+            subtitle = stringResource(R.string.dyk_snippets_subtitle),
+            description = stringResource(R.string.dyk_snippets_desc),
             examples = listOf(
                 "..email" to "my.name@example.com",
                 "..addr" to "123 Main St, New York, NY",
@@ -78,9 +80,9 @@ fun DidYouKnowScreen(onFinished: () -> Unit) {
             contentColor = MaterialTheme.colorScheme.onTertiaryContainer
         ),
         DiscoveryFeature(
-            title = "Wrong Language?",
-            subtitle = "Customize AI Prompts",
-            description = "Is the AI replying in English when you want German or Spanish?\n\nYou can edit ANY command! Go to the 'Commands' menu, tap a trigger, and add 'Return in same language.' to the system prompt.\n\nIt's all about prompting—you are in control.",
+            title = stringResource(R.string.dyk_language_title),
+            subtitle = stringResource(R.string.dyk_language_subtitle),
+            description = stringResource(R.string.dyk_language_desc),
             examples = emptyList(),
             containerColor = MaterialTheme.colorScheme.errorContainer,
             contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -106,9 +108,9 @@ fun DidYouKnowScreen(onFinished: () -> Unit) {
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
                 if (pagerState.currentPage < features.size - 1) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, "Next")
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, stringResource(R.string.did_you_know_next_desc))
                 } else {
-                    Icon(Icons.Default.Check, "Got it")
+                    Icon(Icons.Default.Check, stringResource(R.string.did_you_know_done_desc))
                 }
             }
         }
@@ -121,12 +123,12 @@ fun DidYouKnowScreen(onFinished: () -> Unit) {
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 IconButton(onClick = onFinished) {
-                    Icon(Icons.Default.Close, "Close", tint = MaterialTheme.colorScheme.onBackground)
+                    Icon(Icons.Default.Close, stringResource(R.string.action_close), tint = MaterialTheme.colorScheme.onBackground)
                 }
             }
 
             Text(
-                "Did You Know?",
+                stringResource(R.string.did_you_know_screen_title),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
@@ -234,6 +236,8 @@ fun LivePreviewBox(examples: List<Pair<String, String>>) {
     var isTyping by remember { mutableStateOf(true) }
     var currentExampleIndex by remember { mutableStateOf(0) }
 
+    val processingLabel = stringResource(R.string.did_you_know_processing)
+
     LaunchedEffect(examples) {
         while (true) {
             val (input, output) = examples[currentExampleIndex]
@@ -247,7 +251,7 @@ fun LivePreviewBox(examples: List<Pair<String, String>>) {
             delay(500)
             
             isTyping = false
-            displayedText = "Processing..."
+            displayedText = processingLabel
             delay(800)
             
             displayedText = output
@@ -265,7 +269,7 @@ fun LivePreviewBox(examples: List<Pair<String, String>>) {
         Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.CenterStart) {
             Text(
                 text = buildAnnotatedString {
-                    if (displayedText == "Processing...") {
+                    if (displayedText == processingLabel) {
                         withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant, fontStyle = FontStyle.Italic)) {
                             append(displayedText)
                         }

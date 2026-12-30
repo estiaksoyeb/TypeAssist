@@ -12,6 +12,7 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ProgressBar
 import android.widget.Toast
+import com.typeassist.app.R
 import com.typeassist.app.data.AppConfig
 import com.typeassist.app.ui.theme.OverlayColors
 
@@ -67,7 +68,7 @@ class OverlayManager(private val context: Context) {
             if (undoView != null) return@post
             undoView = FrameLayout(context)
             val btn = Button(context).apply {
-                text = "UNDO"
+                text = context.getString(R.string.overlay_undo_button)
                 textSize = 14f
                 setTextColor(Color.WHITE)
                 background = GradientDrawable().apply { setColor(0xEE333333.toInt()); cornerRadius = 50f; setStroke(2, Color.WHITE) }
@@ -131,7 +132,7 @@ class OverlayManager(private val context: Context) {
             }
 
             val title = android.widget.TextView(context).apply {
-                this.text = "Preview Response"
+                this.text = context.getString(R.string.overlay_preview_title)
                 textSize = 18f
                 setTextColor(primaryTextColor)
                 setTypeface(null, android.graphics.Typeface.BOLD)
@@ -140,7 +141,7 @@ class OverlayManager(private val context: Context) {
             card.addView(title)
 
             val hint = android.widget.TextView(context).apply {
-                this.text = "Long press and drag to select text portion"
+                this.text = context.getString(R.string.overlay_preview_hint)
                 textSize = 11f
                 setTextColor(discardTextColor)
                 setTypeface(null, android.graphics.Typeface.ITALIC)
@@ -186,8 +187,8 @@ class OverlayManager(private val context: Context) {
                 }
             }
 
-            val discardBtn = createButton("Discard", discardTextColor) { hidePreviewDialog() }
-            val copyBtn = createButton("Copy", primaryTextColor) {
+            val discardBtn = createButton(context.getString(R.string.overlay_preview_discard), discardTextColor) { hidePreviewDialog() }
+            val copyBtn = createButton(context.getString(R.string.action_copy), primaryTextColor) {
                 val start = contentText.selectionStart
                 val end = contentText.selectionEnd
                 val min = kotlin.math.min(start, end)
@@ -200,16 +201,16 @@ class OverlayManager(private val context: Context) {
                 }
 
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                val clip = android.content.ClipData.newPlainText("TypeAssist AI Response", textToCopy)
+                val clip = android.content.ClipData.newPlainText(context.getString(R.string.overlay_preview_clipboard_label), textToCopy)
                 clipboard.setPrimaryClip(clip)
                 
                 if (min >= 0 && max > min) {
-                    showToast("Copied selection")
+                    showToast(context.getString(R.string.overlay_toast_copied_selection))
                 } else {
-                    showToast("Copied full text")
+                    showToast(context.getString(R.string.overlay_toast_copied_full))
                 }
             }
-            val insertBtn = createButton("Insert", insertTextColor) { 
+            val insertBtn = createButton(context.getString(R.string.overlay_preview_insert), insertTextColor) { 
                 onInsert()
                 hidePreviewDialog() 
             }
@@ -276,7 +277,7 @@ class OverlayManager(private val context: Context) {
             }
 
             val title = android.widget.TextView(context).apply {
-                text = "Select Variation: $trigger"
+                text = context.getString(R.string.overlay_select_variation_title, trigger)
                 textSize = 18f
                 setTextColor(primaryTextColor)
                 setTypeface(null, android.graphics.Typeface.BOLD)
@@ -344,7 +345,7 @@ class OverlayManager(private val context: Context) {
             }
 
             val closeBtn = Button(context).apply {
-                text = "Cancel"
+                text = context.getString(R.string.action_cancel)
                 setTextColor(primaryTextColor)
                 setTypeface(null, android.graphics.Typeface.BOLD)
                 background = android.util.TypedValue().let { tv ->

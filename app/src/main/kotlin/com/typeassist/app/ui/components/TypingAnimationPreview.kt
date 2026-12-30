@@ -10,12 +10,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.typeassist.app.R
 import kotlinx.coroutines.delay
 
 @Composable
@@ -94,7 +96,7 @@ fun TypingAnimationPreview() {
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        text = "AI is thinking",
+                        text = stringResource(R.string.preview_ai_thinking),
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold
                     )
@@ -121,7 +123,7 @@ fun TypingAnimationPreview() {
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Text(
-                        text = "Live Preview",
+                        text = stringResource(R.string.preview_live_badge),
                         fontSize = 10.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

@@ -438,4 +438,836 @@
     <string name="voice_lang_nb">Norwegian (Bokmål)</string>
     <!-- Human-readable name for Norwegian Nynorsk voice models. -->
     <string name="voice_lang_nn">Norwegian (Nynorsk)</string>
+
+    <!-- Voice model download, verification & SAF import errors -->
+    <!-- Error when there is not enough free internal storage to download and unpack a voice model. -->
+    <string name="voice_err_no_space">Not enough free storage space for model download</string>
+    <!-- Error when an unpacked TinyASR model fails native load validation. -->
+    <string name="voice_err_unpacked_load_failed">Unpacked model could not be loaded by TinyASR</string>
+    <!-- Error when querying native TinyASR supported language list fails to return valid JSON. -->
+    <string name="voice_err_native_languages_parse">Failed to parse native languages response</string>
+    <!-- Fallback error when native TinyASR language inspection fails without a message. -->
+    <string name="voice_err_inspect_languages_failed">Failed to inspect TinyASR model languages</string>
+    <!-- Error when deleting an installed voice model file fails. -->
+    <string name="voice_err_delete_failed">Failed to delete %1$s</string>
+    <!-- Error when a picked document URI does not use the Android content scheme. -->
+    <string name="voice_err_unsupported_uri_scheme">Unsupported URI scheme</string>
+    <!-- Error when an imported model filename does not end in .tzf or .tzf.gz. -->
+    <string name="voice_err_unsupported_filename">Unsupported filename: %1$s</string>
+    <!-- Error when an imported raw .tzf size does not match the selected catalog pack. -->
+    <string name="voice_err_selected_size_mismatch">Selected file size does not match %1$s</string>
+    <!-- Fallback error when model validation fails during import. -->
+    <string name="voice_err_model_verification_failed">Model verification failed</string>
+    <!-- Error when a model archive reports zero supported languages. -->
+    <string name="voice_err_no_supported_languages">Model reports no supported languages</string>
+    <!-- Error when an imported Silero VAD file SHA-256 does not match any allowed revision. -->
+    <string name="voice_err_vad_sha_mismatch">Selected file does not match Silero VAD SHA-256 contract</string>
+    <!-- Security error when a download redirect points to a non-allowlisted host. -->
+    <string name="voice_err_blocked_host">Blocked non-allowlisted host: %1$s</string>
+    <!-- Error when an HTTP 3xx redirect response omits the Location header. -->
+    <string name="voice_err_missing_redirect">Missing redirect location</string>
+    <!-- Error when an HTTP redirect Location header cannot be resolved as a valid URL. -->
+    <string name="voice_err_invalid_redirect">Invalid redirect URI</string>
+    <!-- Error after following more than 5 HTTP redirects during a model download. -->
+    <string name="voice_err_too_many_redirects">Too many redirects during model download</string>
+    <!-- Error when model server returns an unexpected HTTP status code. -->
+    <string name="voice_err_download_http">Model download failed (HTTP %1$d)</string>
+    <!-- Error when server returns an HTTP success response without a body stream. -->
+    <string name="voice_err_empty_body">Empty download response</string>
+    <!-- Error when HTTP 206 partial download returns an unexpected Content-Range header. -->
+    <string name="voice_err_unexpected_range">Unexpected Content-Range header</string>
+    <!-- Error when server rejects a partial download resume offset with HTTP 416. -->
+    <string name="voice_err_invalid_resume_offset">Invalid resume offset</string>
+    <!-- Error when Content-Encoding or Content-Length headers contradict the model pack contract. -->
+    <string name="voice_err_mismatched_headers">Mismatched download content headers</string>
+    <!-- Error when actual downloaded byte count is smaller than expected. -->
+    <string name="voice_err_incomplete_download">Incomplete download (%1$d / %2$d bytes)</string>
+    <!-- Error when a download stream attempts to exceed its expected byte size. -->
+    <string name="voice_err_stream_overflow">Downloaded stream exceeds expected byte contract</string>
+    <!-- Error when gunzipping produces more bytes than the expected model size. -->
+    <string name="voice_err_decompressed_larger">Decompressed file larger than expected</string>
+    <!-- Error when gunzipping a fixed-size pack produces the wrong number of bytes. -->
+    <string name="voice_err_decompressed_size_mismatch">Decompressed size %1$d != %2$d</string>
+    <!-- Error when an imported archive is truncated or corrupt gzip data. -->
+    <string name="voice_err_truncated_gzip">Truncated gzip archive</string>
+    <!-- Error when a user-imported archive unpacks above the 128 MB safety limit. -->
+    <string name="voice_err_decompressed_max">Decompressed model exceeds maximum allowed size</string>
+    <!-- Error when verified file byte size differs from the catalog specification. -->
+    <string name="voice_err_file_size_mismatch">File size %1$d != expected %2$d</string>
+    <!-- Error when verified SHA-256 digest differs from the catalog specification. -->
+    <string name="voice_err_sha_mismatch">SHA-256 mismatch (%1$s != %2$s)</string>
+    <!-- Error when Android ContentResolver fails to open the picked model file. -->
+    <string name="voice_err_open_selected_file">Cannot open selected file</string>
+    <!-- Error when renaming the temporary staged model file to its final destination fails. -->
+    <string name="voice_err_install_failed">Failed to install %1$s</string>
+
+    <!-- Common UI actions and Home screen -->
+    <!-- Generic action label to navigate backward in top app bars and dialogs. -->
+    <string name="action_back">Back</string>
+    <!-- Generic dialog button cancelling an action or closing a prompt. -->
+    <string name="action_cancel">Cancel</string>
+    <!-- Generic button opening Android system settings for a permission or service. -->
+    <string name="action_open_settings">Open Settings</string>
+    <!-- Generic button saving edits in dialogs and forms. -->
+    <string name="action_save">Save</string>
+    <!-- Generic button deleting an item or snippet. -->
+    <string name="action_delete">Delete</string>
+    <!-- Generic icon content description to clear search text. -->
+    <string name="action_clear">Clear</string>
+    <!-- Generic icon content description or button label to copy text to clipboard. -->
+    <string name="action_copy">Copy</string>
+    <!-- Tagline displayed directly beneath the TypeAssist logo on the home screen. -->
+    <string name="home_subtitle">AI Power for your keyboard</string>
+    <!-- Title of the master toggle card enabling or pausing TypeAssist globally. -->
+    <string name="home_master_switch">Master Switch</string>
+    <!-- Master switch subtitle when TypeAssist service processing is turned on. -->
+    <string name="home_service_active">Service Active</string>
+    <!-- Master switch subtitle when TypeAssist service processing is turned off. -->
+    <string name="home_service_paused">Service Paused</string>
+    <!-- Toast shown if the user enables the Master Switch before turning on the Accessibility Service. -->
+    <string name="home_enable_accessibility_first">Please Enable Accessibility Service first</string>
+    <!-- Alert dialog title explaining how to reset a stuck Accessibility Service. -->
+    <string name="home_troubleshoot_title">App not working?</string>
+    <!-- Alert dialog message explaining the Accessibility Service ghost state reset step. -->
+    <string name="home_troubleshoot_message">If the app is not working, the Accessibility Service might be in a \'ghost\' state.\n\nTry turning the Accessibility Service OFF and then ON again to reset it.</string>
+    <!-- Clickable troubleshooting link centered near the top of the Home screen. -->
+    <string name="home_troubleshoot_link">App not working? Troubleshoot</string>
+    <!-- Alert dialog title shown when enabling TypeAssist without a configured cloud API key. -->
+    <string name="home_api_key_required_title">API Key Required</string>
+    <!-- Alert dialog body explaining which provider lacks an API key and that offline snippets still work. -->
+    <string name="home_api_key_required_message">You haven\'t set up an API key for %1$s.\n\nAI features will not work without it, but you can still use offline features like Snippets.</string>
+    <!-- Dialog confirm button taking the user to API setup in Settings. -->
+    <string name="home_setup_api">Setup API</string>
+    <!-- Dialog dismiss button enabling TypeAssist for offline utilities only. -->
+    <string name="home_use_offline">Use Offline</string>
+    <!-- Section heading above the Home screen quick-navigation cards. -->
+    <string name="home_menu_title">Menu</string>
+    <!-- Subtitle below the Menu heading on the Home screen. -->
+    <string name="home_menu_subtitle">Jump to common actions</string>
+    <!-- Menu card label opening custom AI trigger commands. -->
+    <string name="home_menu_commands">Commands</string>
+    <!-- Menu card label opening app settings. -->
+    <string name="home_menu_settings">Settings</string>
+    <!-- Menu card label opening JSON config backup/restore. -->
+    <string name="home_menu_backup">Backup</string>
+    <!-- Menu card label opening the interactive trigger test lab. -->
+    <string name="home_menu_test_lab">Test Lab</string>
+    <!-- Menu card label opening processed text history. -->
+    <string name="home_menu_history">History</string>
+    <!-- Menu card label opening text expansion snippets. -->
+    <string name="home_menu_snippets">Snippets</string>
+    <!-- Section heading above the animated typing trigger preview card. -->
+    <string name="home_how_it_works_title">How it Works</string>
+    <!-- Subtitle explaining the animated typing preview card. -->
+    <string name="home_how_it_works_subtitle">Watch sample triggers resolve</string>
+    <!-- Section heading inside the quick-start instruction card. -->
+    <string name="home_how_to_use_title">How to Use</string>
+    <!-- Subtitle inside the quick-start instruction card. -->
+    <string name="home_how_to_use_subtitle">Get started in four steps</string>
+    <!-- Step 1 in the quick-start instructions card. -->
+    <string name="home_step_1">Enable Master Switch and permission above.</string>
+    <!-- Step 2 in the quick-start instructions card. -->
+    <string name="home_step_2">Go to API Setup and add your Gemini key.</string>
+    <!-- Step 3 in the quick-start instructions card. -->
+    <string name="home_step_3">Open any app such as WhatsApp or Notes.</string>
+    <!-- Step 4 in the quick-start instructions card showing an intentional typo corrected by .g. -->
+    <string name="home_step_4">Type text plus a trigger, for example i go home yestarday .g</string>
+    <!-- Outlined button inside the instructions card opening the full feature guide. -->
+    <string name="home_learn_more">Learn More Features</string>
+    <!-- Section heading above the built-in trigger reference list. -->
+    <string name="home_command_ref_title">Command Reference</string>
+    <!-- Subtitle below Command Reference on the Home screen. -->
+    <string name="home_command_ref_subtitle">Shortcuts you can type anywhere</string>
+    <!-- Title for the .ta trigger entry in Home screen Command Reference. -->
+    <string name="home_cmd_ta_title">Ask AI</string>
+    <!-- Description for the .ta trigger entry in Home screen Command Reference. -->
+    <string name="home_cmd_ta_desc">Sends your text to AI and replaces it with the answer.</string>
+    <!-- Title for the .g trigger entry in Home screen Command Reference. -->
+    <string name="home_cmd_g_title">Grammar Fix</string>
+    <!-- Description for the .g trigger entry in Home screen Command Reference. -->
+    <string name="home_cmd_g_desc">Fixes spelling, punctuation, and grammar errors.</string>
+    <!-- Title for the .tr trigger entry in Home screen Command Reference. -->
+    <string name="home_cmd_tr_title">Translate</string>
+    <!-- Description for the .tr trigger entry in Home screen Command Reference. -->
+    <string name="home_cmd_tr_desc">Translates your text into English.</string>
+    <!-- Title for the .polite trigger entry in Home screen Command Reference. -->
+    <string name="home_cmd_polite_title">Polite Tone</string>
+    <!-- Description for the .polite trigger entry in Home screen Command Reference. -->
+    <string name="home_cmd_polite_desc">Rewrites your text to be more professional.</string>
+    <!-- Card header for developer credits on the Home screen. -->
+    <string name="home_developer_title">Developer</string>
+    <!-- Developer attribution subtitle on the Home screen. -->
+    <string name="home_developer_subtitle">Created by Istiak Ahmmed Soyeb</string>
+    <!-- Body text inside the developer credits card. -->
+    <string name="home_developer_body">This app is free and open source. Reach out on any platform below.</string>
+    <!-- Label for Twitter social link on the Home screen. -->
+    <string name="home_social_twitter">Twitter</string>
+    <!-- Label for GitHub repository link on the Home screen. -->
+    <string name="home_social_github">Source Code (GitHub)</string>
+    <!-- Label for Telegram community group link on the Home screen. -->
+    <string name="home_social_telegram">Telegram Group</string>
+    <!-- Subtext below any external link row on the Home screen. -->
+    <string name="home_social_open_link">Open link</string>
+    <!-- Footer line inside the developer credits card. -->
+    <string name="home_developer_footer">Feedback and pull requests are welcome.</string>
+    <!-- Card header for voluntary donation info on the Home screen. -->
+    <string name="home_support_title">Support Development</string>
+    <!-- Card subtitle for voluntary donation info on the Home screen. -->
+    <string name="home_support_subtitle">Keep TypeAssist free and open</string>
+    <!-- Description text in the Support Development card. -->
+    <string name="home_support_body">If TypeAssist saves you time, you can support it with Binance Pay or USDT TRC20.</string>
+    <!-- Payment method label for Binance Pay ID. -->
+    <string name="home_donation_binance">Binance Pay ID (No Fee)</string>
+    <!-- Payment method label for USDT TRC20 address. -->
+    <string name="home_donation_usdt">USDT (TRC20)</string>
+    <!-- Toast shown when copying a donation ID or address to the clipboard. -->
+    <string name="home_toast_copied_item">Copied %1$s!</string>
+    <!-- Title of the Did you know discovery banner button on the Home screen. -->
+    <string name="home_did_you_know_title">Did you know?</string>
+    <!-- Subtitle under Did you know before the user has opened the latest tips screen. -->
+    <string name="home_did_you_know_subtitle">Tap to discover hidden power features!</string>
+
+    <!-- Typing preview & Update dialog components -->
+    <!-- Status text inside the animated typing preview card while simulating an AI request. -->
+    <string name="preview_ai_thinking">AI is thinking</string>
+    <!-- Small corner badge label identifying the animated preview widget. -->
+    <string name="preview_live_badge">Live Preview</string>
+    <!-- Title of the GitHub release update modal dialog. -->
+    <string name="update_available_title">New Update Available!</string>
+    <!-- Subtitle showing the newly published GitHub release version tag. -->
+    <string name="update_version_available">Version %1$s is now available.</string>
+    <!-- Section heading above the release changelog Markdown body. -->
+    <string name="update_whats_new">What\'s New:</string>
+    <!-- Primary button opening the release download page in the browser. -->
+    <string name="update_view_release">View Release</string>
+    <!-- Dismiss button postponing the update prompt. -->
+    <string name="update_later">Later</string>
+
+    <!-- Permissions & Troubleshooting screen -->
+    <!-- Top bar title when PermissionsScreen is opened standalone for troubleshooting. -->
+    <string name="permissions_troubleshooting_title">Troubleshooting</string>
+    <!-- Screen title on the onboarding permissions page. -->
+    <string name="permissions_title">Permissions</string>
+    <!-- Subtitle explaining why TypeAssist requests the listed Android permissions. -->
+    <string name="permissions_subtitle">TypeAssist works best with these permissions.</string>
+    <!-- Section label above mandatory Accessibility Service permission. -->
+    <string name="permissions_required_section">REQUIRED</string>
+    <!-- Title of the Accessibility Service permission row. -->
+    <string name="permissions_accessibility_title">Accessibility Service</string>
+    <!-- Description of why TypeAssist needs Accessibility Service access. -->
+    <string name="permissions_accessibility_desc">Required to read and replace text.</string>
+    <!-- Section label above recommended stability permissions. -->
+    <string name="permissions_recommended_section">RECOMMENDED FOR STABILITY</string>
+    <!-- Title of the Android 13+ notification permission row. -->
+    <string name="permissions_notifications_title">Notifications</string>
+    <!-- Description of why posting notifications helps keep the service alive. -->
+    <string name="permissions_notifications_desc">Required to keep the service running.</string>
+    <!-- Title of the battery optimization exemption row. -->
+    <string name="permissions_battery_title">Ignore Battery Opt.</string>
+    <!-- Description explaining why battery optimization exemption prevents service kills. -->
+    <string name="permissions_battery_desc">Prevent system from killing the app.</string>
+    <!-- Title of the Xiaomi MIUI/HyperOS extra background permission row. -->
+    <string name="permissions_xiaomi_title">Xiaomi Setup</string>
+    <!-- Description of the Xiaomi Autostart and background pop-up window toggles. -->
+    <string name="permissions_xiaomi_desc">Enable \'Autostart\' &amp; \'Pop-up windows\'.</string>
+    <!-- Button label returning to Settings when PermissionsScreen is opened in troubleshooting mode. -->
+    <string name="permissions_back_to_settings">Back to Settings</string>
+    <!-- Primary button finishing onboarding permissions setup. -->
+    <string name="permissions_get_started">Get Started</string>
+    <!-- Dialog title warning the user before skipping recommended stability permissions. -->
+    <string name="permissions_skip_title">Skip Stability Settings?</string>
+    <!-- Dialog body explaining the risk of skipping notifications or battery optimization exemption. -->
+    <string name="permissions_skip_message">Without these permissions, TypeAssist may stop working unexpectedly.\n\nIf the app doesn\'t work then you have to grant permission.</string>
+    <!-- Dialog confirm button continuing past skipped stability settings. -->
+    <string name="permissions_skip_confirm">Okay</string>
+    <!-- Dialog dismiss button returning to the Permissions screen to grant missing permissions. -->
+    <string name="permissions_skip_dismiss">Go Back</string>
+
+    <!-- Settings screen: General, AI Provider, and Local LLM tabs -->
+    <!-- Top bar title on the Settings screen. -->
+    <string name="settings_title">Settings</string>
+    <!-- Tab title for general overlay, trigger, history, and update preferences. -->
+    <string name="settings_tab_general">General</string>
+    <!-- Tab title for selecting and configuring cloud AI providers. -->
+    <string name="settings_tab_ai_provider">AI Provider</string>
+    <!-- Tab title for configuring on-device GGUF llama.cpp models. -->
+    <string name="settings_tab_local_llm">Local LLM</string>
+    <!-- Section heading for accessibility overlay options in General settings. -->
+    <string name="settings_overlay_section">Overlay Settings</string>
+    <!-- Toggle label enabling the floating Undo button after text replacement. -->
+    <string name="settings_show_undo_title">Show Undo Button</string>
+    <!-- Toggle helper explaining the temporary UNDO floating overlay. -->
+    <string name="settings_show_undo_desc">Show an \'UNDO\' button overlay after text replacement.</string>
+    <!-- Toggle label enabling the spinning progress indicator overlay during AI requests. -->
+    <string name="settings_show_loading_title">Show Loading Indicator</string>
+    <!-- Toggle helper explaining when the spinner overlay is shown. -->
+    <string name="settings_show_loading_desc">Show a spinner overlay while AI is processing.</string>
+    <!-- Section heading for the troubleshooting permissions shortcut in General settings. -->
+    <string name="settings_troubleshooting_section">Troubleshooting</string>
+    <!-- Row title opening the standalone Permissions & Stability check screen. -->
+    <string name="settings_check_permissions_title">Check Permissions</string>
+    <!-- Row subtitle explaining the background service, battery, and notification checks. -->
+    <string name="settings_check_permissions_desc">Fix issues with background service, battery optimization, and notifications.</string>
+    <!-- Section heading for trigger pattern, snippet prefix, and history preferences. -->
+    <string name="settings_triggers_history_section">Triggers &amp; History</string>
+    <!-- Switch label allowing triggers to match even when text follows them. -->
+    <string name="settings_trigger_anywhere_title">Allow Trigger Anywhere</string>
+    <!-- Switch helper showing an example of mid-sentence trigger execution. -->
+    <string name="settings_trigger_anywhere_desc">Process commands even if followed by other text (e.g. \'text .g more\').</string>
+    <!-- Switch label allowing triggers directly attached to preceding words or punctuation. -->
+    <string name="settings_ignore_space_title">Ignore Preceding Space</string>
+    <!-- Switch helper comparing attached vs space-separated triggers. -->
+    <string name="settings_ignore_space_desc">Allow triggers immediately after words/punctuation (e.g. \'word.ta\' vs \'word .ta\').</string>
+    <!-- Heading above the .date macro SimpleDateFormat input field. -->
+    <string name="settings_date_format_title">Date Format Pattern</string>
+    <!-- Helper explaining how Java SimpleDateFormat controls the .date utility macro. -->
+    <string name="settings_date_format_desc">Java SimpleDateFormat pattern used by the .date macro. e.g. yyyy-MM-dd for ISO.</string>
+    <!-- Input label for the SimpleDateFormat pattern field. -->
+    <string name="settings_date_format_label">Pattern (e.g. yyyy-MM-dd)</string>
+    <!-- Heading above the snippet trigger prefix input field. -->
+    <string name="settings_snippet_prefix_title">Snippet Trigger Prefix</string>
+    <!-- Helper explaining how the snippet trigger prefix expands saved snippets. -->
+    <string name="settings_snippet_prefix_desc">Prefix typed before a snippet name to expand it.</string>
+    <!-- Input label for the custom snippet prefix field. -->
+    <string name="settings_snippet_prefix_label">Prefix (e.g. ..)</string>
+    <!-- Heading above the inline global rewrite trigger pattern input field. -->
+    <string name="settings_global_pattern_title">Global Trigger Pattern</string>
+    <!-- Helper explaining the % placeholder inside the global rewrite trigger pattern. -->
+    <string name="settings_global_pattern_desc">Pattern for rewriting text. Use \'%\' as the placeholder for instruction.</string>
+    <!-- Input label for the global trigger pattern field. -->
+    <string name="settings_global_pattern_label">Pattern (e.g. ...%...)</string>
+    <!-- Switch label saving processed trigger outputs into History. -->
+    <string name="settings_enable_history_title">Enable History</string>
+    <!-- Switch helper explaining local history storage. -->
+    <string name="settings_enable_history_desc">Save processed text to history for later access.</string>
+    <!-- Switch label enabling the scrollable preview popup for long AI outputs. -->
+    <string name="settings_enable_preview_title">Enable Preview Dialog</string>
+    <!-- Switch helper specifying the >15 word threshold for showing the preview dialog. -->
+    <string name="settings_enable_preview_desc">Show a scrollable preview for long AI responses (&gt;15 words).</string>
+    <!-- Heading above the network timeout slider for AI requests. -->
+    <string name="settings_api_timeout_title">API Timeout</string>
+    <!-- Helper showing the currently selected AI response timeout in seconds. -->
+    <string name="settings_api_timeout_desc">Maximum time to wait for AI response: %1$ds</string>
+    <!-- Section heading above app update checking in General settings. -->
+    <string name="settings_updates_section">Updates</string>
+    <!-- Row title triggering a manual GitHub release update check. -->
+    <string name="settings_check_updates_title">Check for Updates</string>
+    <!-- Subtitle shown while checking GitHub Releases for a newer version. -->
+    <string name="settings_checking_updates">Checking…</string>
+    <!-- Subtitle showing the installed app version name when idle. -->
+    <string name="settings_current_version">Current Version: %1$s</string>
+    <!-- Toast shown when a newer GitHub release tag is found during manual check. -->
+    <string name="settings_toast_update_available">New Update Available: %1$s</string>
+    <!-- Toast shown when the installed app is already on the latest GitHub release. -->
+    <string name="settings_toast_latest_version">You are on the latest version! ✅</string>
+    <!-- Toast shown when checking GitHub Releases fails. -->
+    <string name="settings_toast_update_check_failed">Failed to check for updates: %1$s</string>
+
+    <!-- AI Provider tab & verification toasts -->
+    <!-- Toast shown after clicking Set Local as Active Provider in Local LLM tab. -->
+    <string name="settings_toast_local_activated">Local LLM saved and set as active provider ✅</string>
+    <!-- Primary button switching the active AI provider to Local LLM. -->
+    <string name="settings_set_local_active">Set Local as Active Provider</string>
+    <!-- Network error toast when verifying Gemini API connectivity fails. -->
+    <string name="settings_toast_network_error">Network Error</string>
+    <!-- Success toast after verifying a valid Gemini API key. -->
+    <string name="settings_toast_gemini_verified">Gemini API Verified! ✅</string>
+    <!-- Error toast when the Gemini API rejects the configured key. -->
+    <string name="settings_toast_gemini_invalid">Invalid Gemini Key ❌</string>
+    <!-- Success toast after verifying Cloudflare Workers AI credentials. -->
+    <string name="settings_toast_cloudflare_verified">Cloudflare API Verified! ✅</string>
+    <!-- Failure toast when Cloudflare verification returns an error. -->
+    <string name="settings_toast_cloudflare_failed">Cloudflare Verification Failed: %1$s</string>
+    <!-- Success toast after verifying an OpenAI-compatible custom endpoint. -->
+    <string name="settings_toast_custom_verified">Custom API Verified! ✅</string>
+    <!-- Failure toast when custom OpenAI-compatible endpoint verification fails. -->
+    <string name="settings_toast_custom_failed">Custom API Verification Failed: %1$s</string>
+    <!-- Subheading above the AI Provider dropdown selector. -->
+    <string name="settings_ai_provider_label">AI Provider</string>
+    <!-- Dropdown label for selecting Gemini, Cloudflare, or Custom AI provider. -->
+    <string name="settings_select_provider_label">Select Provider</string>
+    <!-- Section heading above previously saved Gemini credentials and models. -->
+    <string name="settings_saved_gemini_configs">Saved Gemini Configs</string>
+    <!-- Section heading above previously saved Cloudflare Workers AI profiles. -->
+    <string name="settings_saved_cloudflare_configs">Saved Cloudflare Configs</string>
+    <!-- Section heading above previously saved custom OpenAI-compatible endpoints. -->
+    <string name="settings_saved_custom_configs">Saved Configurations</string>
+    <!-- Section heading above previously selected local GGUF model paths. -->
+    <string name="settings_saved_local_models">Previously Selected Models</string>
+    <!-- Fallback label shown when a saved AI profile has an empty model field. -->
+    <string name="settings_unknown_model">Unknown Model</string>
+    <!-- Prefix showing the first 4 characters of a saved Gemini API key. -->
+    <string name="settings_saved_key_prefix">Key: %1$s…</string>
+    <!-- Prefix showing the first 4 characters of a saved Cloudflare Account ID. -->
+    <string name="settings_saved_account_prefix">Account: %1$s…</string>
+    <!-- Input label for the Google Gemini API key field. -->
+    <string name="settings_gemini_key_label">Gemini API Key</string>
+    <!-- Input label for the Google Gemini model selector field. -->
+    <string name="settings_gemini_model_label">Gemini Model Name</string>
+    <!-- Input placeholder showing an example Gemini model ID. -->
+    <string name="settings_gemini_model_hint">e.g. gemini-2.5-flash</string>
+    <!-- Input label for Cloudflare Workers AI Account ID. -->
+    <string name="settings_cf_account_label">Cloudflare Account ID</string>
+    <!-- Input label for Cloudflare Workers AI API Token. -->
+    <string name="settings_cf_token_label">Cloudflare API Token</string>
+    <!-- Input label for Cloudflare Workers AI model identifier. -->
+    <string name="settings_cf_model_label">Cloudflare Model ID</string>
+    <!-- Input label for the custom OpenAI-compatible base API URL. -->
+    <string name="settings_custom_base_url_label">Base URL</string>
+    <!-- Input label for the optional custom OpenAI-compatible Bearer key. -->
+    <string name="settings_custom_api_key_label">API Key (Optional)</string>
+    <!-- Input label for the custom OpenAI-compatible model identifier. -->
+    <string name="settings_custom_model_label">Model Name</string>
+    <!-- Toast shown after tapping a previously selected local GGUF model entry. -->
+    <string name="settings_toast_model_selected">Model selected: %1$s</string>
+    <!-- Note directing the user to the Local LLM tab when provider is set to local. -->
+    <string name="settings_local_tab_hint">Go to the \'Local LLM\' tab to select a new model file.</string>
+    <!-- Toast shown after saving AI provider settings before running verification. -->
+    <string name="settings_toast_config_saved">Config Saved</string>
+    <!-- Primary button saving AI provider settings and running a verification call. -->
+    <string name="settings_test_and_save">Test and Save Config</string>
+
+    <!-- Local LLM setup & Help sections -->
+    <!-- Toast shown after clearing the selected GGUF file reference (and optional cached bytes). -->
+    <string name="settings_toast_local_cleared">Local model reference cleared.%1$s</string>
+    <!-- Appended text describing how much cached GGUF storage was freed. -->
+    <string name="settings_local_freed_suffix">\u0020Freed %1$s of storage.</string>
+    <!-- Subheading above the Local LLM GGUF picker card. -->
+    <string name="settings_local_model_section">Model Configuration</string>
+    <!-- Caption above the active GGUF filename in the Local LLM card. -->
+    <string name="settings_selected_model_label">Selected Model</string>
+    <!-- Label next to the size of the copied internal local_model.gguf cache file. -->
+    <string name="settings_internal_cache_label">📦 Internal App Cache: </string>
+    <!-- Button choosing a GGUF file when none is selected yet. -->
+    <string name="settings_select_model">Select Model</string>
+    <!-- Button replacing the currently selected GGUF file. -->
+    <string name="settings_change_model">Change Model</string>
+    <!-- Accessibility description for deleting the local GGUF model cache. -->
+    <string name="settings_clear_storage_desc">Clear Storage</string>
+    <!-- Outlined button removing the selected GGUF path and deleting the cached copy. -->
+    <string name="settings_clear_model_cache">Clear Model Cache</string>
+    <!-- Warning banner noting limitations of tiny (<1.5B parameter) on-device GGUF models. -->
+    <string name="settings_small_model_warning">Low-parameter models (e.g. under 1.5B parameters) may fail to follow complex prompt instructions, yield empty responses when token budget is low, or yield wrong/unexpected responses.</string>
+    <!-- Switch label enabling Vulkan GPU offloading for local GGUF inference. -->
+    <string name="settings_gpu_title">Use GPU Acceleration (Vulkan)</string>
+    <!-- Switch helper explaining Mali/Adreno Vulkan speed benefits. -->
+    <string name="settings_gpu_desc">Significantly faster on modern devices. Supports Mali and Adreno GPUs.</string>
+    <!-- Notice banner title shown when a reasoning GGUF filename is detected. -->
+    <string name="settings_reasoning_detected_title">Reasoning Model Detected</string>
+    <!-- Notice banner body explaining automatic stripping of <think> blocks. -->
+    <string name="settings_reasoning_detected_desc">This model outputs internal thinking (&lt;think&gt;…&lt;/think&gt;). TypeAssist automatically strips it from the final output.</string>
+    <!-- Switch label suppressing internal reasoning tokens on supported GGUF models. -->
+    <string name="settings_disable_reasoning_title">Disable Reasoning Output</string>
+    <!-- Helper explaining Disable Reasoning Output when the active GGUF looks like a reasoning model. -->
+    <string name="settings_disable_reasoning_desc_active">Send /no_think hint and strip &lt;think&gt; blocks from response.</string>
+    <!-- Helper explaining Disable Reasoning Output for any GGUF model. -->
+    <string name="settings_disable_reasoning_desc_default">For reasoning models: suppress thinking tokens and strip &lt;think&gt; blocks.</string>
+    <!-- Slider label showing current GGUF sampling temperature. -->
+    <string name="settings_temperature_label">Temperature: %1$.2f</string>
+    <!-- Slider label showing current GGUF Top-P nucleus sampling value. -->
+    <string name="settings_top_p_label">Top-P: %1$.2f</string>
+    <!-- Slider label showing maximum generated tokens per Local LLM response. -->
+    <string name="settings_max_tokens_label">Max Tokens: %1$d</string>
+    <!-- Slider label showing CPU thread count for llama.cpp inference. -->
+    <string name="settings_threads_label">Threads: %1$d</string>
+    <!-- Fallback filename label when no GGUF model has been chosen. -->
+    <string name="settings_no_model_selected">No model selected</string>
+    <!-- Fallback filename label when a content URI display name cannot be resolved. -->
+    <string name="settings_local_gguf_fallback">Local GGUF Model</string>
+
+    <!-- Provider help blocks in Settings -->
+    <!-- Heading for the Local LLM setup guide in Settings. -->
+    <string name="settings_help_local_title">Local LLM (llama.cpp) Setup</string>
+    <!-- Subtitle for the Local LLM setup guide. -->
+    <string name="settings_help_local_subtitle">Run AI entirely on your device with no internet.</string>
+    <!-- Local LLM setup step 1. -->
+    <string name="settings_help_local_step1">1. Download a GGUF model from Hugging Face (e.g., Qwen2-0.5B-Instruct-GGUF).</string>
+    <!-- Local LLM setup step 2. -->
+    <string name="settings_help_local_step2">2. Place the file in your device storage.</string>
+    <!-- Local LLM setup step 3. -->
+    <string name="settings_help_local_step3">3. Provide the full absolute path to the .gguf file above.</string>
+    <!-- Local LLM setup step 4. -->
+    <string name="settings_help_local_step4">4. Set threads to match your CPU cores (usually 4 or 8).</string>
+    <!-- Local LLM battery and speed caveat. -->
+    <string name="settings_help_local_warning">Warning: Local inference is slow on older devices and consumes significant battery.</string>
+    <!-- Heading for the Gemini API key setup guide. -->
+    <string name="settings_help_gemini_title">How to get Gemini API Key?</string>
+    <!-- Step 1 prefix before the clickable aistudio.google.com link. -->
+    <string name="settings_help_gemini_step1_prefix">1. Visit Google AI Studio at </string>
+    <!-- Clickable link text pointing to Google AI Studio. -->
+    <string name="settings_help_gemini_link_text">aistudio.google.com</string>
+    <!-- Remaining steps of the Gemini API setup guide. -->
+    <string name="settings_help_gemini_rest">.\n2. Sign in with your Google account.\n3. Click \'Get API key\'.\n4. Click \'Create API key\'.\n5. Copy and paste above.\n6. Select Model.\n7. Click Save.</string>
+    <!-- Heading for the Cloudflare Workers AI setup guide. -->
+    <string name="settings_help_cf_title">How to setup Cloudflare AI?</string>
+    <!-- Step 1 prefix before the clickable Cloudflare Dash link. -->
+    <string name="settings_help_cf_step1_prefix">1. Visit Workers AI at </string>
+    <!-- Clickable link text pointing to Cloudflare Dashboard Workers AI. -->
+    <string name="settings_help_cf_link_text">Cloudflare Dash</string>
+    <!-- Remaining steps of the Cloudflare Workers AI setup guide. -->
+    <string name="settings_help_cf_rest">.\n2. Sign in with your Cloudflare account.\n3. Click on \'REST API\'.\n4. Click \'Create a Workers AI API token\'.\n5. Copy and paste the API Key above.\n6. Copy your \'Account ID\' from the same page.\n7. Paste Account ID and Token above.\n8. Click Test and Save.</string>
+    <!-- Heading for the Custom OpenAI-compatible API setup guide. -->
+    <string name="settings_help_custom_title">Custom API Setup</string>
+    <!-- Subtitle describing OpenAI-compatible Chat Completion support. -->
+    <string name="settings_help_custom_subtitle">Compatible with any OpenAI-style Chat Completion API.</string>
+    <!-- Custom API guide bullet 1 explaining Base URL. -->
+    <string name="settings_help_custom_step1">1. Base URL: The API endpoint (e.g. https://api.groq.com/openai/v1 or http://localhost:11434/v1)</string>
+    <!-- Custom API guide bullet 2 explaining API Key. -->
+    <string name="settings_help_custom_step2">2. API Key: Your provider\'s API key (leave blank for local LLMs).</string>
+    <!-- Custom API guide bullet 3 explaining Model Name. -->
+    <string name="settings_help_custom_step3">3. Model Name: The specific model ID (e.g. llama3-70b-8192, gpt-4o).</string>
+
+    <!-- Snippets screen -->
+    <!-- Top bar title on the Snippets management screen. -->
+    <string name="snippets_title">Snippets</string>
+    <!-- Accessibility description for the alphabetical sort toggle button. -->
+    <string name="snippets_toggle_sort_desc">Toggle Sort</string>
+    <!-- Accessibility description for the floating action button adding a new snippet. -->
+    <string name="snippets_add_desc">Add New Snippet</string>
+    <!-- Card heading explaining how to type snippet triggers. -->
+    <string name="snippets_usage_heading">Usage:</string>
+    <!-- Helper explaining how the configured snippet trigger prefix expands a snippet. -->
+    <string name="snippets_usage_body">Type \'%1$s\' + Trigger Name to expand.</string>
+    <!-- Card heading explaining inline quick-save syntax. -->
+    <string name="snippets_quick_save_heading">Quick Save:</string>
+    <!-- Helper explaining the inline quick-save command syntax. -->
+    <string name="snippets_quick_save_body">Type \'(.save:name:content)\' to save instantly.</string>
+    <!-- Search field placeholder for filtering snippets. -->
+    <string name="snippets_search_placeholder">Search snippets…</string>
+    <!-- Accessibility description for the snippet search icon. -->
+    <string name="snippets_search_desc">Search</string>
+    <!-- Subtitle showing how many random variations belong to a multi-variation snippet. -->
+    <string name="snippets_variations_count">%1$d variations</string>
+    <!-- Dialog title when creating a brand-new snippet. -->
+    <string name="snippets_dialog_new_title">New Snippet</string>
+    <!-- Dialog title when editing an existing snippet. -->
+    <string name="snippets_dialog_edit_title">Edit Snippet</string>
+    <!-- Input label for the snippet shortcut keyword. -->
+    <string name="snippets_trigger_label">Trigger Name (e.g. email)</string>
+    <!-- Subheading above the list of text variations for a snippet. -->
+    <string name="snippets_variations_heading">Variations:</string>
+    <!-- Input label for each numbered snippet text variation. -->
+    <string name="snippets_variation_item_label">Variation %1$d</string>
+    <!-- Accessibility description for the remove variation icon button. -->
+    <string name="snippets_remove_desc">Remove</string>
+    <!-- Accessibility description for the add variation icon. -->
+    <string name="snippets_add_desc_short">Add</string>
+    <!-- Button label adding another variation input row to a snippet. -->
+    <string name="snippets_add_variation">Add Variation</string>
+    <!-- Toast shown when saving a snippet trigger name that is already taken. -->
+    <string name="snippets_toast_exists">Snippet \'%1$s\' already exists!</string>
+    <!-- Confirmation dialog title before deleting a snippet. -->
+    <string name="snippets_delete_title">Delete Snippet?</string>
+    <!-- Confirmation dialog message naming the snippet about to be deleted. -->
+    <string name="snippets_delete_message">Are you sure you want to delete \'%1$s\'?</string>
+
+    <!-- Commands & Command Library screens -->
+    <!-- Top bar title on the custom Commands management screen. -->
+    <string name="commands_title">Commands</string>
+    <!-- Accessibility description for the Command Gallery action icon. -->
+    <string name="commands_browse_gallery_desc">Browse Gallery</string>
+    <!-- Accessibility description for the floating action button creating a new command. -->
+    <string name="commands_add_desc">Add New Command</string>
+    <!-- Tab title showing suffix-based trigger commands. -->
+    <string name="commands_tab_standard">Standard</string>
+    <!-- Tab title showing inline regex-based commands. -->
+    <string name="commands_tab_inline">Inline</string>
+    <!-- Dismissible tip card heading introducing custom commands. -->
+    <string name="commands_tip_title">Pro Tip: Edit Mid-Sentence</string>
+    <!-- Accessibility description for dismissing the Commands tip card. -->
+    <string name="commands_tip_dismiss_desc">Dismiss</string>
+    <!-- Body text inside the Commands pro-tip card. -->
+    <string name="commands_tip_body">You can create custom commands to transform just a part of your text without losing context.</string>
+    <!-- Example trigger inside the Commands pro-tip card. -->
+    <string name="commands_tip_example">Example: Create a command \'.syn\' with prompt \'Find a synonym for the last word\' to search for words on the fly!</string>
+    <!-- Dialog title when creating a new trigger or inline command. -->
+    <string name="commands_dialog_new_title">New Command</string>
+    <!-- Dialog title when editing an existing trigger or inline command. -->
+    <string name="commands_dialog_edit_title">Edit Command</string>
+    <!-- Input label for the command trigger suffix or inline pattern. -->
+    <string name="commands_pattern_label">Pattern</string>
+    <!-- Input label for the AI system instruction bound to a command. -->
+    <string name="commands_system_prompt_label">System Prompt</string>
+    <!-- Helper explaining the % placeholder inside Inline command patterns. -->
+    <string name="commands_inline_placeholder_hint">Use \'%\' as placeholder for user text.</string>
+    <!-- Confirmation dialog title before deleting a command. -->
+    <string name="commands_delete_title">Delete Command?</string>
+    <!-- Confirmation dialog message naming the command pattern about to be deleted. -->
+    <string name="commands_delete_message">Are you sure you want to delete \'%1$s\'?</string>
+    <!-- Top bar title on the built-in Command Gallery screen. -->
+    <string name="library_title">Command Gallery</string>
+    <!-- Heading inviting the user to browse curated command templates. -->
+    <string name="library_heading">Discover Pro Commands</string>
+    <!-- Subtitle explaining how to add a command template from the gallery. -->
+    <string name="library_subtitle">Tap \'+\' to add a command to your collection.</string>
+    <!-- Toast shown when adding a template whose recommended trigger already exists. -->
+    <string name="library_toast_trigger_exists">Trigger \'%1$s\' already exists!</string>
+    <!-- Toast shown after adding a template command to the user's configuration. -->
+    <string name="library_toast_added">Added \'%1$s\' to your commands! ✅</string>
+    <!-- Field caption above the recommended trigger inside the template info dialog. -->
+    <string name="library_trigger_heading">Trigger:</string>
+    <!-- Button label closing the command template details dialog. -->
+    <string name="action_close">Close</string>
+    <!-- Badge text shown on inline command templates in the gallery. -->
+    <string name="library_inline_badge">INLINE</string>
+    <!-- Summary line showing a gallery template's recommended trigger text. -->
+    <string name="library_trigger_line">Trigger: %1$s</string>
+    <!-- Accessibility description for viewing details of a gallery command template. -->
+    <string name="library_info_desc">Info</string>
+
+    <!-- Backup & Restore (JsonScreen) -->
+    <!-- Top bar title on the Backup & Restore screen. -->
+    <string name="backup_title">Backup &amp; Restore</string>
+    <!-- Section heading above encrypted file backup/restore buttons. -->
+    <string name="backup_data_management">Data Management</string>
+    <!-- Button label exporting configuration to a .tabak file. -->
+    <string name="backup_to_file">Backup to File</string>
+    <!-- Button label importing configuration from a backup file. -->
+    <string name="backup_restore_from_file">Restore from File</string>
+    <!-- Helper explaining what is included in a .tabak backup archive. -->
+    <string name="backup_description">Saves all settings, API keys, and snippets to a single .tabak file.</string>
+    <!-- Toast shown when configuration backup succeeds. -->
+    <string name="backup_toast_saved">Backup Saved Successfully</string>
+    <!-- Toast shown when exporting a configuration backup throws an error. -->
+    <string name="backup_toast_export_failed">Export Failed: %1$s</string>
+    <!-- Toast shown after restoring configuration from backup. -->
+    <string name="backup_toast_restored">Restore Successful!</string>
+    <!-- Toast shown when reading a backup file fails. -->
+    <string name="backup_toast_read_failed">Read Failed: %1$s</string>
+    <!-- Section heading above the raw AppConfig JSON editor. -->
+    <string name="backup_raw_json_section">Advanced: Raw JSON</string>
+    <!-- Warning banner noting the raw JSON editor exposes sensitive API keys. -->
+    <string name="backup_raw_json_warning">Contains API Keys. Edit carefully.</string>
+    <!-- Toast shown when copying the raw JSON configuration to the clipboard. -->
+    <string name="backup_toast_copied">Copied</string>
+    <!-- Clipboard label when copying raw JSON configuration. -->
+    <string name="backup_clipboard_label">Config</string>
+    <!-- Button copying raw JSON configuration to the clipboard. -->
+    <string name="backup_copy_json">Copy JSON</string>
+    <!-- Button parsing and applying edited raw JSON configuration. -->
+    <string name="backup_apply_json">Apply JSON</string>
+    <!-- Toast shown when edited raw JSON fails Gson deserialization. -->
+    <string name="backup_toast_invalid_json">Invalid JSON</string>
+    <!-- Dialog title before creating a .tabak backup file. -->
+    <string name="backup_dialog_create_title">Create Backup</string>
+    <!-- Prompt asking whether to password-encrypt the backup archive. -->
+    <string name="backup_dialog_encrypt_prompt">Would you like to encrypt this backup with a password?</string>
+    <!-- Checkbox label enabling password encryption on exported backups. -->
+    <string name="backup_dialog_encrypt_checkbox">Encrypt with Password</string>
+    <!-- Input label for backup encryption/decryption password fields. -->
+    <string name="backup_password_label">Password</string>
+    <!-- Warning reminding the user that lost backup passwords cannot be recovered. -->
+    <string name="backup_password_warning">Don\'t lose this password. Data cannot be recovered without it.</string>
+    <!-- Toast shown when the user tries to encrypt a backup with an empty password. -->
+    <string name="backup_toast_empty_password">Password cannot be empty</string>
+    <!-- Dialog confirm button starting the backup file save flow. -->
+    <string name="backup_action_backup">Backup</string>
+    <!-- Dialog title when unlocking a password-protected .tabak backup. -->
+    <string name="backup_restore_password_title">Encrypted Backup</string>
+    <!-- Prompt instructing the user to enter the password for an encrypted backup file. -->
+    <string name="backup_restore_password_prompt">This file is encrypted. Please enter the password to restore.</string>
+    <!-- Toast error shown if decryption or restore throws an exception. -->
+    <string name="backup_toast_error">Error: %1$s</string>
+    <!-- Dialog confirm button decrypting and restoring an encrypted backup file. -->
+    <string name="backup_action_decrypt_restore">Decrypt &amp; Restore</string>
+
+    <!-- History screen -->
+    <!-- Top bar title showing the 5-minute rolling text history window. -->
+    <string name="history_title">History (Last 5 Min)</string>
+    <!-- Toast shown after clearing all items from local History. -->
+    <string name="history_toast_cleared">History Cleared</string>
+    <!-- Empty-state message when no text history entries exist yet. -->
+    <string name="history_empty">No history available.</string>
+    <!-- Clipboard label when copying a saved entry from History. -->
+    <string name="history_clipboard_label">History Item</string>
+
+    <!-- Test Lab screen -->
+    <!-- Top bar title on the interactive Accessibility Service trigger Test Lab screen. -->
+    <string name="test_lab_title">Test Lab</string>
+    <!-- Helper note confirming Accessibility triggers work directly inside the Test Lab input field. -->
+    <string name="test_lab_active_hint">The Accessibility Service is active here.</string>
+    <!-- Input field label inside the Test Lab screen. -->
+    <string name="test_lab_input_label">Type or tap a preset…</string>
+    <!-- Section heading above clickable sample trigger presets. -->
+    <string name="test_lab_presets_heading">Quick Test Triggers:</string>
+
+    <!-- Onboarding Welcome & Discovery (Did You Know) screens -->
+    <!-- Greeting prefix above TypeAssist logo on the first onboarding welcome page. -->
+    <string name="welcome_to">Welcome to</string>
+    <!-- Onboarding tagline explaining how TypeAssist triggers work in any app. -->
+    <string name="welcome_tagline">Type anywhere, add a trigger, and let AI handle the rest.</string>
+    <!-- Primary button advancing from the welcome overview to the permissions page. -->
+    <string name="welcome_next">Next</string>
+    <!-- Title above the feature discovery card pager on Did You Know screen. -->
+    <string name="did_you_know_screen_title">Did You Know?</string>
+    <!-- Floating button description advancing to the next discovery tip card. -->
+    <string name="did_you_know_next_desc">Next</string>
+    <!-- Floating button description dismissing the discovery screen after the final tip. -->
+    <string name="did_you_know_done_desc">Got it</string>
+    <!-- Status text inside the animated discovery box while simulating AI processing. -->
+    <string name="did_you_know_processing">Processing…</string>
+    <!-- Discovery card 1 title introducing the inline global rewrite pattern. -->
+    <string name="dyk_prompt_anywhere_title">Prompt Anywhere</string>
+    <!-- Discovery card 1 subtitle explaining custom inline prompts. -->
+    <string name="dyk_prompt_anywhere_subtitle">Reshape text with custom prompts</string>
+    <!-- Discovery card 1 body explaining the ...instruction... rewrite syntax. -->
+    <string name="dyk_prompt_anywhere_desc">Instead of fixed trigger commands, this super command lets you add custom trigger commands to reshape your texts.\n\nWrite your prompts between …here… and it will process according to your prompts.\n\nImagine you are writing an email and want to make it formal. You don\'t need to delete and rewrite. Just append …Make it formal… and watch the magic happen.</string>
+    <!-- Discovery card 2 title introducing the offline math evaluator. -->
+    <string name="dyk_instant_math_title">Instant Math</string>
+    <!-- Discovery card 2 subtitle explaining inline math evaluation. -->
+    <string name="dyk_instant_math_subtitle">Calculate inside any app</string>
+    <!-- Discovery card 2 body explaining (.c: ... ) calculator syntax. -->
+    <string name="dyk_instant_math_desc">Solve math problems instantly. Just wrap the expression in \'(.c: … )\'.\n\nGreat for calculating costs, splitting bills, or quick conversions while chatting.</string>
+    <!-- Discovery card 3 title introducing text expansion snippets. -->
+    <string name="dyk_snippets_title">Snippets</string>
+    <!-- Discovery card 3 subtitle describing text expansion. -->
+    <string name="dyk_snippets_subtitle">Text Expander</string>
+    <!-- Discovery card 3 body explaining ..trigger expansion and (.save:name:content). -->
+    <string name="dyk_snippets_desc">Save frequently used text for quick access.\n\nType the prefix \'..\' followed by the snippet name to expand it.\n\nUse \'(.save:name:content)\' to save a new snippet instantly without opening the app.</string>
+    <!-- Discovery card 4 title highlighting prompt customization for language control. -->
+    <string name="dyk_language_title">Wrong Language?</string>
+    <!-- Discovery card 4 subtitle introducing custom system prompts per command. -->
+    <string name="dyk_language_subtitle">Customize AI Prompts</string>
+    <!-- Discovery card 4 body explaining how to customize any trigger system prompt. -->
+    <string name="dyk_language_desc">Is the AI replying in English when you want German or Spanish?\n\nYou can edit ANY command! Go to the \'Commands\' menu, tap a trigger, and add \'Return in same language.\' to the system prompt.\n\nIt\'s all about prompting—you are in control.</string>
+
+    <!-- User Guide screen -->
+    <!-- Top bar title on the User Guide reference screen. -->
+    <string name="guide_title">User Guide</string>
+    <!-- Greeting heading at the top of the User Guide screen. -->
+    <string name="guide_welcome_title">Welcome to TypeAssist!</string>
+    <!-- Subtitle beneath the User Guide welcome heading. -->
+    <string name="guide_welcome_subtitle">Master your new AI keyboard assistant.</string>
+    <!-- Accordion section 1 title covering suffix AI triggers. -->
+    <string name="guide_sec1_title">1. Basic AI Triggers</string>
+    <!-- Accordion section 1 subtitle. -->
+    <string name="guide_sec1_sub">Standard commands that work at the end of your text.</string>
+    <!-- Title for the .ta trigger entry in the User Guide screen. -->
+    <string name="guide_item_ta_title">Ask AI</string>
+    <!-- Usage instructions and example for the .ta trigger in the User Guide screen. -->
+    <string name="guide_item_ta_desc">Type your question and end with .ta\nExample: \'Capital of France? .ta\'</string>
+    <!-- Title for the .g grammar fix entry in the User Guide screen. -->
+    <string name="guide_item_g_title">Fix Grammar</string>
+    <!-- Usage instructions and example for the .g trigger in the User Guide screen. -->
+    <string name="guide_item_g_desc">Corrects spelling and grammar.\nExample: \'Im going home .g\'</string>
+    <!-- Title for the .tr translation entry in the User Guide screen. -->
+    <string name="guide_item_tr_title">Translate</string>
+    <!-- Usage instructions and example for the .tr trigger in the User Guide screen. -->
+    <string name="guide_item_tr_desc">Translates text to English.\nExample: \'Hola mundo .tr\'</string>
+    <!-- Title for the .polite rewrite entry in the User Guide screen. -->
+    <string name="guide_item_polite_title">Polite Tone</string>
+    <!-- Usage instructions and example for the .polite trigger in the User Guide screen. -->
+    <string name="guide_item_polite_desc">Rewrites text professionally.\nExample: \'Send me the file .polite\'</string>
+    <!-- Accordion section 2 title covering inline AI commands. -->
+    <string name="guide_sec2_title">2. Inline AI Commands</string>
+    <!-- Accordion section 2 subtitle. -->
+    <string name="guide_sec2_sub">Powerful commands you can place ANYWHERE in your text.</string>
+    <!-- Title for the inline ask entry in the User Guide screen. -->
+    <string name="guide_item_inline_title">Inline Ask</string>
+    <!-- Usage instructions and example for inline ask in the User Guide screen. -->
+    <string name="guide_item_inline_desc">Ask AI in the middle of a sentence.\nExample: \'I am visiting (.ta: capital of Japan) next week.\'</string>
+    <!-- Badge text shown for custom inline patterns in the User Guide screen. -->
+    <string name="guide_item_custom_trigger">Custom</string>
+    <!-- Title for the custom inline patterns entry in the User Guide screen. -->
+    <string name="guide_item_custom_title">Make Your Own</string>
+    <!-- Description explaining how to add custom inline patterns in the Commands tab. -->
+    <string name="guide_item_custom_desc">You can create your own patterns like [fix:%] in the Commands tab.</string>
+    <!-- Accordion section 3 title covering global rewrite triggers. -->
+    <string name="guide_sec3_title">3. Global Transformation</string>
+    <!-- Accordion section 3 subtitle. -->
+    <string name="guide_sec3_sub">Rewrite everything in the text box with one command.</string>
+    <!-- Title for the global rewrite entry in the User Guide screen. -->
+    <string name="guide_item_global_title">Global Rewrite</string>
+    <!-- Usage instructions and example for the ...instruction... global rewrite pattern. -->
+    <string name="guide_item_global_desc">Transform the whole text field.\nExample: \'Hi, I am late …make this polite…\'\nResult: \'Hello, I apologize for being late.\'</string>
+    <!-- Badge text shown for post-correction rewrite instructions in the User Guide screen. -->
+    <string name="guide_item_post_trigger">Post-Correction</string>
+    <!-- Title for post-correction refinement in the User Guide screen. -->
+    <string name="guide_item_post_title">Refine Output</string>
+    <!-- Usage instructions for post-correction refinement examples. -->
+    <string name="guide_item_post_desc">Quickly fix AI results.\nExample: \'…remove markdown…\' or \'…translate to Spanish…\'</string>
+    <!-- Accordion section 4 title covering snippets. -->
+    <string name="guide_sec4_title">4. Snippets (Text Expander)</string>
+    <!-- Accordion section 4 subtitle. -->
+    <string name="guide_sec4_sub">Save frequently used text for quick access.</string>
+    <!-- Title for snippet expansion in the User Guide screen. -->
+    <string name="guide_item_snip_expand_title">Expand Snippet</string>
+    <!-- Usage instructions and example for expanding saved snippets. -->
+    <string name="guide_item_snip_expand_desc">Type the prefix \'..\' followed by the snippet name.\nExample: \'..email\' -&gt; \'user@example.com\'</string>
+    <!-- Title for quick-save snippet syntax in the User Guide screen. -->
+    <string name="guide_item_snip_save_title">Quick Save</string>
+    <!-- Usage instructions and example for the (.save:name:content) command. -->
+    <string name="guide_item_snip_save_desc">Save a new snippet instantly.\nExample: \'(.save:addr:123 Main St)\'</string>
+    <!-- Accordion section 5 title covering offline utilities. -->
+    <string name="guide_sec5_title">5. Utility Belt (Offline Tools)</string>
+    <!-- Accordion section 5 subtitle. -->
+    <string name="guide_sec5_sub">Smart tools that run locally without AI.</string>
+    <!-- Title for the offline calculator macro in the User Guide screen. -->
+    <string name="guide_item_calc_title">Calculator</string>
+    <!-- Usage instructions and supported operators for the (.c: ...) calculator macro. -->
+    <string name="guide_item_calc_desc">Solves math expressions.\nExample: \'(.c: 25 * 4 + 10)\' -&gt; \'110\'\nSupports: +, -, *, /, ^, (), sqrt, sin, cos, log</string>
+    <!-- Title for the .now timestamp macro in the User Guide screen. -->
+    <string name="guide_item_now_title">Time Stamp</string>
+    <!-- Description explaining what timestamp format .now inserts. -->
+    <string name="guide_item_now_desc">Inserts current time (YYYY-MM-DD HH:MM).</string>
+    <!-- Title for the .date macro in the User Guide screen. -->
+    <string name="guide_item_date_title">Date Stamp</string>
+    <!-- Description explaining the configurable .date format in Settings. -->
+    <string name="guide_item_date_desc">Inserts current date. Format configurable in Settings &gt; Triggers &amp; History (default: Friday, Dec 19).</string>
+    <!-- Title for the .pass password generator macro in the User Guide screen. -->
+    <string name="guide_item_pass_title">Password Gen</string>
+    <!-- Description explaining the .pass password generator macro. -->
+    <string name="guide_item_pass_desc">Generates a strong random password.</string>
+    <!-- Accordion section 6 title covering undo and history. -->
+    <string name="guide_sec6_title">6. Safety &amp; History</string>
+    <!-- Accordion section 6 subtitle. -->
+    <string name="guide_sec6_sub">Never lose your work.</string>
+    <!-- Badge text shown for Global Undo in the User Guide screen. -->
+    <string name="guide_item_undo_trigger">Undo</string>
+    <!-- Title for the Global Undo entry in the User Guide screen. -->
+    <string name="guide_item_undo_title">Global Undo</string>
+    <!-- Usage instructions for reverting text changes via UNDO button or .undo. -->
+    <string name="guide_item_undo_desc">Press the UNDO button or type \'.undo\' to revert changes. Works for 5 minutes.</string>
+    <!-- Badge text shown for Clipboard History in the User Guide screen. -->
+    <string name="guide_item_history_trigger">History</string>
+    <!-- Title for the Clipboard History entry in the User Guide screen. -->
+    <string name="guide_item_history_title">Clipboard History</string>
+    <!-- Usage instructions explaining the 5-minute History window. -->
+    <string name="guide_item_history_desc">View and copy the last 5 minutes of original text from the History screen.</string>
+
+    <!-- Accessibility Service & Overlay Manager runtime text -->
+    <!-- Button text on the temporary floating UNDO overlay after text replacement. -->
+    <string name="overlay_undo_button">UNDO</string>
+    <!-- Dialog header on the scrollable AI response preview overlay. -->
+    <string name="overlay_preview_title">Preview Response</string>
+    <!-- Instructional subtitle inside the scrollable AI response preview overlay. -->
+    <string name="overlay_preview_hint">Long press and drag to select text portion</string>
+    <!-- Button closing the AI response preview dialog without inserting text. -->
+    <string name="overlay_preview_discard">Discard</string>
+    <!-- Button inserting the previewed AI text into the focused field. -->
+    <string name="overlay_preview_insert">Insert</string>
+    <!-- Clipboard label when copying text from the AI response preview dialog. -->
+    <string name="overlay_preview_clipboard_label">TypeAssist AI Response</string>
+    <!-- Toast shown after copying a selected range inside the AI response preview dialog. -->
+    <string name="overlay_toast_copied_selection">Copied selection</string>
+    <!-- Toast shown after copying the entire response from the AI response preview dialog. -->
+    <string name="overlay_toast_copied_full">Copied full text</string>
+    <!-- Header shown when a snippet has multiple variations to pick from. -->
+    <string name="overlay_select_variation_title">Select Variation: %1$s</string>
+    <!-- Notification channel display name for TypeAssist foreground accessibility service. -->
+    <string name="service_notification_channel_name">TypeAssist Service</string>
+    <!-- Notification channel description shown in Android system notification settings. -->
+    <string name="service_notification_channel_desc">Keeps TypeAssist running in the background</string>
+    <!-- Persistent notification title while TypeAssist foreground service is running. -->
+    <string name="service_notification_title">TypeAssist is Active</string>
+    <!-- Persistent notification body text while TypeAssist foreground service is running. -->
+    <string name="service_notification_text">Ready to assist with your typing.</string>
+    <!-- Toast shown when saving a new snippet via the inline (.save:name:content) command. -->
+    <string name="service_toast_snippet_saved">Snippet \'%1$s\' saved!</string>
+    <!-- Fallback toast message when an AI provider fails without returning a detail message. -->
+    <string name="service_toast_unknown_error">Unknown error</string>
+    <!-- Toast shown when a local or cloud AI model produces an empty response after cleanup. -->
+    <string name="service_toast_empty_ai_output">Model returned empty output — try a smarter model or increase max tokens</string>
+    <!-- Toast shown after successfully reverting the most recent replacement via Undo. -->
+    <string name="service_toast_undone">Undone!</string>
 </resources>

@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.CancellationSignal
 import android.provider.OpenableColumns
 import com.google.gson.Gson
+import com.typeassist.app.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -39,11 +40,11 @@ internal data class InstalledVoiceModel(
     val languages: List<String>
 )
 
-internal class InvalidVoiceModelException(message: String = "Downloaded or imported model failed verification") :
+internal class InvalidVoiceModelException(message: String) :
     IOException(message)
 
-internal class NoModelSpaceException :
-    IOException("Not enough free storage space for model download")
+internal class NoModelSpaceException(message: String) :
+    IOException(message)
 
 internal sealed class TransferPhase {
     data object Preparing : TransferPhase()
@@ -178,12 +179,12 @@ internal object VoiceModelStore {
         return tinyParFile(context).takeIf { isTinyParInstalled(context) }
     }
 
-    fun probeModelLanguages(modelFile: File, vadFile: File): Result<List<String>> = runCatching {
+    fun probeModelLanguages(modelFile: File, vadFile: File, context: Context? = null): Result<List<String>> = runCatching {
         val rawJson = TinyAsrNative.getModelLanguages(modelFile.absolutePath, vadFile.absolutePath)
         val parsed = gson.fromJson(rawJson, NativeLanguagesResponse::class.java)
-            ?: error("Failed to parse native languages response")
+            ?: error(context?.getString(R.string.voice_err_native_languages_parse) ?: "Failed to parse native languages response")
         if (!parsed.ok) {
-            error(parsed.error ?: "Failed to inspect TinyASR model languages")
+            error(parsed.error ?: context?.getString(R.string.voice_err_inspect_languages_failed) ?: "Failed to inspect TinyASR model languages")
         }
         parsed.languages.orEmpty().filter { it.isNotBlank() }
     }
@@ -200,7 +201,7 @@ internal object VoiceModelStore {
                 val vad = ensureVadDownloadedLocked(context, owner, onPhase)
                 val finalFile = packFile(context, pack.id)
                 if (finalFile.isFile && finalFile.length() == pack.expandedBytes.toLong()) {
-                    val langs = probeModelLanguages(finalFile, vad).getOrElse { pack.languages }
+                    val langs = probeModelLanguages(finalFile, vad, context).getOrElse { pack.languages }
                     return@withLock InstalledVoiceModel(
                         id = pack.id,
                         file = finalFile,
@@ -223,12 +224,13 @@ internal object VoiceModelStore {
                 val offset = part.length()
                 val remaining = (pack.compressedBytes - offset) + pack.expandedBytes.toLong()
                 if (!hasSpace(dir.usableSpace, remaining)) {
-                    throw NoModelSpaceException()
+                    throw NoModelSpaceException(context.getString(R.string.voice_err_no_space))
                 }
 
                 try {
                     if (offset < pack.compressedBytes) {
                         fetchAllowlisted(
+                            context = context,
                             urlString = pack.downloadUrl,
                             target = part,
                             expectedTotalBytes = pack.compressedBytes,
@@ -241,14 +243,14 @@ internal object VoiceModelStore {
                     }
 
                     onPhase(TransferPhase.Verifying)
-                    verifyFileSizeAndSha256(part, pack.compressedBytes, pack.gzSha256, owner)
+                    verifyFileSizeAndSha256(part, pack.compressedBytes, pack.gzSha256, owner, context)
 
                     onPhase(TransferPhase.Unpacking)
-                    gunzipExact(part, importTmp, pack.expandedBytes.toLong(), owner)
-                    val langs = probeModelLanguages(importTmp, vad).getOrElse {
-                        throw InvalidVoiceModelException("Unpacked model could not be loaded by TinyASR")
+                    gunzipExact(part, importTmp, pack.expandedBytes.toLong(), owner, context)
+                    val langs = probeModelLanguages(importTmp, vad, context).getOrElse {
+                        throw InvalidVoiceModelException(context.getString(R.string.voice_err_unpacked_load_failed))
                     }
-                    promoteFile(importTmp, finalFile)
+                    promoteFile(context, importTmp, finalFile)
                     part.delete()
 
                     InstalledVoiceModel(
@@ -295,7 +297,7 @@ internal object VoiceModelStore {
                 }
                 val dir = finalDest.parentFile!!
                 if (!hasSpace(dir.usableSpace, TinyCatalog.TINYPAR_EXPANDED_BYTES * 2L)) {
-                    throw NoModelSpaceException()
+                    throw NoModelSpaceException(context.getString(R.string.voice_err_no_space))
                 }
                 val gzTmp = File(dir, "${TinyCatalog.TINYPAR_FILE_NAME}.gz.import")
                 val outTmp = File(dir, "${TinyCatalog.TINYPAR_FILE_NAME}.import")
@@ -303,22 +305,23 @@ internal object VoiceModelStore {
                 outTmp.delete()
                 try {
                     onPhase(TransferPhase.Preparing)
-                    fetchAllowlistedUnknownSize(TinyCatalog.TINYPAR_URL, gzTmp, owner) { dl, total ->
+                    fetchAllowlistedUnknownSize(context, TinyCatalog.TINYPAR_URL, gzTmp, owner) { dl, total ->
                         if (total > 0L) {
                             val pct = ((dl * 100L) / total).toInt().coerceIn(0, 99)
                             onPhase(TransferPhase.Downloading(pct, dl, total))
                         }
                     }
                     onPhase(TransferPhase.Unpacking)
-                    gunzipExact(gzTmp, outTmp, TinyCatalog.TINYPAR_EXPANDED_BYTES, owner)
+                    gunzipExact(gzTmp, outTmp, TinyCatalog.TINYPAR_EXPANDED_BYTES, owner, context)
                     onPhase(TransferPhase.Verifying)
                     verifyFileSizeAndSha256(
                         outTmp,
                         TinyCatalog.TINYPAR_EXPANDED_BYTES,
                         TinyCatalog.TINYPAR_EXPANDED_SHA256,
-                        owner
+                        owner,
+                        context
                     )
-                    promoteFile(outTmp, finalDest)
+                    promoteFile(context, outTmp, finalDest)
                     finalDest
                 } finally {
                     gzTmp.delete()
@@ -336,7 +339,7 @@ internal object VoiceModelStore {
     ): Result<InstalledVoiceModel> = withContext(Dispatchers.IO) {
         runCatching {
             if (uri.scheme != "content") {
-                throw InvalidVoiceModelException("Unsupported URI scheme")
+                throw InvalidVoiceModelException(context.getString(R.string.voice_err_unsupported_uri_scheme))
             }
             val owner = currentCoroutineContext()
             owner.ensureActive()
@@ -346,7 +349,7 @@ internal object VoiceModelStore {
                     ?: "imported.tzf"
                 val isGz = rawName.endsWith(".gz", ignoreCase = true)
                 val safeTzfName = TinyCatalog.sanitizeSafeFileName(rawName, requiredExt = ".tzf")
-                    ?: throw InvalidVoiceModelException("Unsupported filename: $rawName")
+                    ?: throw InvalidVoiceModelException(context.getString(R.string.voice_err_unsupported_filename, rawName))
 
                 val targetId = expectedPack?.id ?: safeTzfName.removeSuffix(".tzf")
                 val dir = modelsDir(context)
@@ -367,27 +370,31 @@ internal object VoiceModelStore {
 
                     if (expectedPack != null && isGz) {
                         onPhase(TransferPhase.Verifying)
-                        verifyFileSizeAndSha256(rawTmp, expectedPack.compressedBytes, expectedPack.gzSha256, owner)
+                        verifyFileSizeAndSha256(rawTmp, expectedPack.compressedBytes, expectedPack.gzSha256, owner, context)
                         onPhase(TransferPhase.Unpacking)
-                        gunzipExact(rawTmp, tzfTmp, expectedPack.expandedBytes.toLong(), owner)
+                        gunzipExact(rawTmp, tzfTmp, expectedPack.expandedBytes.toLong(), owner, context)
                     } else if (isGz) {
                         onPhase(TransferPhase.Unpacking)
-                        gunzipBounded(rawTmp, tzfTmp, MAX_MODEL_BYTES, owner)
+                        gunzipBounded(context, rawTmp, tzfTmp, MAX_MODEL_BYTES, owner)
                     } else {
                         if (expectedPack != null && rawTmp.length() != expectedPack.expandedBytes.toLong()) {
-                            throw InvalidVoiceModelException("Selected file size does not match ${expectedPack.fileName}")
+                            throw InvalidVoiceModelException(
+                                context.getString(R.string.voice_err_selected_size_mismatch, expectedPack.fileName)
+                            )
                         }
-                        promoteFile(rawTmp, tzfTmp)
+                        promoteFile(context, rawTmp, tzfTmp)
                     }
 
                     onPhase(TransferPhase.Verifying)
-                    val langs = probeModelLanguages(tzfTmp, vad).getOrElse { err ->
-                        throw InvalidVoiceModelException(err.message ?: "Model verification failed")
+                    val langs = probeModelLanguages(tzfTmp, vad, context).getOrElse { err ->
+                        throw InvalidVoiceModelException(
+                            err.message ?: context.getString(R.string.voice_err_model_verification_failed)
+                        )
                     }
                     if (langs.isEmpty()) {
-                        throw InvalidVoiceModelException("Model reports no supported languages")
+                        throw InvalidVoiceModelException(context.getString(R.string.voice_err_no_supported_languages))
                     }
-                    promoteFile(tzfTmp, finalDest)
+                    promoteFile(context, tzfTmp, finalDest)
                     if (expectedPack != null) {
                         partialGzFile(context, expectedPack.id).delete()
                     }
@@ -411,7 +418,9 @@ internal object VoiceModelStore {
 
     suspend fun importVadFromUri(context: Context, uri: Uri): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
-            if (uri.scheme != "content") throw InvalidVoiceModelException("Unsupported URI scheme")
+            if (uri.scheme != "content") {
+                throw InvalidVoiceModelException(context.getString(R.string.voice_err_unsupported_uri_scheme))
+            }
             val owner = currentCoroutineContext()
             lock.withLock {
                 val dest = vadFile(context)
@@ -422,9 +431,9 @@ internal object VoiceModelStore {
                     copyUriCancellable(context, uri, tmp, owner)
                     val digest = computeSha256(tmp, owner)
                     if (digest !in TinyCatalog.VAD_ALLOWED_IMPORT_SHA256S) {
-                        throw InvalidVoiceModelException("Selected file does not match Silero VAD SHA-256 contract")
+                        throw InvalidVoiceModelException(context.getString(R.string.voice_err_vad_sha_mismatch))
                     }
-                    promoteFile(tmp, dest)
+                    promoteFile(context, tmp, dest)
                     dest
                 } finally {
                     tmp.delete()
@@ -436,7 +445,11 @@ internal object VoiceModelStore {
     suspend fun deleteModel(context: Context, packId: String): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             lock.withLock {
-                packFile(context, packId).let { if (it.exists() && !it.delete()) error("Failed to delete $packId") }
+                packFile(context, packId).let {
+                    if (it.exists() && !it.delete()) {
+                        error(context.getString(R.string.voice_err_delete_failed, packId))
+                    }
+                }
                 partialGzFile(context, packId).let { if (it.exists()) it.delete() }
                 VoiceSpeedBenchmark.clear(context, packId)
             }
@@ -458,7 +471,7 @@ internal object VoiceModelStore {
         }
         val dir = vad.parentFile!!
         if (!hasSpace(dir.usableSpace, TinyCatalog.VAD_EXPANDED_BYTES * 2L)) {
-            throw NoModelSpaceException()
+            throw NoModelSpaceException(context.getString(R.string.voice_err_no_space))
         }
         val gzTmp = File(dir, "${TinyCatalog.VAD_FILE_NAME}.gz.import")
         val outTmp = File(dir, "${TinyCatalog.VAD_FILE_NAME}.import")
@@ -466,15 +479,16 @@ internal object VoiceModelStore {
         outTmp.delete()
         return try {
             onPhase(TransferPhase.DownloadingVad)
-            fetchAllowlistedUnknownSize(TinyCatalog.VAD_URL, gzTmp, owner) { _, _ -> }
-            gunzipExact(gzTmp, outTmp, TinyCatalog.VAD_EXPANDED_BYTES, owner)
+            fetchAllowlistedUnknownSize(context, TinyCatalog.VAD_URL, gzTmp, owner) { _, _ -> }
+            gunzipExact(gzTmp, outTmp, TinyCatalog.VAD_EXPANDED_BYTES, owner, context)
             verifyFileSizeAndSha256(
                 outTmp,
                 TinyCatalog.VAD_EXPANDED_BYTES,
                 TinyCatalog.VAD_EXPANDED_SHA256,
-                owner
+                owner,
+                context
             )
-            promoteFile(outTmp, vad)
+            promoteFile(context, outTmp, vad)
             vad
         } finally {
             gzTmp.delete()
@@ -483,6 +497,7 @@ internal object VoiceModelStore {
     }
 
     private suspend fun fetchAllowlisted(
+        context: Context,
         urlString: String,
         target: File,
         expectedTotalBytes: Long,
@@ -494,7 +509,7 @@ internal object VoiceModelStore {
         repeat(5) {
             owner.ensureActive()
             if (!url.isAllowedModelHost()) {
-                throw InvalidVoiceModelException("Blocked non-allowlisted host: ${url.host}")
+                throw InvalidVoiceModelException(context.getString(R.string.voice_err_blocked_host, url.host))
             }
             val req = Request.Builder()
                 .url(url)
@@ -511,21 +526,22 @@ internal object VoiceModelStore {
                     call.execute().use { resp ->
                         if (resp.isRedirect) {
                             val loc = resp.header("Location")
-                                ?: throw InvalidVoiceModelException("Missing redirect location")
+                                ?: throw InvalidVoiceModelException(context.getString(R.string.voice_err_missing_redirect))
                             url.resolve(loc)
-                                ?: throw InvalidVoiceModelException("Invalid redirect URI")
+                                ?: throw InvalidVoiceModelException(context.getString(R.string.voice_err_invalid_redirect))
                         } else {
-                            receiveExactResponse(resp, target, expectedTotalBytes, offset, owner, onBytes)
+                            receiveExactResponse(context, resp, target, expectedTotalBytes, offset, owner, onBytes)
                             null
                         }
                     }
                 })
             } ?: return
         }
-        throw InvalidVoiceModelException("Too many redirects during model download")
+        throw InvalidVoiceModelException(context.getString(R.string.voice_err_too_many_redirects))
     }
 
     private suspend fun fetchAllowlistedUnknownSize(
+        context: Context,
         urlString: String,
         target: File,
         owner: CoroutineContext,
@@ -535,7 +551,7 @@ internal object VoiceModelStore {
         repeat(5) {
             owner.ensureActive()
             if (!url.isAllowedModelHost()) {
-                throw InvalidVoiceModelException("Blocked non-allowlisted host: ${url.host}")
+                throw InvalidVoiceModelException(context.getString(R.string.voice_err_blocked_host, url.host))
             }
             val req = Request.Builder()
                 .url(url)
@@ -548,16 +564,16 @@ internal object VoiceModelStore {
                     call.execute().use { resp ->
                         if (resp.isRedirect) {
                             val loc = resp.header("Location")
-                                ?: throw InvalidVoiceModelException("Missing redirect location")
+                                ?: throw InvalidVoiceModelException(context.getString(R.string.voice_err_missing_redirect))
                             url.resolve(loc)
-                                ?: throw InvalidVoiceModelException("Invalid redirect URI")
+                                ?: throw InvalidVoiceModelException(context.getString(R.string.voice_err_invalid_redirect))
                         } else {
                             if (!resp.isSuccessful) {
-                                throw IOException("Model download failed (HTTP ${resp.code})")
+                                throw IOException(context.getString(R.string.voice_err_download_http, resp.code))
                             }
-                            val body = resp.body ?: throw IOException("Empty response body")
+                            val body = resp.body ?: throw IOException(context.getString(R.string.voice_err_empty_body))
                             val total = body.contentLength()
-                            copyStreamBounded(body.byteStream(), target, append = false, startOffset = 0L, maxTotalBytes = MAX_MODEL_BYTES, owner = owner) { written ->
+                            copyStreamBounded(context, body.byteStream(), target, append = false, startOffset = 0L, maxTotalBytes = MAX_MODEL_BYTES, owner = owner) { written ->
                                 onBytes(written, total)
                             }
                             null
@@ -566,7 +582,7 @@ internal object VoiceModelStore {
                 })
             } ?: return
         }
-        throw InvalidVoiceModelException("Too many redirects during model download")
+        throw InvalidVoiceModelException(context.getString(R.string.voice_err_too_many_redirects))
     }
 
     private fun HttpUrl.isAllowedModelHost(): Boolean =
@@ -574,6 +590,7 @@ internal object VoiceModelStore {
             host in ALLOWED_MODEL_HOSTS
 
     private fun receiveExactResponse(
+        context: Context,
         resp: Response,
         target: File,
         expectedTotalBytes: Long,
@@ -586,21 +603,22 @@ internal object VoiceModelStore {
             206 -> {
                 val expectedRange = "bytes $offset-${expectedTotalBytes - 1}/$expectedTotalBytes"
                 if (offset <= 0L || resp.header("Content-Range") != expectedRange) {
-                    throw InvalidVoiceModelException("Unexpected Content-Range header")
+                    throw InvalidVoiceModelException(context.getString(R.string.voice_err_unexpected_range))
                 }
                 offset
             }
-            416 -> throw InvalidVoiceModelException("Invalid resume offset")
-            else -> throw IOException("Model download failed (HTTP ${resp.code})")
+            416 -> throw InvalidVoiceModelException(context.getString(R.string.voice_err_invalid_resume_offset))
+            else -> throw IOException(context.getString(R.string.voice_err_download_http, resp.code))
         }
-        val body = resp.body ?: throw IOException("Empty download response")
+        val body = resp.body ?: throw IOException(context.getString(R.string.voice_err_empty_body))
         if (resp.header("Content-Encoding", "identity") != "identity" ||
             (resp.code == 200 && resp.header("Content-Range") != null) ||
             (body.contentLength() != -1L && body.contentLength() != expectedTotalBytes - start)
         ) {
-            throw InvalidVoiceModelException("Mismatched download content headers")
+            throw InvalidVoiceModelException(context.getString(R.string.voice_err_mismatched_headers))
         }
         copyStreamBounded(
+            context = context,
             input = body.byteStream(),
             target = target,
             append = start > 0L,
@@ -610,11 +628,12 @@ internal object VoiceModelStore {
             onBytes = onBytes
         )
         if (target.length() < expectedTotalBytes) {
-            throw IOException("Incomplete download (${target.length()} / $expectedTotalBytes bytes)")
+            throw IOException(context.getString(R.string.voice_err_incomplete_download, target.length(), expectedTotalBytes))
         }
     }
 
     private fun copyStreamBounded(
+        context: Context,
         input: InputStream,
         target: File,
         append: Boolean,
@@ -634,7 +653,7 @@ internal object VoiceModelStore {
                 if (n < 0) break
                 if (n == 0) continue
                 if (total + n > maxTotalBytes) {
-                    throw InvalidVoiceModelException("Downloaded stream exceeds expected byte contract")
+                    throw InvalidVoiceModelException(context.getString(R.string.voice_err_stream_overflow))
                 }
                 output.write(buf, 0, n)
                 total += n
@@ -643,7 +662,13 @@ internal object VoiceModelStore {
         }
     }
 
-    internal fun gunzipExact(gzFile: File, outFile: File, expectedExpandedBytes: Long, owner: CoroutineContext) {
+    internal fun gunzipExact(
+        gzFile: File,
+        outFile: File,
+        expectedExpandedBytes: Long,
+        owner: CoroutineContext,
+        context: Context? = null
+    ) {
         owner.ensureActive()
         try {
             GZIPInputStream(FileInputStream(gzFile), 64 * 1024).use { gz ->
@@ -655,23 +680,31 @@ internal object VoiceModelStore {
                         val n = gz.read(buf)
                         if (n < 0) break
                         if (total + n > expectedExpandedBytes) {
-                            throw InvalidVoiceModelException("Decompressed file larger than expected")
+                            throw InvalidVoiceModelException(
+                                context?.getString(R.string.voice_err_decompressed_larger)
+                                    ?: "Decompressed file larger than expected"
+                            )
                         }
                         out.write(buf, 0, n)
                         total += n
                     }
                     out.fd.sync()
                     if (total != expectedExpandedBytes) {
-                        throw InvalidVoiceModelException("Decompressed size $total != $expectedExpandedBytes")
+                        throw InvalidVoiceModelException(
+                            context?.getString(R.string.voice_err_decompressed_size_mismatch, total, expectedExpandedBytes)
+                                ?: "Decompressed size $total != $expectedExpandedBytes"
+                        )
                     }
                 }
             }
         } catch (e: EOFException) {
-            throw InvalidVoiceModelException("Truncated gzip archive").apply { initCause(e) }
+            throw InvalidVoiceModelException(
+                context?.getString(R.string.voice_err_truncated_gzip) ?: "Truncated gzip archive"
+            ).apply { initCause(e) }
         }
     }
 
-    private fun gunzipBounded(gzFile: File, outFile: File, maxBytes: Long, owner: CoroutineContext) {
+    private fun gunzipBounded(context: Context, gzFile: File, outFile: File, maxBytes: Long, owner: CoroutineContext) {
         owner.ensureActive()
         try {
             GZIPInputStream(FileInputStream(gzFile), 64 * 1024).use { gz ->
@@ -683,7 +716,7 @@ internal object VoiceModelStore {
                         val n = gz.read(buf)
                         if (n < 0) break
                         if (total + n > maxBytes) {
-                            throw InvalidVoiceModelException("Decompressed model exceeds maximum allowed size")
+                            throw InvalidVoiceModelException(context.getString(R.string.voice_err_decompressed_max))
                         }
                         out.write(buf, 0, n)
                         total += n
@@ -692,7 +725,7 @@ internal object VoiceModelStore {
                 }
             }
         } catch (e: EOFException) {
-            throw InvalidVoiceModelException("Truncated gzip archive").apply { initCause(e) }
+            throw InvalidVoiceModelException(context.getString(R.string.voice_err_truncated_gzip)).apply { initCause(e) }
         }
     }
 
@@ -700,14 +733,21 @@ internal object VoiceModelStore {
         file: File,
         expectedBytes: Long,
         expectedSha256: String,
-        owner: CoroutineContext
+        owner: CoroutineContext,
+        context: Context? = null
     ) {
         if (!file.isFile || file.length() != expectedBytes) {
-            throw InvalidVoiceModelException("File size ${file.length()} != expected $expectedBytes")
+            throw InvalidVoiceModelException(
+                context?.getString(R.string.voice_err_file_size_mismatch, file.length(), expectedBytes)
+                    ?: "File size ${file.length()} != expected $expectedBytes"
+            )
         }
         val actual = computeSha256(file, owner)
         if (!actual.equals(expectedSha256, ignoreCase = true)) {
-            throw InvalidVoiceModelException("SHA-256 mismatch ($actual != $expectedSha256)")
+            throw InvalidVoiceModelException(
+                context?.getString(R.string.voice_err_sha_mismatch, actual, expectedSha256)
+                    ?: "SHA-256 mismatch ($actual != $expectedSha256)"
+            )
         }
     }
 
@@ -740,11 +780,12 @@ internal object VoiceModelStore {
             }
             continuation.resumeWith(runCatching {
                 val pfd = context.contentResolver.openAssetFileDescriptor(uri, "r", signal)
-                    ?: throw IOException("Cannot open selected file")
+                    ?: throw IOException(context.getString(R.string.voice_err_open_selected_file))
                 pfd.use { afd ->
                     afd.createInputStream().use { input ->
                         streamRef.set(input)
                         copyStreamBounded(
+                            context = context,
                             input = input,
                             target = dest,
                             append = false,
@@ -771,10 +812,10 @@ internal object VoiceModelStore {
         return uri.lastPathSegment
     }
 
-    private fun promoteFile(tmp: File, dest: File) {
+    private fun promoteFile(context: Context, tmp: File, dest: File) {
         if (dest.exists()) dest.delete()
         if (!tmp.renameTo(dest)) {
-            throw IOException("Failed to install ${dest.name}")
+            throw IOException(context.getString(R.string.voice_err_install_failed, dest.name))
         }
     }
 
