@@ -39,12 +39,11 @@ internal object TinyAsrTester {
     private val mutex = Mutex()
     private val gson = Gson()
 
-    fun ensureModelAndVadFiles(context: Context): Pair<File, File> {
-        val dir = File(context.filesDir, "tinyasr_test").apply { mkdirs() }
-        val modelFile = ensureAssetCopied(context, ASSET_MODEL, File(dir, ASSET_MODEL))
-        val vadFile = ensureAssetCopied(context, ASSET_VAD, File(dir, ASSET_VAD))
-        return modelFile to vadFile
-    }
+    fun ensureModelAndVadFiles(context: Context): Pair<File, File> =
+        VoiceModelStore.resolveActiveModelFiles(context)
+
+    fun resolveParaFile(context: Context): File? =
+        VoiceModelStore.resolveParaFileIfEnabled(context)
 
     fun readSampleWavPcm(context: Context): FloatArray {
         val dir = File(context.filesDir, "tinyasr_test").apply { mkdirs() }
@@ -56,7 +55,7 @@ internal object TinyAsrTester {
         context: Context,
         language: String = TinyAsrDebugPrefs.getSelectedLanguage(context),
         threads: Int = TinyAsrDebugPrefs.getThreadCount(context),
-        paraPath: String? = null
+        paraPath: String? = resolveParaFile(context)?.absolutePath
     ): Result<TinyAsrRunResult> = mutex.withLock {
         runCatching {
             val (modelFile, vadFile) = ensureModelAndVadFiles(context)

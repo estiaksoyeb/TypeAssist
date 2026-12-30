@@ -56,7 +56,7 @@ internal class TinyAsrLiveController(
         mode: DictationMode = DictationMode.Live,
         language: String = TinyAsrDebugPrefs.getSelectedLanguage(appContext),
         threads: Int = TinyAsrDebugPrefs.getThreadCount(appContext),
-        paraPath: String? = null
+        paraPath: String? = TinyAsrTester.resolveParaFile(appContext)?.absolutePath
     ): Boolean {
         if (!globalBusy.compareAndSet(false, true)) {
             return false

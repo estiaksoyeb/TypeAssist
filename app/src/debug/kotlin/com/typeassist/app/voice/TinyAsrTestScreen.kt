@@ -32,6 +32,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -94,20 +95,37 @@ fun TinyAsrTestScreen(onBack: () -> Unit) {
     var threadCount by remember { mutableIntStateOf(TinyAsrDebugPrefs.getThreadCount(context)) }
     var availableLanguages by remember { mutableStateOf(listOf("en", "ru", "uk")) }
 
-    LaunchedEffect(Unit) {
-        val probed = withContext(Dispatchers.IO) {
-            runCatching {
-                val (modelFile, vadFile) = TinyAsrTester.ensureModelAndVadFiles(context.applicationContext)
-                TinyAsrTester.probeModelLanguages(modelFile, vadFile).getOrNull()
-            }.getOrNull()
+    var installedModels by remember { mutableStateOf<List<InstalledVoiceModel>>(emptyList()) }
+    var activeModelName by remember { mutableStateOf(TinyAsrDebugPrefs.getActiveModelFile(context)) }
+    var showCatalog by remember { mutableStateOf(false) }
+    var catalogQuery by remember { mutableStateOf("") }
+    var modelBusyLabel by remember { mutableStateOf<String?>(null) }
+    var downloadProgress by remember { mutableStateOf<Float?>(null) }
+    var tinyParInstalled by remember { mutableStateOf(VoiceModelStore.isTinyParInstalled(context)) }
+    var tinyParEnabled by remember { mutableStateOf(TinyAsrDebugPrefs.isTinyParEnabled(context)) }
+
+    suspend fun reloadModelState() {
+        val (models, langs, parReady) = withContext(Dispatchers.IO) {
+            val list = VoiceModelStore.listInstalledModels(context.applicationContext)
+            val (modelFile, vadFile) = VoiceModelStore.resolveActiveModelFiles(context.applicationContext)
+            val probed = TinyAsrTester.probeModelLanguages(modelFile, vadFile).getOrNull().orEmpty()
+            val par = VoiceModelStore.isTinyParInstalled(context.applicationContext)
+            Triple(list, probed, par)
         }
-        if (!probed.isNullOrEmpty()) {
-            availableLanguages = probed
-            if (selectedLanguage !in probed) {
-                selectedLanguage = probed.first()
+        installedModels = models
+        activeModelName = TinyAsrDebugPrefs.getActiveModelFile(context)
+        tinyParInstalled = parReady
+        if (langs.isNotEmpty()) {
+            availableLanguages = langs
+            if (selectedLanguage !in langs) {
+                selectedLanguage = langs.first()
                 TinyAsrDebugPrefs.setSelectedLanguage(context, selectedLanguage)
             }
         }
+    }
+
+    LaunchedEffect(Unit) {
+        reloadModelState()
     }
 
     var liveText by remember { mutableStateOf("") }
@@ -149,6 +167,29 @@ fun TinyAsrTestScreen(onBack: () -> Unit) {
             }
         } else {
             errorMessage = "Microphone permission denied. Grant RECORD_AUDIO permission to dictate."
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        errorMessage = null
+        modelBusyLabel = "Importing…"
+        downloadProgress = null
+        scope.launch {
+            val res = withContext(Dispatchers.IO) {
+                VoiceModelStore.importFromUri(context.applicationContext, uri)
+            }
+            res.onSuccess { imported ->
+                withContext(Dispatchers.IO) {
+                    VoiceModelStore.activateModel(context.applicationContext, imported.fileName)
+                }
+                reloadModelState()
+            }.onFailure { err ->
+                errorMessage = err.message ?: err.toString()
+            }
+            modelBusyLabel = null
         }
     }
 
@@ -332,13 +373,260 @@ fun TinyAsrTestScreen(onBack: () -> Unit) {
                         listOf(0 to "Auto", 1 to "1", 2 to "2", 4 to "4").forEach { (count, label) ->
                             FilterChip(
                                 selected = threadCount == count,
-                                enabled = !isDictating && !isWavRunning,
+                                enabled = !isDictating && !isWavRunning && modelBusyLabel == null,
                                 onClick = {
                                     threadCount = count
                                     TinyAsrDebugPrefs.setThreadCount(context, count)
                                 },
                                 label = { Text(label) }
                             )
+                        }
+                    }
+
+                    HorizontalDivider()
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Model Pack: $activeModelName",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "${installedModels.size} installed • ${TinyCatalog.packs.size} in catalog",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(
+                                enabled = modelBusyLabel == null && !isDictating && !isWavRunning,
+                                onClick = { importLauncher.launch(arrayOf("*/*")) }
+                            ) {
+                                Text("Import")
+                            }
+                            TextButton(
+                                enabled = modelBusyLabel == null,
+                                onClick = { showCatalog = !showCatalog }
+                            ) {
+                                Text(if (showCatalog) "Hide" else "Packs")
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "TinyPAR line/paragraph formatting",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = if (tinyParInstalled) {
+                                    "tinypar.tpar installed"
+                                } else {
+                                    "Optional (~0.8 MB download)"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (tinyParInstalled) {
+                            Switch(
+                                checked = tinyParEnabled,
+                                enabled = !isDictating && !isWavRunning && modelBusyLabel == null,
+                                onCheckedChange = { checked ->
+                                    tinyParEnabled = checked
+                                    TinyAsrDebugPrefs.setTinyParEnabled(context, checked)
+                                }
+                            )
+                        } else {
+                            TextButton(
+                                enabled = modelBusyLabel == null && !isDictating && !isWavRunning,
+                                onClick = {
+                                    errorMessage = null
+                                    modelBusyLabel = "Downloading tinypar.tpar…"
+                                    downloadProgress = null
+                                    scope.launch {
+                                        val res = withContext(Dispatchers.IO) {
+                                            VoiceModelStore.downloadTinyPar(context.applicationContext) { dl, total ->
+                                                if (total > 0) downloadProgress = dl.toFloat() / total.toFloat()
+                                            }
+                                        }
+                                        res.onSuccess {
+                                            tinyParEnabled = true
+                                            TinyAsrDebugPrefs.setTinyParEnabled(context, true)
+                                            reloadModelState()
+                                        }.onFailure { err ->
+                                            errorMessage = err.message ?: err.toString()
+                                        }
+                                        downloadProgress = null
+                                        modelBusyLabel = null
+                                    }
+                                }
+                            ) {
+                                Text("Get")
+                            }
+                        }
+                    }
+
+                    modelBusyLabel?.let { label ->
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            val prog = downloadProgress
+                            if (prog != null) {
+                                LinearProgressIndicator(
+                                    progress = { prog.coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            } else {
+                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            }
+                        }
+                    }
+
+                    if (showCatalog) {
+                        HorizontalDivider()
+                        installedModels.forEach { installed ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = installed.fileName + if (installed.isActive) " (Active)" else "",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    val mb = installed.sizeBytes / (1024.0 * 1024.0)
+                                    Text(
+                                        text = String.format(Locale.US, "%.1f MB", mb),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Row {
+                                    if (!installed.isActive) {
+                                        TextButton(
+                                            enabled = modelBusyLabel == null && !isDictating && !isWavRunning,
+                                            onClick = {
+                                                errorMessage = null
+                                                modelBusyLabel = "Switching…"
+                                                scope.launch {
+                                                    val res = withContext(Dispatchers.IO) {
+                                                        VoiceModelStore.activateModel(
+                                                            context.applicationContext,
+                                                            installed.fileName
+                                                        )
+                                                    }
+                                                    res.onSuccess { reloadModelState() }
+                                                        .onFailure { errorMessage = it.message ?: it.toString() }
+                                                    modelBusyLabel = null
+                                                }
+                                            }
+                                        ) { Text("Use") }
+                                        if (!installed.isBundled) {
+                                            TextButton(
+                                                enabled = modelBusyLabel == null,
+                                                onClick = {
+                                                    errorMessage = null
+                                                    scope.launch {
+                                                        val res = withContext(Dispatchers.IO) {
+                                                            VoiceModelStore.deleteModel(
+                                                                context.applicationContext,
+                                                                installed.fileName
+                                                            )
+                                                        }
+                                                        res.onSuccess { reloadModelState() }
+                                                            .onFailure { errorMessage = it.message ?: it.toString() }
+                                                    }
+                                                }
+                                            ) { Text("Del") }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider()
+                        OutlinedTextField(
+                            value = catalogQuery,
+                            onValueChange = { catalogQuery = it },
+                            label = { Text("Search catalog (language or pack)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        val installedNames = installedModels.map { it.fileName }.toSet()
+                        val catalogMatches = remember(catalogQuery, installedNames) {
+                            TinyCatalog.search(catalogQuery)
+                                .filter { it.fileName !in installedNames }
+                                .take(8)
+                        }
+                        catalogMatches.forEach { pack ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${pack.displayName} (${pack.fileName})",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        text = "${pack.languages.joinToString(", ")} • ~${pack.approxSizeMb} MB",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                TextButton(
+                                    enabled = modelBusyLabel == null && !isDictating && !isWavRunning,
+                                    onClick = {
+                                        errorMessage = null
+                                        modelBusyLabel = "Downloading ${pack.fileName}…"
+                                        downloadProgress = 0f
+                                        scope.launch {
+                                            val res = withContext(Dispatchers.IO) {
+                                                VoiceModelStore.downloadPack(
+                                                    context.applicationContext,
+                                                    pack
+                                                ) { dl, total ->
+                                                    if (total > 0) {
+                                                        downloadProgress = dl.toFloat() / total.toFloat()
+                                                    }
+                                                }
+                                            }
+                                            res.onSuccess {
+                                                withContext(Dispatchers.IO) {
+                                                    VoiceModelStore.activateModel(
+                                                        context.applicationContext,
+                                                        pack.fileName
+                                                    )
+                                                }
+                                                reloadModelState()
+                                            }.onFailure { err ->
+                                                errorMessage = err.message ?: err.toString()
+                                            }
+                                            downloadProgress = null
+                                            modelBusyLabel = null
+                                        }
+                                    }
+                                ) { Text("Get") }
+                            }
                         }
                     }
                 }
