@@ -9,11 +9,17 @@ import android.os.Looper
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.abs
+
+internal enum class FloatingPillMode {
+    OnDevice,
+    Server
+}
 
 internal enum class FloatingPillState {
     Idle,
@@ -22,6 +28,7 @@ internal enum class FloatingPillState {
     LiveFinishing,
     RecordListening,
     RecordProcessing,
+    Uploading,
     AiCleaning
 }
 
@@ -38,15 +45,20 @@ internal class FloatingVoiceOverlay(
 
     private var rootView: DraggablePillLayout? = null
     private var primaryBtn: TextView? = null
+    private var spacerView: View? = null
     private var secondaryBtn: TextView? = null
     private var layoutParams: WindowManager.LayoutParams? = null
     private var currentState = FloatingPillState.Idle
+    private var currentMode = FloatingPillMode.OnDevice
 
     private fun dp(v: Int): Int = (v * context.resources.displayMetrics.density).toInt()
 
     fun show() {
         mainHandler.post {
-            if (rootView != null) return@post
+            if (rootView != null) {
+                renderState(currentState, currentMode)
+                return@post
+            }
 
             val container = DraggablePillLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -68,7 +80,7 @@ internal class FloatingVoiceOverlay(
             }
 
             val btn1 = createPillButton()
-            val spacer = android.view.View(context).apply {
+            val spacer = View(context).apply {
                 layoutParams = LinearLayout.LayoutParams(dp(6), 1)
             }
             val btn2 = createPillButton()
@@ -123,15 +135,17 @@ internal class FloatingVoiceOverlay(
 
             rootView = container
             primaryBtn = btn1
+            spacerView = spacer
             secondaryBtn = btn2
             layoutParams = params
-            renderState(currentState)
+            renderState(currentState, currentMode)
 
             try {
                 windowManager.addView(container, params)
             } catch (_: Exception) {
                 rootView = null
                 primaryBtn = null
+                spacerView = null
                 secondaryBtn = null
                 layoutParams = null
             }
@@ -148,46 +162,75 @@ internal class FloatingVoiceOverlay(
             }
             rootView = null
             primaryBtn = null
+            spacerView = null
             secondaryBtn = null
             layoutParams = null
         }
     }
 
-    fun updateState(state: FloatingPillState) {
+    fun updateState(state: FloatingPillState, mode: FloatingPillMode = currentMode) {
         currentState = state
-        mainHandler.post { renderState(state) }
+        currentMode = mode
+        mainHandler.post { renderState(state, mode) }
     }
 
-    private fun renderState(state: FloatingPillState) {
+    private fun renderState(state: FloatingPillState, mode: FloatingPillMode) {
         val btn1 = primaryBtn ?: return
+        val spacer = spacerView ?: return
         val btn2 = secondaryBtn ?: return
 
         when (state) {
             FloatingPillState.Idle -> {
-                styleButton(btn1, "Live", 0xFF3B82F6.toInt(), true) { onLiveClick() }
-                styleButton(btn2, "Rec", 0xFF475569.toInt(), true) { onRecordClick() }
+                if (mode == FloatingPillMode.Server) {
+                    spacer.visibility = View.GONE
+                    btn2.visibility = View.GONE
+                    styleButton(btn1, "Voice", 0xFF2563EB.toInt(), true) { onRecordClick() }
+                } else {
+                    spacer.visibility = View.VISIBLE
+                    btn2.visibility = View.VISIBLE
+                    styleButton(btn1, "Live", 0xFF3B82F6.toInt(), true) { onLiveClick() }
+                    styleButton(btn2, "Rec", 0xFF475569.toInt(), true) { onRecordClick() }
+                }
             }
             FloatingPillState.LiveLoading -> {
+                spacer.visibility = View.VISIBLE
+                btn2.visibility = View.VISIBLE
                 styleButton(btn1, "Loading…", 0xFFD97706.toInt(), true) { onLiveClick() }
                 styleButton(btn2, "✕", 0xFFEF4444.toInt(), true) { onCancelClick() }
             }
             FloatingPillState.LiveListening -> {
+                spacer.visibility = View.VISIBLE
+                btn2.visibility = View.VISIBLE
                 styleButton(btn1, "■ Live", 0xFFDC2626.toInt(), true) { onLiveClick() }
                 styleButton(btn2, "✕", 0xFF475569.toInt(), true) { onCancelClick() }
             }
             FloatingPillState.LiveFinishing -> {
+                spacer.visibility = View.VISIBLE
+                btn2.visibility = View.VISIBLE
                 styleButton(btn1, "Stopping…", 0xFF64748B.toInt(), false) {}
                 styleButton(btn2, "✕", 0xFF334155.toInt(), false) {}
             }
             FloatingPillState.RecordListening -> {
+                spacer.visibility = View.VISIBLE
+                btn2.visibility = View.VISIBLE
                 styleButton(btn1, "✓", 0xFF16A34A.toInt(), true) { onRecordConfirmClick() }
                 styleButton(btn2, "✕", 0xFFDC2626.toInt(), true) { onCancelClick() }
             }
             FloatingPillState.RecordProcessing -> {
+                spacer.visibility = View.VISIBLE
+                btn2.visibility = View.VISIBLE
                 styleButton(btn1, "Processing…", 0xFFD97706.toInt(), false) {}
                 styleButton(btn2, "✕", 0xFFDC2626.toInt(), true) { onCancelClick() }
             }
+            FloatingPillState.Uploading -> {
+                spacer.visibility = View.VISIBLE
+                btn2.visibility = View.VISIBLE
+                styleButton(btn1, "Uploading…", 0xFF0284C7.toInt(), false) {}
+                styleButton(btn2, "✕", 0xFFDC2626.toInt(), true) { onCancelClick() }
+            }
             FloatingPillState.AiCleaning -> {
+                spacer.visibility = View.VISIBLE
+                btn2.visibility = View.VISIBLE
                 styleButton(btn1, "Polishing…", 0xFF0284C7.toInt(), false) {}
                 styleButton(btn2, "✕", 0xFFDC2626.toInt(), true) { onCancelClick() }
             }
@@ -299,8 +342,7 @@ internal class FloatingVoiceOverlay(
     }
 
     companion object {
-        const val PREFS_NAME = "TinyAsrDebugPrefs"
-        const val KEY_FLOATING_ENABLED = "floating_voice_enabled"
+        const val PREFS_NAME = "VoiceOverlayPrefs"
         private const val KEY_OVERLAY_X = "overlay_x"
         private const val KEY_OVERLAY_Y = "overlay_y"
     }

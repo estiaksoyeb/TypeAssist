@@ -22,7 +22,7 @@ import com.typeassist.app.api.GeminiApiClient
 import com.typeassist.app.api.LocalLlmClient
 import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.HistoryManager
-import com.typeassist.app.voice.DebugVoiceBridge
+import com.typeassist.app.voice.VoiceAccessibilityBridge
 import okhttp3.*
 import java.util.regex.Pattern
 import android.util.Log
@@ -76,7 +76,7 @@ class MyAccessibilityService : AccessibilityService() {
             isSnippetSelectionVisible = false 
         }
         startPersistentNotification()
-        DebugVoiceBridge.onServiceConnected(
+        VoiceAccessibilityBridge.onServiceConnected(
             service = this,
             recordUndoState = { node, previousText, insertedText ->
                 recordVoiceUndoAndHistory(node, previousText, insertedText)
@@ -131,7 +131,7 @@ class MyAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (event == null) return
 
-        DebugVoiceBridge.onAccessibilityEvent(this, event)
+        VoiceAccessibilityBridge.onAccessibilityEvent(this, event)
 
         if (event.packageName?.toString() == packageName) {
             val prefs = getSharedPreferences("GeminiConfig", Context.MODE_PRIVATE)
@@ -156,7 +156,7 @@ class MyAccessibilityService : AccessibilityService() {
             if (currentText.isEmpty() && event.text.isNotEmpty()) {
                 currentText = event.text.joinToString("")
             }
-            if (DebugVoiceBridge.shouldIgnoreTextEvent(currentText)) {
+            if (VoiceAccessibilityBridge.shouldIgnoreTextEvent(currentText)) {
                 debounceHandler.removeCallbacksAndMessages(null)
                 return
             }
@@ -622,7 +622,7 @@ class MyAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() {
         overlayManager.hideAll()
-        DebugVoiceBridge.onInterrupt()
+        VoiceAccessibilityBridge.onInterrupt()
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -631,7 +631,7 @@ class MyAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         super.onDestroy()
-        DebugVoiceBridge.onDestroy(this)
+        VoiceAccessibilityBridge.onDestroy(this)
         unloadModel()
         if (::overlayManager.isInitialized) {
             overlayManager.hideAll()

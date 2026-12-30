@@ -2,10 +2,11 @@ package com.typeassist.app.ui.screens
 
 import com.typeassist.app.MainActivity
 import com.typeassist.app.data.AppConfig
+import com.typeassist.app.data.VOICE_MODE_SERVER
 import com.typeassist.app.data.model.GitHubRelease
 import com.typeassist.app.R
 import com.typeassist.app.ui.components.TypingAnimationPreview
-import com.typeassist.app.voice.DebugVoiceEntry
+import com.typeassist.app.voice.VoiceModelStore
 
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Settings
@@ -319,7 +321,57 @@ fun HomeScreen(config: AppConfig, context: Context, updateInfo: GitHubRelease?, 
                 MenuCard(Modifier.weight(1f), "History", Icons.AutoMirrored.Filled.List) { onNavigate("history") }
                 MenuCard(Modifier.weight(1f), "Snippets", Icons.Default.Favorite) { onNavigate("snippets") }
             }
-            DebugVoiceEntry.HomeMenuSection { onNavigate("voice_test") }
+            Spacer(modifier = Modifier.height(12.dp))
+            val voiceSubtitle = remember(config.voiceConfig) {
+                val vc = config.voiceConfig
+                if (vc.engineMode == VOICE_MODE_SERVER) {
+                    val srv = vc.activeSpeechProfile()
+                    if (srv.isConfigured()) "Cloud Server • ${srv.name}" else "Cloud Server • Setup needed"
+                } else {
+                    if (vc.selectedModelId.isNotBlank() &&
+                        VoiceModelStore.resolveActiveModelFiles(context, vc.selectedModelId) != null
+                    ) {
+                        "On-Device • ${vc.selectedModelId} (${vc.language})"
+                    } else {
+                        "Download models or set up speech server"
+                    }
+                }
+            }
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.medium)
+                    .clickable { onNavigate("voice") },
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.GraphicEq,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Voice Dictation",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = voiceSubtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
 
             Spacer(modifier = Modifier.height(24.dp))
 

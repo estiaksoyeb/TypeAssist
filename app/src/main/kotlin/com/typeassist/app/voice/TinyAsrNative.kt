@@ -1,5 +1,8 @@
 package com.typeassist.app.voice
 
+import androidx.annotation.Keep
+
+@Keep
 internal object TinyAsrNative {
     init {
         System.loadLibrary("tinyasr_jni")
@@ -23,12 +26,6 @@ internal object TinyAsrNative {
         lang: String,
         threads: Int
     ): Long
-
-    fun transcribe(modelPath: String, vadPath: String, pcm: FloatArray): String =
-        transcribe(modelPath, vadPath, null, "en", 0, pcm)
-
-    fun sessionCreate(modelPath: String, vadPath: String): Long =
-        sessionCreate(modelPath, vadPath, null, "en", 0)
 
     external fun sessionPush(handle: Long, pcm: FloatArray): String
 

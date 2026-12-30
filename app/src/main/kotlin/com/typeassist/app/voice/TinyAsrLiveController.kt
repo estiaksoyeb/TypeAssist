@@ -8,6 +8,12 @@ import android.media.MediaRecorder
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import com.google.gson.Gson
+import com.typeassist.app.data.SpeechServerProfile
+import com.typeassist.app.data.VoiceConfig
+import com.typeassist.app.voice.cloud.SpeechServerClient
+import com.typeassist.app.voice.cloud.WavAudioWriter
+import java.io.File
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -18,12 +24,14 @@ internal enum class LiveDictationStatus {
     Loading,
     Listening,
     Finishing,
-    Processing
+    Processing,
+    Uploading
 }
 
 internal enum class DictationMode {
     Live,
-    Record
+    Record,
+    ServerRecord
 }
 
 internal class TinyAsrLiveController(
@@ -33,7 +41,8 @@ internal class TinyAsrLiveController(
     private val onError: (String) -> Unit,
     private val onCompleted: (String) -> Unit = {},
     private val onCancelled: () -> Unit = {},
-    private val onMaxDurationReached: () -> Unit = {}
+    private val onMaxDurationReached: () -> Unit = {},
+    private val onInfoToast: (String) -> Unit = {}
 ) {
     private sealed interface QueueItem {
         class Audio(val pcm: FloatArray) : QueueItem
@@ -41,6 +50,7 @@ internal class TinyAsrLiveController(
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val gson = Gson()
     private val statusRef = AtomicReference(LiveDictationStatus.Idle)
     private val stopRequested = AtomicBoolean(false)
     private val cancelled = AtomicBoolean(false)
@@ -54,11 +64,8 @@ internal class TinyAsrLiveController(
 
     fun start(
         existingText: String,
-        mode: DictationMode = DictationMode.Live,
-        language: String = TinyAsrDebugPrefs.getSelectedLanguage(appContext),
-        threads: Int = TinyAsrDebugPrefs.getThreadCount(appContext),
-        paraPath: String? = TinyAsrTester.resolveParaFile(appContext)?.absolutePath,
-        maxDurationSec: Int = TinyAsrDebugPrefs.getMaxRecordingSeconds(appContext)
+        mode: DictationMode,
+        voiceConfig: VoiceConfig = VoiceSettingsStore.loadVoiceConfig(appContext)
     ): Boolean {
         if (!globalBusy.compareAndSet(false, true)) {
             return false
@@ -71,10 +78,9 @@ internal class TinyAsrLiveController(
             }
         }
 
-        val resolvedLang = language.trim().ifEmpty { TinyAsrDebugPrefs.DEFAULT_LANGUAGE }
-        val maxSamples = computeMaxSamples(maxDurationSec, TinyAsrTester.SAMPLE_RATE_HZ)
+        val maxSamples = computeMaxSamples(voiceConfig.maxRecordingSeconds, SAMPLE_RATE_HZ)
         val runId = currentRunId.incrementAndGet()
-        Log.i(TAG, "start runId=$runId mode=$mode lang=$resolvedLang threads=$threads maxSec=$maxDurationSec")
+        Log.i(TAG, "start runId=$runId mode=$mode model=${voiceConfig.selectedModelId} lang=${voiceConfig.language}")
         activeBusyRelease = releaseBusyOnce
         activeModeRef.set(mode)
         stopRequested.set(false)
@@ -88,10 +94,13 @@ internal class TinyAsrLiveController(
             synchronized(nativeSessionLock) {
                 when (mode) {
                     DictationMode.Live -> runLiveSessionLoop(
-                        existingText, resolvedLang, threads, paraPath, maxSamples, runId, releaseBusyOnce
+                        existingText, voiceConfig, maxSamples, runId, releaseBusyOnce
                     )
                     DictationMode.Record -> runRecordAndTranscribeLoop(
-                        existingText, resolvedLang, threads, paraPath, maxSamples, runId, releaseBusyOnce
+                        existingText, voiceConfig, maxSamples, runId, releaseBusyOnce
+                    )
+                    DictationMode.ServerRecord -> runServerRecordLoop(
+                        existingText, voiceConfig, maxSamples, runId, releaseBusyOnce
                     )
                 }
             }
@@ -104,14 +113,15 @@ internal class TinyAsrLiveController(
             val current = statusRef.get()
             if (current == LiveDictationStatus.Idle ||
                 current == LiveDictationStatus.Finishing ||
-                current == LiveDictationStatus.Processing
+                current == LiveDictationStatus.Processing ||
+                current == LiveDictationStatus.Uploading
             ) {
                 return
             }
-            val nextStatus = if (activeModeRef.get() == DictationMode.Record) {
-                LiveDictationStatus.Processing
-            } else {
-                LiveDictationStatus.Finishing
+            val nextStatus = when (activeModeRef.get()) {
+                DictationMode.Live -> LiveDictationStatus.Finishing
+                DictationMode.Record -> LiveDictationStatus.Processing
+                DictationMode.ServerRecord -> LiveDictationStatus.Uploading
             }
             if (statusRef.compareAndSet(current, nextStatus)) {
                 val runId = currentRunId.get()
@@ -153,9 +163,7 @@ internal class TinyAsrLiveController(
 
     private fun runLiveSessionLoop(
         prefix: String,
-        language: String,
-        threads: Int,
-        paraPath: String?,
+        voiceConfig: VoiceConfig,
         maxSamples: Long,
         runId: Long,
         releaseBusyOnce: () -> Unit
@@ -167,20 +175,29 @@ internal class TinyAsrLiveController(
         var succeeded = false
 
         try {
-            val (modelFile, vadFile) = TinyAsrTester.ensureModelAndVadFiles(appContext)
+            val files = VoiceModelStore.resolveActiveModelFiles(appContext, voiceConfig.selectedModelId)
+            if (files == null) {
+                postToMain(runId) {
+                    onError("No voice model installed — open TypeAssist → Voice Dictation to download")
+                }
+                return
+            }
             if (stopRequested.get() || cancelled.get() || currentRunId.get() != runId) {
                 return
             }
 
+            val (modelFile, vadFile) = files
+            val paraPath = VoiceModelStore.resolveParaFileIfEnabled(appContext, voiceConfig.tinyParEnabled)?.absolutePath
+            val lang = TinyCatalog.asrLanguageCode(voiceConfig.language.ifBlank { "en" })
             handle = TinyAsrNative.sessionCreate(
                 modelPath = modelFile.absolutePath,
                 vadPath = vadFile.absolutePath,
                 paraPath = paraPath,
-                lang = language,
-                threads = threads
+                lang = lang,
+                threads = voiceConfig.threads
             )
             if (handle == 0L) {
-                postToMain(runId) { onError("Failed to create TinyASR session") }
+                postToMain(runId) { onError("Failed to start TinyASR session") }
                 return
             }
 
@@ -220,8 +237,7 @@ internal class TinyAsrLiveController(
             }
         } catch (t: Throwable) {
             if (!cancelled.get() && currentRunId.get() == runId) {
-                val msg = t.message ?: t.toString()
-                postToMain(runId) { onError(msg) }
+                postToMain(runId) { onError(t.message ?: t.toString()) }
             }
         } finally {
             capturing.set(false)
@@ -239,12 +255,83 @@ internal class TinyAsrLiveController(
 
     private fun runRecordAndTranscribeLoop(
         prefix: String,
-        language: String,
-        threads: Int,
-        paraPath: String?,
+        voiceConfig: VoiceConfig,
         maxSamples: Long,
         runId: Long,
         releaseBusyOnce: () -> Unit
+    ) {
+        val files = VoiceModelStore.resolveActiveModelFiles(appContext, voiceConfig.selectedModelId)
+        if (files == null) {
+            postToMain(runId) {
+                onError("No voice model installed — open TypeAssist → Voice Dictation to download")
+            }
+            finishRunCleanup(runId, false, releaseBusyOnce)
+            return
+        }
+
+        captureAllChunks(maxSamples, runId, releaseBusyOnce) { fullPcm ->
+            val (modelFile, vadFile) = files
+            val paraPath = VoiceModelStore.resolveParaFileIfEnabled(appContext, voiceConfig.tinyParEnabled)?.absolutePath
+            val lang = TinyCatalog.asrLanguageCode(voiceConfig.language.ifBlank { "en" })
+
+            val rawJson = TinyAsrNative.transcribe(
+                modelPath = modelFile.absolutePath,
+                vadPath = vadFile.absolutePath,
+                paraPath = paraPath,
+                lang = lang,
+                threads = voiceConfig.threads,
+                pcm = fullPcm
+            )
+            val parsed = gson.fromJson(rawJson, NativeTranscribeResponse::class.java)
+                ?: error("Invalid native transcription response")
+            if (!parsed.ok) error(parsed.error ?: "Transcription failed")
+            TinyAsrSessionState.composeDictation(prefix, parsed.transcript.orEmpty())
+        }
+    }
+
+    private fun runServerRecordLoop(
+        prefix: String,
+        voiceConfig: VoiceConfig,
+        maxSamples: Long,
+        runId: Long,
+        releaseBusyOnce: () -> Unit
+    ) {
+        val primary: SpeechServerProfile = voiceConfig.activeSpeechProfile()
+        if (!primary.isConfigured()) {
+            postToMain(runId) {
+                onError("Speech server not configured — open TypeAssist → Voice Dictation → Server")
+            }
+            finishRunCleanup(runId, false, releaseBusyOnce)
+            return
+        }
+        val backup: SpeechServerProfile? = voiceConfig.backupSpeechProfile()
+
+        captureAllChunks(maxSamples, runId, releaseBusyOnce) { fullPcm ->
+            val wavFile = File(appContext.cacheDir, "voice_upload_$runId.wav")
+            try {
+                WavAudioWriter.writePcm16Wav(fullPcm, wavFile, SAMPLE_RATE_HZ)
+                val outcome = SpeechServerClient.transcribeWithFailover(
+                    primary = primary,
+                    backup = backup,
+                    wavFile = wavFile,
+                    languageOverride = null
+                )
+                val (transcript, usedBackupName) = outcome.getOrThrow()
+                if (!usedBackupName.isNullOrBlank()) {
+                    postToMain(runId) { onInfoToast("Used backup server ($usedBackupName)") }
+                }
+                TinyAsrSessionState.composeDictation(prefix, transcript)
+            } finally {
+                wavFile.delete()
+            }
+        }
+    }
+
+    private fun captureAllChunks(
+        maxSamples: Long,
+        runId: Long,
+        releaseBusyOnce: () -> Unit,
+        processAudio: (FloatArray) -> String
     ) {
         var audioThread: Thread? = null
         val queue = LinkedBlockingQueue<QueueItem>()
@@ -280,11 +367,10 @@ internal class TinyAsrLiveController(
             }
 
             if (totalSamples == 0) {
-                val finalText = TinyAsrSessionState.composeDictation(prefix, "")
                 succeeded = true
                 postToMain(runId) {
-                    onTextChanged(finalText)
-                    onCompleted(finalText)
+                    onTextChanged("")
+                    onCompleted("")
                 }
                 return
             }
@@ -297,28 +383,11 @@ internal class TinyAsrLiveController(
             }
             chunks.clear()
 
-            val (modelFile, vadFile) = TinyAsrTester.ensureModelAndVadFiles(appContext)
+            val finalText = processAudio(fullPcm)
             if (cancelled.get() || currentRunId.get() != runId) {
                 return
             }
 
-            val rawJson = TinyAsrNative.transcribe(
-                modelPath = modelFile.absolutePath,
-                vadPath = vadFile.absolutePath,
-                paraPath = paraPath,
-                lang = language,
-                threads = threads,
-                pcm = fullPcm
-            )
-            if (cancelled.get() || currentRunId.get() != runId) {
-                return
-            }
-
-            val parsed = TinyAsrTester.parseTranscribeResult(
-                rawJson,
-                totalSamples.toDouble() / TinyAsrTester.SAMPLE_RATE_HZ
-            )
-            val finalText = TinyAsrSessionState.composeDictation(prefix, parsed.transcript)
             succeeded = true
             postToMain(runId) {
                 onTextChanged(finalText)
@@ -326,8 +395,7 @@ internal class TinyAsrLiveController(
             }
         } catch (t: Throwable) {
             if (!cancelled.get() && currentRunId.get() == runId) {
-                val msg = t.message ?: t.toString()
-                postToMain(runId) { onError(msg) }
+                postToMain(runId) { onError(t.message ?: t.toString()) }
             }
         } finally {
             chunks.clear()
@@ -366,8 +434,8 @@ internal class TinyAsrLiveController(
         runId: Long,
         maxSamples: Long
     ) {
-        val sampleRate = TinyAsrTester.SAMPLE_RATE_HZ
-        val chunkSamples = sampleRate / 10 // 1600 samples = 100 ms at 16 kHz
+        val sampleRate = SAMPLE_RATE_HZ
+        val chunkSamples = sampleRate / 10 // 1600 samples = 100 ms
         val minBufBytes = AudioRecord.getMinBufferSize(
             sampleRate,
             AudioFormat.CHANNEL_IN_MONO,
@@ -440,17 +508,11 @@ internal class TinyAsrLiveController(
                     break
                 }
             }
-            Log.i(
-                TAG,
-                "Audio loop exit runId=$runId capturing=${capturing.get()} stop=${stopRequested.get()} cancel=${cancelled.get()}"
-            )
         } catch (se: SecurityException) {
-            Log.e(TAG, "Audio SecurityException runId=$runId", se)
             postToMain(runId) {
                 onError("Microphone permission denied: ${se.message ?: "RECORD_AUDIO required"}")
             }
         } catch (t: Throwable) {
-            Log.e(TAG, "Audio capture Throwable runId=$runId", t)
             postToMain(runId) {
                 onError("Audio capture failed: ${t.message ?: t.toString()}")
             }
@@ -478,6 +540,7 @@ internal class TinyAsrLiveController(
     }
 
     companion object {
+        const val SAMPLE_RATE_HZ = 16_000
         private const val TAG = "TinyAsrController"
         private val globalBusy = AtomicBoolean(false)
         private val nativeSessionLock = Any()

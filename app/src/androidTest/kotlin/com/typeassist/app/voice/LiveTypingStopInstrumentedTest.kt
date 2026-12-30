@@ -26,6 +26,12 @@ class LiveTypingStopInstrumentedTest {
             "RECORD_AUDIO permission required for controller lifecycle test",
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         )
+        val voiceConfig = VoiceSettingsStore.loadVoiceConfig(context)
+        val modelId = voiceConfig.selectedModelId.ifBlank { "en-ru-uk" }
+        assumeTrue(
+            "Download a TinyASR model + VAD first to run live controller lifecycle test",
+            VoiceModelStore.resolveActiveModelFiles(context, modelId) != null
+        )
 
         val inSecondRun = AtomicBoolean(false)
         val firstCallbacksAfterCancel = CopyOnWriteArrayList<String>()

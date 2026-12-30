@@ -25,8 +25,10 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import com.typeassist.app.data.VOICE_MODE_SERVER
+import com.typeassist.app.data.VoiceConfig
 
-internal object DebugVoiceBridge {
+internal object VoiceAccessibilityBridge {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var serviceRef: AccessibilityService? = null
@@ -38,14 +40,12 @@ internal object DebugVoiceBridge {
     private var recordUndoStateFn: ((AccessibilityNodeInfo?, String, String) -> Unit)? = null
     private var runAiCleanupFn: ((String, String, (Result<String>) -> Unit) -> Unit)? = null
 
-    // Focus-gated overlay debounce
     private var focusCheckScheduled = false
     private val focusCheckRunnable = Runnable {
         focusCheckScheduled = false
         refreshOverlayVisibility()
     }
 
-    // Active dictation session state (main thread only)
     private var activeMode: DictationMode? = null
     private var targetNode: AccessibilityNodeInfo? = null
     private var fallbackTargetNode: AccessibilityNodeInfo? = null
@@ -66,12 +66,10 @@ internal object DebugVoiceBridge {
     private var isAiCleaning: Boolean = false
     private var aiCleanupGeneration: Long = 0L
 
-    // 4 Hz throttle for Live mode
     private var lastFieldWriteMs: Long = 0L
     private var pendingLiveText: String? = null
     private val flushLiveRunnable = Runnable { flushThrottledLiveWrite() }
 
-    // Trigger suppression for dictated text
     @Volatile
     private var expectedProgrammaticText: String? = null
     @Volatile
@@ -86,19 +84,19 @@ internal object DebugVoiceBridge {
         recordUndoStateFn = recordUndoState
         runAiCleanupFn = runAiCleanup
         ensureImeFlagIfSupported(service)
-        val prefs = service.getSharedPreferences(FloatingVoiceOverlay.PREFS_NAME, Context.MODE_PRIVATE)
+        val prefs = VoiceSettingsStore.prefs(service)
         prefsRef = prefs
 
-        val ctrl = TinyAsrLiveController(
+        controller = TinyAsrLiveController(
             appContext = service.applicationContext,
             onStatusChanged = { status -> handleStatusChanged(status) },
             onTextChanged = { text -> handleTextChanged(text) },
             onError = { msg -> handleError(msg) },
             onCompleted = { finalText -> handleCompleted(finalText) },
             onCancelled = { handleCancelled() },
-            onMaxDurationReached = { showToast("Max recording limit reached — finishing") }
+            onMaxDurationReached = { showToast("Max recording limit reached — finishing") },
+            onInfoToast = { msg -> showToast(msg) }
         )
-        controller = ctrl
 
         overlay = FloatingVoiceOverlay(
             context = service,
@@ -108,10 +106,9 @@ internal object DebugVoiceBridge {
             onCancelClick = { handleCancelTap() }
         )
 
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
-            if (key == FloatingVoiceOverlay.KEY_FLOATING_ENABLED) {
-                val enabled = sp.getBoolean(FloatingVoiceOverlay.KEY_FLOATING_ENABLED, false)
-                mainHandler.post { applyFloatingEnabled(enabled) }
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == VoiceSettingsStore.KEY_CONFIG_JSON) {
+                mainHandler.post { applyVoiceConfigChange() }
             }
         }
         prefListener = listener
@@ -143,8 +140,7 @@ internal object DebugVoiceBridge {
             screenReceiver = receiver
         }
 
-        val initialEnabled = prefs.getBoolean(FloatingVoiceOverlay.KEY_FLOATING_ENABLED, false)
-        mainHandler.post { applyFloatingEnabled(initialEnabled) }
+        mainHandler.post { applyVoiceConfigChange() }
     }
 
     private fun ensureImeFlagIfSupported(service: AccessibilityService) {
@@ -154,7 +150,6 @@ internal object DebugVoiceBridge {
                     if ((info.flags and AccessibilityServiceInfo.FLAG_INPUT_METHOD_EDITOR) == 0) {
                         info.flags = info.flags or AccessibilityServiceInfo.FLAG_INPUT_METHOD_EDITOR
                         service.serviceInfo = info
-                        Log.i(TAG, "Added FLAG_INPUT_METHOD_EDITOR at runtime")
                     }
                 }
             } catch (t: Throwable) {
@@ -163,25 +158,22 @@ internal object DebugVoiceBridge {
         }
     }
 
-    fun isFloatingEnabled(context: Context): Boolean {
-        return context.getSharedPreferences(FloatingVoiceOverlay.PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean(FloatingVoiceOverlay.KEY_FLOATING_ENABLED, false)
-    }
-
-    fun setFloatingEnabled(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(FloatingVoiceOverlay.PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(FloatingVoiceOverlay.KEY_FLOATING_ENABLED, enabled)
-            .apply()
-        mainHandler.post {
-            if (serviceRef != null) {
-                applyFloatingEnabled(enabled)
-            }
+    private fun currentPillMode(config: VoiceConfig): FloatingPillMode {
+        return if (config.engineMode == VOICE_MODE_SERVER) {
+            FloatingPillMode.Server
+        } else {
+            FloatingPillMode.OnDevice
         }
     }
 
-    private fun applyFloatingEnabled(enabled: Boolean) {
-        if (enabled) {
+    private fun applyVoiceConfigChange() {
+        val service = serviceRef ?: return
+        val voiceConfig = VoiceSettingsStore.loadVoiceConfig(service)
+        val pillMode = currentPillMode(voiceConfig)
+        if (voiceConfig.enabled) {
+            if (activeMode == null && !isAiCleaning && !TinyAsrLiveController.isAnySessionActive()) {
+                overlay?.updateState(FloatingPillState.Idle, pillMode)
+            }
             refreshOverlayVisibility()
         } else {
             mainHandler.removeCallbacks(focusCheckRunnable)
@@ -192,7 +184,7 @@ internal object DebugVoiceBridge {
                 controller?.cancel(reason = "floating_toggle_off")
             }
             resetTargetState()
-            overlay?.updateState(FloatingPillState.Idle)
+            overlay?.updateState(FloatingPillState.Idle, pillMode)
             overlay?.hide()
         }
     }
@@ -205,15 +197,18 @@ internal object DebugVoiceBridge {
 
     private fun refreshOverlayVisibility() {
         val service = serviceRef ?: return
-        if (!isFloatingEnabled(service)) {
+        val voiceConfig = VoiceSettingsStore.loadVoiceConfig(service)
+        if (!voiceConfig.enabled) {
             overlay?.hide()
             return
         }
+        val pillMode = currentPillMode(voiceConfig)
         if (activeMode != null || isAiCleaning || TinyAsrLiveController.isAnySessionActive()) {
             overlay?.show()
             return
         }
         if (shouldShowOverlayWhenIdle(service)) {
+            overlay?.updateState(FloatingPillState.Idle, pillMode)
             overlay?.show()
         } else {
             overlay?.hide()
@@ -245,7 +240,8 @@ internal object DebugVoiceBridge {
     }
 
     fun onAccessibilityEvent(service: AccessibilityService, event: AccessibilityEvent) {
-        if (isFloatingEnabled(service) && activeMode == null && !isAiCleaning && !TinyAsrLiveController.isAnySessionActive()) {
+        val voiceConfig = VoiceSettingsStore.loadVoiceConfig(service)
+        if (voiceConfig.enabled && activeMode == null && !isAiCleaning && !TinyAsrLiveController.isAnySessionActive()) {
             when (event.eventType) {
                 AccessibilityEvent.TYPE_VIEW_FOCUSED -> {
                     mainHandler.removeCallbacks(focusCheckRunnable)
@@ -316,10 +312,6 @@ internal object DebugVoiceBridge {
                         matchesRecentProgrammatic = actual in recentProgrammaticTexts
                     )
                     if (isManualEdit) {
-                        Log.d(
-                            TAG,
-                            "Manual edit via event: actual='$actual' last='$lastWrittenText' prev='$previousWrittenText' grace=${now <= writeGraceUntilMs} add=$added rem=$removed eventText='$eventText'"
-                        )
                         if (mode == DictationMode.Live) {
                             stopLiveOnManualEdit()
                         } else {
@@ -397,11 +389,18 @@ internal object DebugVoiceBridge {
     }
 
     private fun handleRecordButtonTap() {
+        val service = serviceRef ?: return
         if (activeMode != null || isAiCleaning || TinyAsrLiveController.isAnySessionActive()) {
             showToast("Another voice session is already running")
             return
         }
-        startDictation(DictationMode.Record)
+        val voiceConfig = VoiceSettingsStore.loadVoiceConfig(service)
+        val mode = if (voiceConfig.engineMode == VOICE_MODE_SERVER) {
+            DictationMode.ServerRecord
+        } else {
+            DictationMode.Record
+        }
+        startDictation(mode)
     }
 
     private fun handleCancelTap() {
@@ -415,7 +414,9 @@ internal object DebugVoiceBridge {
                 restoreOriginalFieldText()
             }
             resetTargetState()
-            overlay?.updateState(FloatingPillState.Idle)
+            val pillMode = serviceRef?.let { currentPillMode(VoiceSettingsStore.loadVoiceConfig(it)) }
+                ?: FloatingPillMode.OnDevice
+            overlay?.updateState(FloatingPillState.Idle, pillMode)
             refreshOverlayVisibility()
             return
         }
@@ -432,21 +433,30 @@ internal object DebugVoiceBridge {
             Manifest.permission.RECORD_AUDIO
         ) == PackageManager.PERMISSION_GRANTED
         if (!hasMic) {
-            showToast("Microphone permission off — grant it on TinyASR Test screen")
+            showToast("Microphone permission off — grant it in TypeAssist → Permissions or Voice Dictation")
             return
         }
 
+        val voiceConfig = VoiceSettingsStore.loadVoiceConfig(service)
+        if (mode == DictationMode.ServerRecord) {
+            if (!voiceConfig.activeSpeechProfile().isConfigured()) {
+                showToast("Speech server not configured — open TypeAssist → Voice Dictation → Server")
+                return
+            }
+        } else {
+            if (VoiceModelStore.resolveActiveModelFiles(service, voiceConfig.selectedModelId) == null) {
+                showToast("No voice model downloaded — open TypeAssist → Voice Dictation → Models")
+                return
+            }
+        }
+
         captureTargetNode(service)
-        Log.d(
-            TAG,
-            "startDictation mode=$mode pkg=$capturePackageName editable=${targetNode != null} fallbackClass=${fallbackTargetNode?.className} isPassword=$captureWasPassword"
-        )
         activeMode = mode
         latestDictatedText = ""
         pendingLiveText = null
         lastFieldWriteMs = 0L
 
-        val started = controller?.start("", mode) == true
+        val started = controller?.start("", mode, voiceConfig) == true
         if (!started) {
             resetTargetState()
             refreshOverlayVisibility()
@@ -542,8 +552,8 @@ internal object DebugVoiceBridge {
         return when (klass) {
             InputType.TYPE_CLASS_TEXT ->
                 variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
-                variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
-                variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                    variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
+                    variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
             InputType.TYPE_CLASS_NUMBER ->
                 variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
             else -> false
@@ -574,18 +584,23 @@ internal object DebugVoiceBridge {
 
     private fun handleStatusChanged(status: LiveDictationStatus) {
         val mode = activeMode
+        val pillMode = serviceRef?.let { currentPillMode(VoiceSettingsStore.loadVoiceConfig(it)) }
+            ?: FloatingPillMode.OnDevice
         val pillState = when (status) {
             LiveDictationStatus.Idle -> FloatingPillState.Idle
-            LiveDictationStatus.Loading -> {
-                if (mode == DictationMode.Record) FloatingPillState.RecordListening else FloatingPillState.LiveLoading
+            LiveDictationStatus.Loading -> when (mode) {
+                DictationMode.Record, DictationMode.ServerRecord -> FloatingPillState.RecordListening
+                else -> FloatingPillState.LiveLoading
             }
-            LiveDictationStatus.Listening -> {
-                if (mode == DictationMode.Record) FloatingPillState.RecordListening else FloatingPillState.LiveListening
+            LiveDictationStatus.Listening -> when (mode) {
+                DictationMode.Record, DictationMode.ServerRecord -> FloatingPillState.RecordListening
+                else -> FloatingPillState.LiveListening
             }
             LiveDictationStatus.Finishing -> FloatingPillState.LiveFinishing
             LiveDictationStatus.Processing -> FloatingPillState.RecordProcessing
+            LiveDictationStatus.Uploading -> FloatingPillState.Uploading
         }
-        overlay?.updateState(pillState)
+        overlay?.updateState(pillState, pillMode)
         if (status == LiveDictationStatus.Idle) {
             refreshOverlayVisibility()
         }
@@ -623,7 +638,7 @@ internal object DebugVoiceBridge {
         latestDictatedText = finalDictated
 
         if (finalDictated.isBlank()) {
-            if (mode == DictationMode.Record) {
+            if (mode == DictationMode.Record || mode == DictationMode.ServerRecord) {
                 showToast("No speech detected")
             }
             resetTargetState()
@@ -640,11 +655,11 @@ internal object DebugVoiceBridge {
             return
         }
 
+        val voiceConfig = service?.let { VoiceSettingsStore.loadVoiceConfig(it) }
         val cleanupFn = runAiCleanupFn
-        val aiEnabled = service != null && TinyAsrDebugPrefs.isAiCleanupEnabled(service) && cleanupFn != null
+        val aiEnabled = voiceConfig != null && voiceConfig.aiCleanupEnabled && cleanupFn != null
         if (aiEnabled && mode != null && (!detached || mode == DictationMode.Live)) {
             if (mode == DictationMode.Live && !detached && targetNode != null) {
-                // Keep raw dictated text safely in field before starting async AI cleanup.
                 writeDictatedTextToTarget(finalDictated, isFinal = true)
                 if (activeMode == null) {
                     return
@@ -652,9 +667,9 @@ internal object DebugVoiceBridge {
             }
             isAiCleaning = true
             val gen = ++aiCleanupGeneration
-            overlay?.updateState(FloatingPillState.AiCleaning)
-            val prompt = TinyAsrDebugPrefs.getAiCleanupPrompt(service)
-            cleanupFn(prompt, finalDictated) { result ->
+            val pillMode = currentPillMode(voiceConfig)
+            overlay?.updateState(FloatingPillState.AiCleaning, pillMode)
+            cleanupFn(voiceConfig.aiCleanupPrompt, finalDictated) { result ->
                 mainHandler.post {
                     if (gen != aiCleanupGeneration || activeMode != mode) return@post
                     isAiCleaning = false
@@ -666,7 +681,7 @@ internal object DebugVoiceBridge {
                         finalDictated
                     }
                     finalizeDictationOutput(mode, textToUse)
-                    overlay?.updateState(FloatingPillState.Idle)
+                    overlay?.updateState(FloatingPillState.Idle, pillMode)
                     resetTargetState()
                     refreshOverlayVisibility()
                 }
@@ -683,7 +698,7 @@ internal object DebugVoiceBridge {
         val service = serviceRef
         var insertedIntoTargetNode: AccessibilityNodeInfo? = null
 
-        if (mode == DictationMode.Record) {
+        if (mode == DictationMode.Record || mode == DictationMode.ServerRecord) {
             if (!detached && targetNode != null) {
                 val ok = writeDictatedTextToTarget(finalDictated, isFinal = true, allowFallbackOnFail = false)
                 if (ok) {
@@ -714,7 +729,8 @@ internal object DebugVoiceBridge {
             }
         }
 
-        if (service != null && TinyAsrDebugPrefs.isVoiceHistoryEnabled(service)) {
+        val saveHistory = service?.let { VoiceSettingsStore.loadVoiceConfig(it).saveToHistoryAndUndo } ?: true
+        if (saveHistory) {
             recordUndoStateFn?.invoke(insertedIntoTargetNode, initialFullText, finalDictated)
         }
     }
@@ -757,10 +773,6 @@ internal object DebugVoiceBridge {
         val now = SystemClock.uptimeMillis()
         val actualNow = readActualNodeText(node)
         if (now > writeGraceUntilMs && actualNow != lastWrittenText) {
-            Log.d(
-                TAG,
-                "Manual edit via poll: actual='$actualNow' last='$lastWrittenText' prev='$previousWrittenText' dictated='$dictated'"
-            )
             if (activeMode == DictationMode.Live) {
                 stopLiveOnManualEdit()
             } else {
@@ -787,7 +799,6 @@ internal object DebugVoiceBridge {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, newFullText)
         }
         val ok = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, setArgs)
-        Log.d(TAG, "ACTION_SET_TEXT ok=$ok isFinal=$isFinal newLen=${newFullText.length}")
         if (!ok) {
             if (allowFallbackOnFail) {
                 detachToClipboard("Couldn't insert text — copied to clipboard", dictated)
@@ -810,7 +821,7 @@ internal object DebugVoiceBridge {
         preferredNode: AccessibilityNodeInfo?,
         pkg: String?
     ) {
-        val textToInsert = sanitizeForTarget(rawText, pkg)
+        val textToInsert = LiveFieldEditDetector.sanitizeForTarget(rawText, pkg)
         if (textToInsert.isBlank()) {
             showToast("No speech detected")
             return
@@ -819,11 +830,6 @@ internal object DebugVoiceBridge {
         val candidateNode = preferredNode?.also { it.refresh() }
             ?: findAnyFocusedNode(service)
             ?: service.rootInActiveWindow
-        val nodeActions = candidateNode?.actionList?.joinToString(",") { it.id.toString() } ?: "none"
-        Log.i(
-            TAG,
-            "Fallback insertion pkg=$pkg nodeClass=${candidateNode?.className} editable=${candidateNode?.isEditable} focusable=${candidateNode?.isFocusable} password=${candidateNode?.isPassword} actions=[$nodeActions]"
-        )
 
         if (candidateNode?.isPassword == true || isFocusedNodePassword(service) || isCurrentEditorPassword(service)) {
             copyToClipboard(textToInsert)
@@ -831,21 +837,15 @@ internal object DebugVoiceBridge {
             return
         }
 
-        // 1. Try Android 13+ AccessibilityService InputMethod API
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             try {
                 val im = service.inputMethod
                 val ic = im?.currentInputConnection
                 val ei = im?.currentInputEditorInfo
-                Log.i(
-                    TAG,
-                    "InputMethod check im=${im != null} ic=${ic != null} editorPkg=${ei?.packageName} inputType=${ei?.inputType}"
-                )
                 if (ic != null && !isPasswordInputType(ei?.inputType ?: 0)) {
                     expectedProgrammaticText = textToInsert
                     suppressTriggersUntilMs = SystemClock.uptimeMillis() + TRIGGER_SUPPRESS_MS
                     ic.commitText(textToInsert, 1, null)
-                    Log.i(TAG, "Inserted via AccessibilityInputConnection.commitText pkg=$pkg len=${textToInsert.length}")
                     return
                 }
             } catch (t: Throwable) {
@@ -853,28 +853,18 @@ internal object DebugVoiceBridge {
             }
         }
 
-        // 2. Try clipboard + ACTION_PASTE
         copyToClipboard(textToInsert)
         if (candidateNode != null && !candidateNode.isPassword) {
             val supportsPaste = candidateNode.actionList.any { it.id == AccessibilityNodeInfo.ACTION_PASTE }
             if (supportsPaste) {
                 suppressTriggersUntilMs = SystemClock.uptimeMillis() + TRIGGER_SUPPRESS_MS
-                val pasted = candidateNode.performAction(AccessibilityNodeInfo.ACTION_PASTE)
-                Log.i(TAG, "ACTION_PASTE supportsPaste=true result=$pasted pkg=$pkg")
-                if (pasted) {
+                if (candidateNode.performAction(AccessibilityNodeInfo.ACTION_PASTE)) {
                     return
                 }
-            } else {
-                Log.i(TAG, "ACTION_PASTE not supported on node pkg=$pkg")
             }
         }
 
-        // 3. Final fallback: already copied to clipboard; notify user
         showToast("Copied transcript to clipboard")
-    }
-
-    internal fun sanitizeForTarget(text: String, pkg: String?): String {
-        return LiveFieldEditDetector.sanitizeForTarget(text, pkg)
     }
 
     private fun restoreOriginalFieldText() {
@@ -909,7 +899,9 @@ internal object DebugVoiceBridge {
         isAiCleaning = false
         controller?.cancel(notify = false, reason = "manual_edit")
         resetTargetState()
-        overlay?.updateState(FloatingPillState.Idle)
+        val pillMode = serviceRef?.let { currentPillMode(VoiceSettingsStore.loadVoiceConfig(it)) }
+            ?: FloatingPillMode.OnDevice
+        overlay?.updateState(FloatingPillState.Idle, pillMode)
         refreshOverlayVisibility()
         showToast("Live typing stopped")
     }
@@ -1001,7 +993,7 @@ internal object DebugVoiceBridge {
         }
     }
 
-    private const val TAG = "DebugVoiceBridge"
+    private const val TAG = "VoiceAccessibility"
     private const val LIVE_WRITE_INTERVAL_MS = 250L
     private const val TRIGGER_SUPPRESS_MS = 800L
     private const val WRITE_GRACE_MS = 350L
