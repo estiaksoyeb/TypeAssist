@@ -23,6 +23,7 @@ import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.createDefaultConfig
 import com.typeassist.app.data.model.GitHubRelease
 import com.typeassist.app.ui.screens.*
+import com.typeassist.app.voice.DebugVoiceEntry
 import okhttp3.OkHttpClient
 
 @OptIn(ExperimentalAnimationApi::class)
@@ -155,6 +156,7 @@ fun TypeAssistApp(client: OkHttpClient, updateInfo: GitHubRelease?) {
                     onStopTest = { prefs.edit().putBoolean("is_testing_active", false).apply() },
                     onBack = { navigateTo("home") } // Use custom navigate
                 )
+                "voice_test" -> DebugVoiceEntry.Screen(onBack = { navigateTo("home") })
             }
         }
     }

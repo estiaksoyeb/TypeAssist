@@ -5,6 +5,7 @@ import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.model.GitHubRelease
 import com.typeassist.app.R
 import com.typeassist.app.ui.components.TypingAnimationPreview
+import com.typeassist.app.voice.DebugVoiceEntry
 
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -318,6 +319,7 @@ fun HomeScreen(config: AppConfig, context: Context, updateInfo: GitHubRelease?, 
                 MenuCard(Modifier.weight(1f), "History", Icons.AutoMirrored.Filled.List) { onNavigate("history") }
                 MenuCard(Modifier.weight(1f), "Snippets", Icons.Default.Favorite) { onNavigate("snippets") }
             }
+            DebugVoiceEntry.HomeMenuSection { onNavigate("voice_test") }
 
             Spacer(modifier = Modifier.height(24.dp))
 

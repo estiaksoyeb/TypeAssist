@@ -22,6 +22,7 @@ import com.typeassist.app.api.GeminiApiClient
 import com.typeassist.app.api.LocalLlmClient
 import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.HistoryManager
+import com.typeassist.app.voice.DebugVoiceBridge
 import okhttp3.*
 import java.util.regex.Pattern
 import android.util.Log
@@ -74,6 +75,7 @@ class MyAccessibilityService : AccessibilityService() {
             isSnippetSelectionVisible = false 
         }
         startPersistentNotification()
+        DebugVoiceBridge.onServiceConnected(this)
         Log.d(TAG, "Service Connected")
     }
 
@@ -119,6 +121,8 @@ class MyAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (event == null) return
+
+        DebugVoiceBridge.onAccessibilityEvent(this, event)
 
         if (event.packageName?.toString() == packageName) {
             val prefs = getSharedPreferences("GeminiConfig", Context.MODE_PRIVATE)
@@ -556,7 +560,10 @@ class MyAccessibilityService : AccessibilityService() {
         return "(?s)(.*)" + Pattern.quote(parts[0]) + "(.+?)" + Pattern.quote(parts[1]) + "\\s*$"
     }
 
-    override fun onInterrupt() { overlayManager.hideAll() }
+    override fun onInterrupt() {
+        overlayManager.hideAll()
+        DebugVoiceBridge.onInterrupt()
+    }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
@@ -564,6 +571,7 @@ class MyAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         super.onDestroy()
+        DebugVoiceBridge.onDestroy(this)
         unloadModel()
         if (::overlayManager.isInitialized) {
             overlayManager.hideAll()
