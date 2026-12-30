@@ -8,6 +8,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -47,7 +49,8 @@ fun PermissionsScreen(
     
     var isAccessibilityEnabled by remember { mutableStateOf(false) }
     var isNotificationsEnabled by remember { mutableStateOf(false) }
-    var isBatteryOptimized by remember { mutableStateOf(true) } 
+    var isMicEnabled by remember { mutableStateOf(false) }
+    var isBatteryOptimized by remember { mutableStateOf(true) }
     
     // Xiaomi specific
     val isXiaomi = remember { XiaomiUtils.isXiaomi() }
@@ -66,6 +69,11 @@ fun PermissionsScreen(
         } else {
             true
         }
+
+        isMicEnabled = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
         
         // Battery Optimization Check
         val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -89,6 +97,12 @@ fun PermissionsScreen(
 
     LaunchedEffect(Unit) {
         checkPermissions()
+    }
+
+    val micPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        isMicEnabled = granted
     }
 
     val requiredGranted = isAccessibilityEnabled
@@ -204,6 +218,27 @@ fun PermissionsScreen(
                 )
                 Spacer(modifier = Modifier.height(12.dp))
             }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "OPTIONAL (VOICE DICTATION)",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.secondary
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            PermissionToggle(
+                title = "Microphone",
+                description = "Required only if you enable floating voice dictation.",
+                isGranted = isMicEnabled,
+                onClick = {
+                    if (!isMicEnabled) {
+                        micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                }
+            )
+            Spacer(modifier = Modifier.height(12.dp))
         }
 
         Spacer(modifier = Modifier.height(16.dp))

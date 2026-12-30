@@ -30,6 +30,11 @@ jobs:
           distribution: 'adopt'
           java-version: 17
 
+      - name: Setup Rust (TinyASR)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 

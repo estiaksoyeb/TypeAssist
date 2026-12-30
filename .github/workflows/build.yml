@@ -33,6 +33,11 @@ jobs:
           java-version: 17
           cache: 'gradle'
 
+      - name: Setup Rust (TinyASR)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
