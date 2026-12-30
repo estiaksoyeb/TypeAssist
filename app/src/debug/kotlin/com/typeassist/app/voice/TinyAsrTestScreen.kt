@@ -198,7 +198,7 @@ fun TinyAsrTestScreen(onBack: () -> Unit) {
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Show Live & Record overlay in other apps",
+                                text = "Show Live & Record overlay when a text field is focused",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

@@ -2,18 +2,24 @@ package com.typeassist.app.voice
 
 import android.Manifest
 import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 
@@ -23,8 +29,16 @@ internal object DebugVoiceBridge {
     private var serviceRef: AccessibilityService? = null
     private var prefsRef: SharedPreferences? = null
     private var prefListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+    private var screenReceiver: BroadcastReceiver? = null
     private var overlay: FloatingVoiceOverlay? = null
     private var controller: TinyAsrLiveController? = null
+
+    // Focus-gated overlay debounce
+    private var focusCheckScheduled = false
+    private val focusCheckRunnable = Runnable {
+        focusCheckScheduled = false
+        refreshOverlayVisibility()
+    }
 
     // Active dictation session state (main thread only)
     private var activeMode: DictationMode? = null
@@ -84,6 +98,32 @@ internal object DebugVoiceBridge {
         prefListener = listener
         prefs.registerOnSharedPreferenceChangeListener(listener)
 
+        if (screenReceiver == null) {
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context?, intent: Intent?) {
+                    when (intent?.action) {
+                        Intent.ACTION_SCREEN_OFF,
+                        Intent.ACTION_SCREEN_ON,
+                        Intent.ACTION_USER_PRESENT -> {
+                            mainHandler.post { refreshOverlayVisibility() }
+                        }
+                    }
+                }
+            }
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                service.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("UnspecifiedRegisterReceiverFlag")
+                service.registerReceiver(receiver, filter)
+            }
+            screenReceiver = receiver
+        }
+
         val initialEnabled = prefs.getBoolean(FloatingVoiceOverlay.KEY_FLOATING_ENABLED, false)
         mainHandler.post { applyFloatingEnabled(initialEnabled) }
     }
@@ -107,8 +147,10 @@ internal object DebugVoiceBridge {
 
     private fun applyFloatingEnabled(enabled: Boolean) {
         if (enabled) {
-            overlay?.show()
+            refreshOverlayVisibility()
         } else {
+            mainHandler.removeCallbacks(focusCheckRunnable)
+            focusCheckScheduled = false
             if (activeMode != null || TinyAsrLiveController.isAnySessionActive()) {
                 controller?.cancel()
             }
@@ -118,7 +160,45 @@ internal object DebugVoiceBridge {
         }
     }
 
+    private fun scheduleFocusCheck(delayMs: Long) {
+        if (focusCheckScheduled) return
+        focusCheckScheduled = true
+        mainHandler.postDelayed(focusCheckRunnable, delayMs)
+    }
+
+    private fun refreshOverlayVisibility() {
+        val service = serviceRef ?: return
+        if (!isFloatingEnabled(service)) {
+            overlay?.hide()
+            return
+        }
+        if (activeMode != null || TinyAsrLiveController.isAnySessionActive()) {
+            overlay?.show()
+            return
+        }
+        if (findFocusedEditableNode(service) != null) {
+            overlay?.show()
+        } else {
+            overlay?.hide()
+        }
+    }
+
     fun onAccessibilityEvent(service: AccessibilityService, event: AccessibilityEvent) {
+        if (isFloatingEnabled(service) && activeMode == null && !TinyAsrLiveController.isAnySessionActive()) {
+            when (event.eventType) {
+                AccessibilityEvent.TYPE_VIEW_FOCUSED -> {
+                    mainHandler.removeCallbacks(focusCheckRunnable)
+                    focusCheckScheduled = false
+                    scheduleFocusCheck(FOCUS_FAST_DELAY_MS)
+                }
+                AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+                AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+                AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> {
+                    scheduleFocusCheck(FOCUS_DEBOUNCE_MS)
+                }
+            }
+        }
+
         val mode = activeMode ?: return
         if (detached) return
 
@@ -182,6 +262,8 @@ internal object DebugVoiceBridge {
 
     fun onInterrupt() {
         mainHandler.post {
+            mainHandler.removeCallbacks(focusCheckRunnable)
+            focusCheckScheduled = false
             controller?.cancel()
             resetTargetState()
             overlay?.updateState(FloatingPillState.Idle)
@@ -191,11 +273,20 @@ internal object DebugVoiceBridge {
 
     fun onDestroy(service: AccessibilityService) {
         mainHandler.removeCallbacks(flushLiveRunnable)
+        mainHandler.removeCallbacks(focusCheckRunnable)
+        focusCheckScheduled = false
         prefListener?.let { listener ->
             prefsRef?.unregisterOnSharedPreferenceChangeListener(listener)
         }
         prefListener = null
         prefsRef = null
+        screenReceiver?.let { receiver ->
+            try {
+                service.unregisterReceiver(receiver)
+            } catch (_: Throwable) {
+            }
+        }
+        screenReceiver = null
         controller?.cancel()
         controller = null
         overlay?.hide()
@@ -254,14 +345,14 @@ internal object DebugVoiceBridge {
         val started = controller?.start("", mode) == true
         if (!started) {
             resetTargetState()
+            refreshOverlayVisibility()
             showToast("Another voice session is already running")
         }
     }
 
     private fun captureTargetNode(service: AccessibilityService) {
-        val root = service.rootInActiveWindow
-        val focused = root?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-        if (focused == null || !isUsableTarget(focused)) {
+        val focused = findFocusedEditableNode(service)
+        if (focused == null) {
             targetNode = null
             initialFullText = ""
             initialSelStart = 0
@@ -297,6 +388,28 @@ internal object DebugVoiceBridge {
         detachedNotified = false
     }
 
+    private fun findFocusedEditableNode(service: AccessibilityService): AccessibilityNodeInfo? {
+        val pm = service.getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (!pm.isInteractive) return null
+        val km = service.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        if (km.isKeyguardLocked) return null
+
+        service.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { node ->
+            node.refresh()
+            return if (isUsableTarget(node)) node else null
+        }
+
+        for (win in service.windows) {
+            if (win.type == AccessibilityWindowInfo.TYPE_APPLICATION && (win.isActive || win.isFocused)) {
+                win.root?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { node ->
+                    node.refresh()
+                    return if (isUsableTarget(node)) node else null
+                }
+            }
+        }
+        return null
+    }
+
     private fun handleStatusChanged(status: LiveDictationStatus) {
         val mode = activeMode
         val pillState = when (status) {
@@ -311,6 +424,9 @@ internal object DebugVoiceBridge {
             LiveDictationStatus.Processing -> FloatingPillState.RecordProcessing
         }
         overlay?.updateState(pillState)
+        if (status == LiveDictationStatus.Idle) {
+            refreshOverlayVisibility()
+        }
     }
 
     private fun handleTextChanged(dictated: String) {
@@ -349,6 +465,7 @@ internal object DebugVoiceBridge {
                 showToast("No speech detected")
             }
             resetTargetState()
+            refreshOverlayVisibility()
             return
         }
 
@@ -364,12 +481,14 @@ internal object DebugVoiceBridge {
             writeDictatedTextToTarget(finalDictated, isFinal = true)
         }
         resetTargetState()
+        refreshOverlayVisibility()
     }
 
     private fun handleCancelled() {
         mainHandler.removeCallbacks(flushLiveRunnable)
         pendingLiveText = null
         resetTargetState()
+        refreshOverlayVisibility()
     }
 
     private fun handleError(message: String) {
@@ -377,6 +496,7 @@ internal object DebugVoiceBridge {
         pendingLiveText = null
         showToast(message)
         resetTargetState()
+        refreshOverlayVisibility()
     }
 
     private fun writeDictatedTextToTarget(dictated: String, isFinal: Boolean) {
@@ -536,4 +656,6 @@ internal object DebugVoiceBridge {
     private const val LIVE_WRITE_INTERVAL_MS = 250L
     private const val TRIGGER_SUPPRESS_MS = 800L
     private const val WRITE_GRACE_MS = 350L
+    private const val FOCUS_FAST_DELAY_MS = 50L
+    private const val FOCUS_DEBOUNCE_MS = 150L
 }

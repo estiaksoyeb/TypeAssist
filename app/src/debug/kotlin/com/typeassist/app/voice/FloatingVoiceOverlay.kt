@@ -80,8 +80,8 @@ internal class FloatingVoiceOverlay(
             val metrics = context.resources.displayMetrics
             val defaultX = (metrics.widthPixels - dp(170)).coerceAtLeast(dp(12))
             val defaultY = (metrics.heightPixels * 0.65f).toInt()
-            val savedX = prefs.getInt(KEY_OVERLAY_X, defaultX)
-            val savedY = prefs.getInt(KEY_OVERLAY_Y, defaultY)
+            val savedX = prefs.getInt(KEY_OVERLAY_X, defaultX).coerceIn(0, (metrics.widthPixels - dp(48)).coerceAtLeast(0))
+            val savedY = prefs.getInt(KEY_OVERLAY_Y, defaultY).coerceIn(0, (metrics.heightPixels - dp(48)).coerceAtLeast(0))
 
             val params = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
