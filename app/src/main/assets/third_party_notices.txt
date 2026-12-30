@@ -1,0 +1,16 @@
+TypeAssist On-Device Voice Dictation — Third-Party Licenses & Notices
+
+1. Telegram TinyASR
+   Source: https://github.com/dkaraush/tinyasr (commit c2e03f26442ab2e4b9e14c3919a85eede2f86d84)
+   Models: https://huggingface.co/TelegramMessenger/TinyASR
+   License: Apache License, Version 2.0
+   See https://www.apache.org/licenses/LICENSE-2.0
+
+2. Silero VAD (Voice Activity Detection, downloaded on demand)
+   Source: https://github.com/snakers4/silero-vad
+   License: MIT License
+   Copyright (c) 2020-present Silero Team
+
+3. Optional TinyPAR Paragraph / Line-Break Model (downloaded on demand)
+   Source: https://huggingface.co/TelegramMessenger/TinyASR
+   License: Apache License, Version 2.0

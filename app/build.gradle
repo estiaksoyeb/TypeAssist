@@ -55,6 +55,18 @@ android {
         }
     }
 
+    // F-Droid flags Google Play signing dependency metadata blocks.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    sourceSets {
+        main {
+            jniLibs.srcDir(layout.buildDirectory.dir("tinyasr/jniLibs"))
+        }
+    }
+
     externalNativeBuild {
         cmake {
             path = "src/main/cpp/CMakeLists.txt"
@@ -113,7 +125,34 @@ android {
         buildConfig = true
     }
 
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+}
 
+def tinyAsrWorkDir = layout.buildDirectory.dir("tinyasr")
+tasks.register("buildTinyAsrNative", Exec) {
+    group = "build"
+    description = "Verify pinned TinyASR Rust sources and build libtinyasr_jni.so from source."
+    inputs.file(rootProject.file("tools/build-tinyasr.sh"))
+    inputs.file(rootProject.file("tools/tinyasr/prepare.py"))
+    inputs.file(rootProject.file("tools/tinyasr/sources.sha256"))
+    inputs.file(file("src/main/cpp/tinyasr_jni.cpp"))
+    outputs.file(tinyAsrWorkDir.map { it.file("jniLibs/arm64-v8a/libtinyasr_jni.so") })
+    doFirst {
+        def sdkDir = android.sdkDirectory.absolutePath
+        def ndkDir = new File(android.sdkDirectory, "ndk/${android.ndkVersion}").absolutePath
+        environment("TINYASR_WORK_DIR", tinyAsrWorkDir.get().asFile.absolutePath)
+        environment("ANDROID_SDK_ROOT", sdkDir)
+        environment("ANDROID_NDK_ROOT", ndkDir)
+    }
+    commandLine("bash", rootProject.file("tools/build-tinyasr.sh").absolutePath)
+}
+
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }.configureEach {
+    dependsOn("buildTinyAsrNative")
 }
 
 dependencies {
