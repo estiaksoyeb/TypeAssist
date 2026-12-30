@@ -1,5 +1,6 @@
 package com.typeassist.app.voice
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -78,6 +79,18 @@ class LiveTypingEditDetectionTest {
                 withinGrace = false,
                 removedMoreThanAdded = false
             )
+        )
+    }
+
+    @Test
+    fun terminalSanitizerStripsNewlinesOnlyForTerminalPackages() {
+        assertEquals(
+            "echo hello world",
+            LiveFieldEditDetector.sanitizeForTarget("echo hello\nworld\r\n", "com.termux")
+        )
+        assertEquals(
+            "line1\nline2",
+            LiveFieldEditDetector.sanitizeForTarget("line1\nline2", "com.google.android.keep")
         )
     }
 }

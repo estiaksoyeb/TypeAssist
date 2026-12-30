@@ -2,6 +2,7 @@ package com.typeassist.app.voice
 
 import android.Manifest
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.ClipData
@@ -17,6 +18,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.text.InputType
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -44,6 +46,9 @@ internal object DebugVoiceBridge {
     // Active dictation session state (main thread only)
     private var activeMode: DictationMode? = null
     private var targetNode: AccessibilityNodeInfo? = null
+    private var fallbackTargetNode: AccessibilityNodeInfo? = null
+    private var capturePackageName: String? = null
+    private var captureWasPassword: Boolean = false
     private var initialFullText: String = ""
     private var initialSelStart: Int = 0
     private var initialSelEnd: Int = 0
@@ -70,6 +75,7 @@ internal object DebugVoiceBridge {
 
     fun onServiceConnected(service: AccessibilityService) {
         serviceRef = service
+        ensureImeFlagIfSupported(service)
         val prefs = service.getSharedPreferences(FloatingVoiceOverlay.PREFS_NAME, Context.MODE_PRIVATE)
         prefsRef = prefs
 
@@ -87,7 +93,7 @@ internal object DebugVoiceBridge {
             context = service,
             onLiveClick = { handleLiveButtonTap() },
             onRecordClick = { handleRecordButtonTap() },
-            onRecordConfirmClick = { controller?.stop() },
+            onRecordConfirmClick = { controller?.stop("overlay_record_confirm") },
             onCancelClick = { handleCancelTap() }
         )
 
@@ -130,6 +136,22 @@ internal object DebugVoiceBridge {
         mainHandler.post { applyFloatingEnabled(initialEnabled) }
     }
 
+    private fun ensureImeFlagIfSupported(service: AccessibilityService) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            try {
+                service.serviceInfo?.let { info ->
+                    if ((info.flags and AccessibilityServiceInfo.FLAG_INPUT_METHOD_EDITOR) == 0) {
+                        info.flags = info.flags or AccessibilityServiceInfo.FLAG_INPUT_METHOD_EDITOR
+                        service.serviceInfo = info
+                        Log.i(TAG, "Added FLAG_INPUT_METHOD_EDITOR at runtime")
+                    }
+                }
+            } catch (t: Throwable) {
+                Log.w(TAG, "Failed to update serviceInfo IME flag: ${t.message}")
+            }
+        }
+    }
+
     fun isFloatingEnabled(context: Context): Boolean {
         return context.getSharedPreferences(FloatingVoiceOverlay.PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(FloatingVoiceOverlay.KEY_FLOATING_ENABLED, false)
@@ -154,7 +176,7 @@ internal object DebugVoiceBridge {
             mainHandler.removeCallbacks(focusCheckRunnable)
             focusCheckScheduled = false
             if (activeMode != null || TinyAsrLiveController.isAnySessionActive()) {
-                controller?.cancel()
+                controller?.cancel(reason = "floating_toggle_off")
             }
             resetTargetState()
             overlay?.updateState(FloatingPillState.Idle)
@@ -178,10 +200,34 @@ internal object DebugVoiceBridge {
             overlay?.show()
             return
         }
-        if (findFocusedEditableNode(service) != null) {
+        if (shouldShowOverlayWhenIdle(service)) {
             overlay?.show()
         } else {
             overlay?.hide()
+        }
+    }
+
+    private fun shouldShowOverlayWhenIdle(service: AccessibilityService): Boolean {
+        val pm = service.getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (!pm.isInteractive) return false
+        val km = service.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        if (km.isKeyguardLocked) return false
+
+        if (isFocusedNodePassword(service)) return false
+        if (findFocusedEditableNode(service) != null) return true
+
+        if (isInputMethodWindowVisible(service)) {
+            if (isCurrentEditorPassword(service)) {
+                return false
+            }
+            return true
+        }
+        return false
+    }
+
+    private fun isInputMethodWindowVisible(service: AccessibilityService): Boolean {
+        return service.windows.any { win ->
+            win.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
         }
     }
 
@@ -209,8 +255,16 @@ internal object DebugVoiceBridge {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 mainHandler.post {
                     if (activeMode == null || detached) return@post
+                    val node = targetNode
+                    if (node == null) {
+                        val currentPkg = activeRootPackage(service)
+                        if (capturePackageName != null && currentPkg != null && currentPkg != capturePackageName) {
+                            detachToClipboard(showToastMsg = null)
+                        }
+                        return@post
+                    }
                     val currentFocus = service.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-                    if (currentFocus == null || currentFocus != targetNode || !isUsableTarget(currentFocus)) {
+                    if (currentFocus == null || currentFocus != node || !isUsableTarget(currentFocus)) {
                         detachToClipboard(
                             showToastMsg = if (mode == DictationMode.Live) {
                                 "Field switched — transcript copied to clipboard"
@@ -279,7 +333,7 @@ internal object DebugVoiceBridge {
         mainHandler.post {
             mainHandler.removeCallbacks(focusCheckRunnable)
             focusCheckScheduled = false
-            controller?.cancel()
+            controller?.cancel(reason = "service_interrupt")
             resetTargetState()
             overlay?.updateState(FloatingPillState.Idle)
             overlay?.hide()
@@ -302,7 +356,7 @@ internal object DebugVoiceBridge {
             }
         }
         screenReceiver = null
-        controller?.cancel()
+        controller?.cancel(reason = "service_destroy")
         controller = null
         overlay?.hide()
         overlay = null
@@ -312,7 +366,7 @@ internal object DebugVoiceBridge {
 
     private fun handleLiveButtonTap() {
         if (activeMode == DictationMode.Live) {
-            controller?.stop()
+            controller?.stop("overlay_live_stop")
             return
         }
         if (activeMode != null || TinyAsrLiveController.isAnySessionActive()) {
@@ -337,7 +391,7 @@ internal object DebugVoiceBridge {
         if (mode == DictationMode.Live && !detached) {
             restoreOriginalFieldText()
         }
-        controller?.cancel()
+        controller?.cancel(reason = "overlay_cancel_button")
     }
 
     private fun startDictation(mode: DictationMode) {
@@ -354,7 +408,7 @@ internal object DebugVoiceBridge {
         captureTargetNode(service)
         Log.d(
             TAG,
-            "startDictation mode=$mode pkg=${targetNode?.packageName} initLen=${initialFullText.length} sel=($initialSelStart,$initialSelEnd) detached=$detached"
+            "startDictation mode=$mode pkg=$capturePackageName editable=${targetNode != null} fallbackClass=${fallbackTargetNode?.className} isPassword=$captureWasPassword"
         )
         activeMode = mode
         latestDictatedText = ""
@@ -370,7 +424,11 @@ internal object DebugVoiceBridge {
     }
 
     private fun captureTargetNode(service: AccessibilityService) {
-        val focused = findFocusedEditableNode(service)
+        capturePackageName = activeRootPackage(service)
+        captureWasPassword = isFocusedNodePassword(service) || isCurrentEditorPassword(service)
+        fallbackTargetNode = findAnyFocusedNode(service) ?: service.rootInActiveWindow
+
+        val focused = if (captureWasPassword) null else findFocusedEditableNode(service)
         if (focused == null) {
             targetNode = null
             initialFullText = ""
@@ -380,7 +438,8 @@ internal object DebugVoiceBridge {
             suffixAfterCursor = ""
             lastWrittenText = ""
             previousWrittenText = ""
-            detached = true
+            recentProgrammaticTexts.clear()
+            detached = false
             detachedNotified = false
             return
         }
@@ -407,6 +466,57 @@ internal object DebugVoiceBridge {
         recentProgrammaticTexts.addLast(fullText)
         detached = false
         detachedNotified = false
+    }
+
+    private fun activeRootPackage(service: AccessibilityService): String? {
+        service.rootInActiveWindow?.packageName?.toString()?.let { return it }
+        for (win in service.windows) {
+            if (win.type == AccessibilityWindowInfo.TYPE_APPLICATION && (win.isActive || win.isFocused)) {
+                return win.root?.packageName?.toString()
+            }
+        }
+        return null
+    }
+
+    private fun findAnyFocusedNode(service: AccessibilityService): AccessibilityNodeInfo? {
+        service.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { node ->
+            node.refresh()
+            return node
+        }
+        for (win in service.windows) {
+            if (win.type == AccessibilityWindowInfo.TYPE_APPLICATION && (win.isActive || win.isFocused)) {
+                win.root?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { node ->
+                    node.refresh()
+                    return node
+                }
+            }
+        }
+        return null
+    }
+
+    private fun isFocusedNodePassword(service: AccessibilityService): Boolean {
+        val node = findAnyFocusedNode(service) ?: return false
+        return node.isPassword
+    }
+
+    private fun isCurrentEditorPassword(service: AccessibilityService): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+        val editorInfo = service.inputMethod?.currentInputEditorInfo ?: return false
+        return isPasswordInputType(editorInfo.inputType)
+    }
+
+    private fun isPasswordInputType(inputType: Int): Boolean {
+        val klass = inputType and InputType.TYPE_MASK_CLASS
+        val variation = inputType and InputType.TYPE_MASK_VARIATION
+        return when (klass) {
+            InputType.TYPE_CLASS_TEXT ->
+                variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+            InputType.TYPE_CLASS_NUMBER ->
+                variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            else -> false
+        }
     }
 
     private fun findFocusedEditableNode(service: AccessibilityService): AccessibilityNodeInfo? {
@@ -453,7 +563,7 @@ internal object DebugVoiceBridge {
     private fun handleTextChanged(dictated: String) {
         if (activeMode != DictationMode.Live) return
         latestDictatedText = dictated
-        if (detached) return
+        if (detached || targetNode == null) return
 
         pendingLiveText = dictated
         val now = SystemClock.uptimeMillis()
@@ -470,7 +580,7 @@ internal object DebugVoiceBridge {
     private fun flushThrottledLiveWrite() {
         val text = pendingLiveText ?: return
         pendingLiveText = null
-        if (activeMode != DictationMode.Live || detached) return
+        if (activeMode != DictationMode.Live || detached || targetNode == null) return
         lastFieldWriteMs = SystemClock.uptimeMillis()
         writeDictatedTextToTarget(text, isFinal = false)
     }
@@ -490,17 +600,41 @@ internal object DebugVoiceBridge {
             return
         }
 
-        if (detached || targetNode == null) {
+        val service = serviceRef
+        if (captureWasPassword || (service != null && (isFocusedNodePassword(service) || isCurrentEditorPassword(service)))) {
             copyToClipboard(finalDictated)
-            val msg = if (targetNode == null) {
-                "No editable field — copied transcript to clipboard"
-            } else {
-                "Transcript copied to clipboard"
-            }
-            showToast(msg)
-        } else {
-            writeDictatedTextToTarget(finalDictated, isFinal = true)
+            showToast("Password field — copied transcript to clipboard")
+            resetTargetState()
+            refreshOverlayVisibility()
+            return
         }
+
+        if (mode == DictationMode.Record) {
+            if (!detached && targetNode != null) {
+                val ok = writeDictatedTextToTarget(finalDictated, isFinal = true, allowFallbackOnFail = false)
+                if (!ok && !detached && service != null) {
+                    insertWithFallback(service, finalDictated, targetNode, capturePackageName)
+                }
+            } else if (!detached && targetNode == null && service != null) {
+                insertWithFallback(service, finalDictated, fallbackTargetNode, capturePackageName)
+            } else {
+                copyToClipboard(finalDictated)
+                showToast("Transcript copied to clipboard")
+            }
+        } else {
+            if (detached || targetNode == null) {
+                copyToClipboard(finalDictated)
+                val msg = if (targetNode == null) {
+                    "No editable field — copied transcript to clipboard"
+                } else {
+                    "Transcript copied to clipboard"
+                }
+                showToast(msg)
+            } else {
+                writeDictatedTextToTarget(finalDictated, isFinal = true)
+            }
+        }
+
         resetTargetState()
         refreshOverlayVisibility()
     }
@@ -520,18 +654,24 @@ internal object DebugVoiceBridge {
         refreshOverlayVisibility()
     }
 
-    private fun writeDictatedTextToTarget(dictated: String, isFinal: Boolean) {
-        val service = serviceRef ?: return
+    private fun writeDictatedTextToTarget(
+        dictated: String,
+        isFinal: Boolean,
+        allowFallbackOnFail: Boolean = true
+    ): Boolean {
+        val service = serviceRef ?: return false
         val node = targetNode
         if (node == null || !node.refresh() || !isUsableTarget(node)) {
-            detachToClipboard("No editable field — copied transcript to clipboard", dictated)
-            return
+            if (allowFallbackOnFail) {
+                detachToClipboard("No editable field — copied transcript to clipboard", dictated)
+            }
+            return false
         }
 
         val currentFocus = service.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
         if (currentFocus == null || currentFocus != node || !isUsableTarget(currentFocus)) {
             detachToClipboard("Field switched — transcript copied to clipboard", dictated)
-            return
+            return false
         }
 
         val now = SystemClock.uptimeMillis()
@@ -546,12 +686,12 @@ internal object DebugVoiceBridge {
             } else {
                 detachToClipboard("Field edited — transcript copied to clipboard", dictated)
             }
-            return
+            return false
         }
 
         val (newFullText, cursorPos) = composeInsertion(prefixBeforeCursor, dictated, suffixAfterCursor)
         if (newFullText == lastWrittenText && !isFinal) {
-            return
+            return true
         }
 
         previousWrittenText = lastWrittenText
@@ -567,10 +707,12 @@ internal object DebugVoiceBridge {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, newFullText)
         }
         val ok = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, setArgs)
-        Log.d(TAG, "ACTION_SET_TEXT ok=$ok isFinal=$isFinal newLen=${newFullText.length} text='$newFullText'")
+        Log.d(TAG, "ACTION_SET_TEXT ok=$ok isFinal=$isFinal newLen=${newFullText.length}")
         if (!ok) {
-            detachToClipboard("Couldn't insert text — copied to clipboard", dictated)
-            return
+            if (allowFallbackOnFail) {
+                detachToClipboard("Couldn't insert text — copied to clipboard", dictated)
+            }
+            return false
         }
 
         lastWrittenText = newFullText
@@ -579,6 +721,80 @@ internal object DebugVoiceBridge {
             putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, cursorPos)
         }
         node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selArgs)
+        return true
+    }
+
+    private fun insertWithFallback(
+        service: AccessibilityService,
+        rawText: String,
+        preferredNode: AccessibilityNodeInfo?,
+        pkg: String?
+    ) {
+        val textToInsert = sanitizeForTarget(rawText, pkg)
+        if (textToInsert.isBlank()) {
+            showToast("No speech detected")
+            return
+        }
+
+        val candidateNode = preferredNode?.also { it.refresh() }
+            ?: findAnyFocusedNode(service)
+            ?: service.rootInActiveWindow
+        val nodeActions = candidateNode?.actionList?.joinToString(",") { it.id.toString() } ?: "none"
+        Log.i(
+            TAG,
+            "Fallback insertion pkg=$pkg nodeClass=${candidateNode?.className} editable=${candidateNode?.isEditable} focusable=${candidateNode?.isFocusable} password=${candidateNode?.isPassword} actions=[$nodeActions]"
+        )
+
+        if (candidateNode?.isPassword == true || isFocusedNodePassword(service) || isCurrentEditorPassword(service)) {
+            copyToClipboard(textToInsert)
+            showToast("Password field — copied transcript to clipboard")
+            return
+        }
+
+        // 1. Try Android 13+ AccessibilityService InputMethod API
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            try {
+                val im = service.inputMethod
+                val ic = im?.currentInputConnection
+                val ei = im?.currentInputEditorInfo
+                Log.i(
+                    TAG,
+                    "InputMethod check im=${im != null} ic=${ic != null} editorPkg=${ei?.packageName} inputType=${ei?.inputType}"
+                )
+                if (ic != null && !isPasswordInputType(ei?.inputType ?: 0)) {
+                    expectedProgrammaticText = textToInsert
+                    suppressTriggersUntilMs = SystemClock.uptimeMillis() + TRIGGER_SUPPRESS_MS
+                    ic.commitText(textToInsert, 1, null)
+                    Log.i(TAG, "Inserted via AccessibilityInputConnection.commitText pkg=$pkg len=${textToInsert.length}")
+                    return
+                }
+            } catch (t: Throwable) {
+                Log.w(TAG, "AccessibilityInputConnection.commitText failed: ${t.message}", t)
+            }
+        }
+
+        // 2. Try clipboard + ACTION_PASTE
+        copyToClipboard(textToInsert)
+        if (candidateNode != null && !candidateNode.isPassword) {
+            val supportsPaste = candidateNode.actionList.any { it.id == AccessibilityNodeInfo.ACTION_PASTE }
+            if (supportsPaste) {
+                suppressTriggersUntilMs = SystemClock.uptimeMillis() + TRIGGER_SUPPRESS_MS
+                val pasted = candidateNode.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+                Log.i(TAG, "ACTION_PASTE supportsPaste=true result=$pasted pkg=$pkg")
+                if (pasted) {
+                    return
+                }
+            } else {
+                Log.i(TAG, "ACTION_PASTE not supported on node pkg=$pkg")
+            }
+        }
+
+        // 3. Final fallback: already copied to clipboard; notify user
+        showToast("Copied transcript to clipboard")
+    }
+
+    internal fun sanitizeForTarget(text: String, pkg: String?): String {
+        return LiveFieldEditDetector.sanitizeForTarget(text, pkg)
     }
 
     private fun restoreOriginalFieldText() {
@@ -609,7 +825,7 @@ internal object DebugVoiceBridge {
         if (activeMode != DictationMode.Live) return
         mainHandler.removeCallbacks(flushLiveRunnable)
         pendingLiveText = null
-        controller?.cancel(notify = false)
+        controller?.cancel(notify = false, reason = "manual_edit")
         resetTargetState()
         overlay?.updateState(FloatingPillState.Idle)
         refreshOverlayVisibility()
@@ -638,6 +854,9 @@ internal object DebugVoiceBridge {
         mainHandler.removeCallbacks(flushLiveRunnable)
         activeMode = null
         targetNode = null
+        fallbackTargetNode = null
+        capturePackageName = null
+        captureWasPassword = false
         initialFullText = ""
         initialSelStart = 0
         initialSelEnd = 0
@@ -722,5 +941,20 @@ internal object LiveFieldEditDetector {
         val manualDeleteToPrevious = removedMoreThanAdded && previousWritten.length < lastWritten.length
         if (withinSuppress && matchesRecentProgrammatic && !manualDeleteToPrevious) return false
         return true
+    }
+
+    fun sanitizeForTarget(text: String, pkg: String?): String {
+        if (!isTerminalPackage(pkg)) return text
+        return text
+            .replace("\r\n", " ")
+            .replace("\n", " ")
+            .replace("\r", " ")
+            .replace(Regex(" {2,}"), " ")
+            .trim()
+    }
+
+    fun isTerminalPackage(pkg: String?): Boolean {
+        if (pkg.isNullOrBlank()) return false
+        return pkg == "com.termux" || pkg.startsWith("com.termux.")
     }
 }
