@@ -66,6 +66,8 @@
 
 -keep class com.typeassist.app.data.** { *; }
 
+-keep class com.typeassist.app.sync.RemoteConfigSyncEngine$RemoteSyncPayload { *; }
+
 -keep class com.typeassist.app.data.model.** { *; }
 
 -keep class com.typeassist.app.data.network.** { *; }
