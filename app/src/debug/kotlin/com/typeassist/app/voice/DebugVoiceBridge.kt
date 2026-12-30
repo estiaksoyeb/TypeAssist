@@ -233,16 +233,21 @@ internal object DebugVoiceBridge {
                     val node = targetNode ?: return@post
                     val source = event.source
                     if (source != null && source != node) return@post
-                    node.refresh()
+                    if (!node.refresh()) return@post
                     val actual = readActualNodeText(node)
-                    if (actual != lastWrittenText && actual != previousWrittenText && now > writeGraceUntilMs) {
-                        detachToClipboard(
-                            showToastMsg = if (mode == DictationMode.Live) {
-                                "Field edited — transcript copied to clipboard"
-                            } else {
-                                null
-                            }
-                        )
+                    val isManualEdit = LiveFieldEditDetector.isManualFieldEdit(
+                        actual = actual,
+                        lastWritten = lastWrittenText,
+                        previousWritten = previousWrittenText,
+                        withinGrace = now <= writeGraceUntilMs,
+                        removedMoreThanAdded = event.removedCount > event.addedCount
+                    )
+                    if (isManualEdit) {
+                        if (mode == DictationMode.Live) {
+                            stopLiveOnManualEdit()
+                        } else {
+                            detachToClipboard(showToastMsg = null)
+                        }
                     }
                 }
             }
@@ -516,7 +521,11 @@ internal object DebugVoiceBridge {
         val now = SystemClock.uptimeMillis()
         val actualNow = readActualNodeText(node)
         if (now > writeGraceUntilMs && actualNow != lastWrittenText) {
-            detachToClipboard("Field edited — transcript copied to clipboard", dictated)
+            if (activeMode == DictationMode.Live) {
+                stopLiveOnManualEdit()
+            } else {
+                detachToClipboard("Field edited — transcript copied to clipboard", dictated)
+            }
             return
         }
 
@@ -569,6 +578,17 @@ internal object DebugVoiceBridge {
             }
             node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selArgs)
         }
+    }
+
+    private fun stopLiveOnManualEdit() {
+        if (activeMode != DictationMode.Live) return
+        mainHandler.removeCallbacks(flushLiveRunnable)
+        pendingLiveText = null
+        controller?.cancel(notify = false)
+        resetTargetState()
+        overlay?.updateState(FloatingPillState.Idle)
+        refreshOverlayVisibility()
+        showToast("Live typing stopped")
     }
 
     private fun detachToClipboard(showToastMsg: String?, overrideText: String? = null) {
@@ -658,4 +678,19 @@ internal object DebugVoiceBridge {
     private const val WRITE_GRACE_MS = 350L
     private const val FOCUS_FAST_DELAY_MS = 50L
     private const val FOCUS_DEBOUNCE_MS = 150L
+}
+
+internal object LiveFieldEditDetector {
+    fun isManualFieldEdit(
+        actual: String,
+        lastWritten: String,
+        previousWritten: String,
+        withinGrace: Boolean,
+        removedMoreThanAdded: Boolean
+    ): Boolean {
+        if (actual == lastWritten) return false
+        val manualDeleteToPrevious = removedMoreThanAdded && previousWritten.length < lastWritten.length
+        if (actual == previousWritten && withinGrace && !manualDeleteToPrevious) return false
+        return true
+    }
 }

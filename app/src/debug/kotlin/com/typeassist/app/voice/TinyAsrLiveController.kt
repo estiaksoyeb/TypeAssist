@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 internal enum class LiveDictationStatus {
@@ -43,26 +44,40 @@ internal class TinyAsrLiveController(
     private val cancelled = AtomicBoolean(false)
     private val capturing = AtomicBoolean(false)
     private val activeModeRef = AtomicReference(DictationMode.Live)
+    private val currentRunId = AtomicLong(0L)
+    private val notifyOnExit = AtomicBoolean(true)
+
+    @Volatile
+    private var activeBusyRelease: (() -> Unit)? = null
 
     fun start(existingText: String, mode: DictationMode = DictationMode.Live): Boolean {
-        if (!globalActive.compareAndSet(false, true)) {
-            return false
-        }
-        if (!statusRef.compareAndSet(LiveDictationStatus.Idle, LiveDictationStatus.Loading)) {
-            globalActive.set(false)
+        if (!globalBusy.compareAndSet(false, true)) {
             return false
         }
 
+        val busyReleased = AtomicBoolean(false)
+        val releaseBusyOnce = {
+            if (busyReleased.compareAndSet(false, true)) {
+                globalBusy.set(false)
+            }
+        }
+
+        val runId = currentRunId.incrementAndGet()
+        activeBusyRelease = releaseBusyOnce
         activeModeRef.set(mode)
         stopRequested.set(false)
         cancelled.set(false)
         capturing.set(false)
-        mainHandler.post { onStatusChanged(LiveDictationStatus.Loading) }
+        notifyOnExit.set(true)
+        statusRef.set(LiveDictationStatus.Loading)
+        postToMain(runId) { onStatusChanged(LiveDictationStatus.Loading) }
 
         Thread({
-            when (mode) {
-                DictationMode.Live -> runLiveSessionLoop(existingText)
-                DictationMode.Record -> runRecordAndTranscribeLoop(existingText)
+            synchronized(nativeSessionLock) {
+                when (mode) {
+                    DictationMode.Live -> runLiveSessionLoop(existingText, runId, releaseBusyOnce)
+                    DictationMode.Record -> runRecordAndTranscribeLoop(existingText, runId, releaseBusyOnce)
+                }
             }
         }, "TinyAsrSessionThread").start()
         return true
@@ -83,31 +98,46 @@ internal class TinyAsrLiveController(
                 LiveDictationStatus.Finishing
             }
             if (statusRef.compareAndSet(current, nextStatus)) {
+                val runId = currentRunId.get()
                 stopRequested.set(true)
                 capturing.set(false)
-                mainHandler.post { onStatusChanged(nextStatus) }
+                postToMain(runId) { onStatusChanged(nextStatus) }
                 return
             }
         }
     }
 
-    fun cancel() {
+    fun cancel(notify: Boolean = true) {
         cancelled.set(true)
         stopRequested.set(true)
         capturing.set(false)
+        activeBusyRelease?.invoke()
+
+        if (!notify) {
+            notifyOnExit.set(false)
+            currentRunId.incrementAndGet()
+            statusRef.set(LiveDictationStatus.Idle)
+            return
+        }
+
+        val runId = currentRunId.get()
         while (true) {
             val current = statusRef.get()
             if (current == LiveDictationStatus.Idle || current == LiveDictationStatus.Finishing) {
                 return
             }
             if (statusRef.compareAndSet(current, LiveDictationStatus.Finishing)) {
-                mainHandler.post { onStatusChanged(LiveDictationStatus.Finishing) }
+                postToMain(runId) { onStatusChanged(LiveDictationStatus.Finishing) }
                 return
             }
         }
     }
 
-    private fun runLiveSessionLoop(prefix: String) {
+    private fun runLiveSessionLoop(
+        prefix: String,
+        runId: Long,
+        releaseBusyOnce: () -> Unit
+    ) {
         var handle = 0L
         var audioThread: Thread? = null
         val queue = LinkedBlockingQueue<QueueItem>()
@@ -116,50 +146,54 @@ internal class TinyAsrLiveController(
 
         try {
             val (modelFile, vadFile) = TinyAsrTester.ensureModelAndVadFiles(appContext)
-            if (stopRequested.get() || cancelled.get()) {
+            if (stopRequested.get() || cancelled.get() || currentRunId.get() != runId) {
                 return
             }
 
             handle = TinyAsrNative.sessionCreate(modelFile.absolutePath, vadFile.absolutePath)
             if (handle == 0L) {
-                postError("Failed to create TinyASR session")
+                postToMain(runId) { onError("Failed to create TinyASR session") }
                 return
             }
 
-            if (stopRequested.get() || cancelled.get()) {
+            if (stopRequested.get() || cancelled.get() || currentRunId.get() != runId) {
                 return
             }
 
             capturing.set(true)
             audioThread = Thread({
-                runAudioCaptureLoop(queue)
+                runAudioCaptureLoop(queue, runId)
             }, "TinyAsrAudioThread").also { it.start() }
 
             while (true) {
                 val item = queue.take()
                 when (item) {
                     is QueueItem.Audio -> {
-                        if (cancelled.get()) continue
+                        if (cancelled.get() || currentRunId.get() != runId) continue
                         val eventsJson = TinyAsrNative.sessionPush(handle, item.pcm)
-                        if (!cancelled.get() && state.applyEvents(eventsJson)) {
-                            postText(state.composeWithPrefix(prefix))
+                        if (!cancelled.get() && currentRunId.get() == runId && state.applyEvents(eventsJson)) {
+                            val updated = state.composeWithPrefix(prefix)
+                            postToMain(runId) { onTextChanged(updated) }
                         }
                     }
                     QueueItem.EndOfStream -> break
                 }
             }
 
-            if (!cancelled.get()) {
+            if (!cancelled.get() && currentRunId.get() == runId) {
                 val finishJson = TinyAsrNative.sessionFinish(handle)
                 state.applyEvents(finishJson)
                 val finalText = state.composeWithPrefix(prefix)
-                postText(finalText)
                 succeeded = true
-                mainHandler.post { onCompleted(finalText) }
+                postToMain(runId) {
+                    onTextChanged(finalText)
+                    onCompleted(finalText)
+                }
             }
         } catch (t: Throwable) {
-            if (!cancelled.get()) {
-                postError(t.message ?: t.toString())
+            if (!cancelled.get() && currentRunId.get() == runId) {
+                val msg = t.message ?: t.toString()
+                postToMain(runId) { onError(msg) }
             }
         } finally {
             capturing.set(false)
@@ -171,19 +205,15 @@ internal class TinyAsrLiveController(
             if (handle != 0L) {
                 TinyAsrNative.sessionFree(handle)
             }
-            val wasCancelled = cancelled.get()
-            statusRef.set(LiveDictationStatus.Idle)
-            globalActive.set(false)
-            mainHandler.post {
-                onStatusChanged(LiveDictationStatus.Idle)
-                if (wasCancelled && !succeeded) {
-                    onCancelled()
-                }
-            }
+            finishRunCleanup(runId, succeeded, releaseBusyOnce)
         }
     }
 
-    private fun runRecordAndTranscribeLoop(prefix: String) {
+    private fun runRecordAndTranscribeLoop(
+        prefix: String,
+        runId: Long,
+        releaseBusyOnce: () -> Unit
+    ) {
         var audioThread: Thread? = null
         val queue = LinkedBlockingQueue<QueueItem>()
         val chunks = ArrayList<FloatArray>()
@@ -191,20 +221,20 @@ internal class TinyAsrLiveController(
         var succeeded = false
 
         try {
-            if (stopRequested.get() || cancelled.get()) {
+            if (stopRequested.get() || cancelled.get() || currentRunId.get() != runId) {
                 return
             }
 
             capturing.set(true)
             audioThread = Thread({
-                runAudioCaptureLoop(queue)
+                runAudioCaptureLoop(queue, runId)
             }, "TinyAsrAudioThread").also { it.start() }
 
             while (true) {
                 val item = queue.take()
                 when (item) {
                     is QueueItem.Audio -> {
-                        if (!cancelled.get()) {
+                        if (!cancelled.get() && currentRunId.get() == runId) {
                             chunks.add(item.pcm)
                             totalSamples += item.pcm.size
                         }
@@ -213,14 +243,14 @@ internal class TinyAsrLiveController(
                 }
             }
 
-            if (cancelled.get()) {
+            if (cancelled.get() || currentRunId.get() != runId) {
                 return
             }
 
             if (totalSamples == 0) {
                 val finalText = TinyAsrSessionState.composeDictation(prefix, "")
                 succeeded = true
-                mainHandler.post {
+                postToMain(runId) {
                     onTextChanged(finalText)
                     onCompleted(finalText)
                 }
@@ -236,7 +266,7 @@ internal class TinyAsrLiveController(
             chunks.clear()
 
             val (modelFile, vadFile) = TinyAsrTester.ensureModelAndVadFiles(appContext)
-            if (cancelled.get()) {
+            if (cancelled.get() || currentRunId.get() != runId) {
                 return
             }
 
@@ -245,7 +275,7 @@ internal class TinyAsrLiveController(
                 vadFile.absolutePath,
                 fullPcm
             )
-            if (cancelled.get()) {
+            if (cancelled.get() || currentRunId.get() != runId) {
                 return
             }
 
@@ -255,13 +285,14 @@ internal class TinyAsrLiveController(
             )
             val finalText = TinyAsrSessionState.composeDictation(prefix, parsed.transcript)
             succeeded = true
-            mainHandler.post {
+            postToMain(runId) {
                 onTextChanged(finalText)
                 onCompleted(finalText)
             }
         } catch (t: Throwable) {
-            if (!cancelled.get()) {
-                postError(t.message ?: t.toString())
+            if (!cancelled.get() && currentRunId.get() == runId) {
+                val msg = t.message ?: t.toString()
+                postToMain(runId) { onError(msg) }
             }
         } finally {
             chunks.clear()
@@ -271,20 +302,31 @@ internal class TinyAsrLiveController(
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
             }
-            val wasCancelled = cancelled.get()
-            statusRef.set(LiveDictationStatus.Idle)
-            globalActive.set(false)
-            mainHandler.post {
-                onStatusChanged(LiveDictationStatus.Idle)
-                if (wasCancelled && !succeeded) {
-                    onCancelled()
-                }
+            finishRunCleanup(runId, succeeded, releaseBusyOnce)
+        }
+    }
+
+    private fun finishRunCleanup(
+        runId: Long,
+        succeeded: Boolean,
+        releaseBusyOnce: () -> Unit
+    ) {
+        releaseBusyOnce()
+        if (currentRunId.get() != runId || !notifyOnExit.get()) {
+            return
+        }
+        val wasCancelled = cancelled.get()
+        statusRef.set(LiveDictationStatus.Idle)
+        postToMain(runId) {
+            onStatusChanged(LiveDictationStatus.Idle)
+            if (wasCancelled && !succeeded) {
+                onCancelled()
             }
         }
     }
 
     @SuppressLint("MissingPermission")
-    private fun runAudioCaptureLoop(queue: LinkedBlockingQueue<QueueItem>) {
+    private fun runAudioCaptureLoop(queue: LinkedBlockingQueue<QueueItem>, runId: Long) {
         val sampleRate = TinyAsrTester.SAMPLE_RATE_HZ
         val chunkSamples = sampleRate / 10 // 1600 samples = 100 ms at 16 kHz
         val minBufBytes = AudioRecord.getMinBufferSize(
@@ -293,7 +335,7 @@ internal class TinyAsrLiveController(
             AudioFormat.ENCODING_PCM_16BIT
         )
         if (minBufBytes <= 0) {
-            postError("Unsupported AudioRecord configuration (minBufferSize=$minBufBytes)")
+            postToMain(runId) { onError("Unsupported AudioRecord configuration (minBufferSize=$minBufBytes)") }
             queue.put(QueueItem.EndOfStream)
             return
         }
@@ -311,26 +353,27 @@ internal class TinyAsrLiveController(
                 bufferBytes
             )
             if (audioRecord.state != AudioRecord.STATE_INITIALIZED) {
-                postError("Failed to initialize AudioRecord")
+                postToMain(runId) { onError("Failed to initialize AudioRecord") }
                 return
             }
 
             audioRecord.startRecording()
             if (audioRecord.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
-                postError("Failed to start audio recording")
+                postToMain(runId) { onError("Failed to start audio recording") }
                 return
             }
 
             val shortBuf = ShortArray(chunkSamples)
-            while (capturing.get() && !stopRequested.get() && !cancelled.get()) {
+            while (capturing.get() && !stopRequested.get() && !cancelled.get() && currentRunId.get() == runId) {
                 val read = audioRecord.read(shortBuf, 0, chunkSamples, AudioRecord.READ_BLOCKING)
                 if (read > 0) {
                     if (!markedListening) {
                         markedListening = true
                         if (!stopRequested.get() && !cancelled.get() &&
+                            currentRunId.get() == runId &&
                             statusRef.compareAndSet(LiveDictationStatus.Loading, LiveDictationStatus.Listening)
                         ) {
-                            mainHandler.post { onStatusChanged(LiveDictationStatus.Listening) }
+                            postToMain(runId) { onStatusChanged(LiveDictationStatus.Listening) }
                         }
                     }
                     val pcm = FloatArray(read)
@@ -339,16 +382,20 @@ internal class TinyAsrLiveController(
                     }
                     queue.put(QueueItem.Audio(pcm))
                 } else if (read < 0) {
-                    if (capturing.get() && !stopRequested.get() && !cancelled.get()) {
-                        postError("AudioRecord read failed (code=$read)")
+                    if (capturing.get() && !stopRequested.get() && !cancelled.get() && currentRunId.get() == runId) {
+                        postToMain(runId) { onError("AudioRecord read failed (code=$read)") }
                     }
                     break
                 }
             }
         } catch (se: SecurityException) {
-            postError("Microphone permission denied: ${se.message ?: "RECORD_AUDIO required"}")
+            postToMain(runId) {
+                onError("Microphone permission denied: ${se.message ?: "RECORD_AUDIO required"}")
+            }
         } catch (t: Throwable) {
-            postError("Audio capture failed: ${t.message ?: t.toString()}")
+            postToMain(runId) {
+                onError("Audio capture failed: ${t.message ?: t.toString()}")
+            }
         } finally {
             try {
                 if (audioRecord?.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
@@ -364,17 +411,18 @@ internal class TinyAsrLiveController(
         }
     }
 
-    private fun postText(text: String) {
-        mainHandler.post { onTextChanged(text) }
-    }
-
-    private fun postError(message: String) {
-        mainHandler.post { onError(message) }
+    private fun postToMain(runId: Long, block: () -> Unit) {
+        mainHandler.post {
+            if (currentRunId.get() == runId) {
+                block()
+            }
+        }
     }
 
     companion object {
-        private val globalActive = AtomicBoolean(false)
+        private val globalBusy = AtomicBoolean(false)
+        private val nativeSessionLock = Any()
 
-        fun isAnySessionActive(): Boolean = globalActive.get()
+        fun isAnySessionActive(): Boolean = globalBusy.get()
     }
 }
