@@ -1118,10 +1118,7 @@ internal object VoiceAccessibilityBridge {
     }
 
     private fun readActualNodeText(node: AccessibilityNodeInfo): String {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && node.isShowingHintText) {
-            return ""
-        }
-        return node.text?.toString() ?: ""
+        return AccessibilityNodeTextReader.readActualText(node)
     }
 
     private fun composeInsertion(
@@ -1204,5 +1201,54 @@ internal object LiveFieldEditDetector {
     fun isTerminalPackage(pkg: String?): Boolean {
         if (pkg.isNullOrBlank()) return false
         return pkg == "com.termux" || pkg.startsWith("com.termux.")
+    }
+}
+
+internal object AccessibilityNodeTextReader {
+    fun readActualText(node: AccessibilityNodeInfo): String {
+        val rawText = node.text?.toString() ?: ""
+        val isHintFlag = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && node.isShowingHintText
+        val hintText = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) node.hintText?.toString() else null
+        val contentDesc = node.contentDescription?.toString()
+        val actions = node.actionList
+        val supportsSetSelection = actions.any { it.id == AccessibilityNodeInfo.ACTION_SET_SELECTION }
+        val supportsMovementGranularity = actions.any {
+            it.id == AccessibilityNodeInfo.ACTION_NEXT_AT_MOVEMENT_GRANULARITY ||
+                it.id == AccessibilityNodeInfo.ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY
+        }
+        return resolveActualText(
+            rawText = rawText,
+            isShowingHintText = isHintFlag,
+            hintText = hintText,
+            contentDescription = contentDesc,
+            selectionStart = node.textSelectionStart,
+            selectionEnd = node.textSelectionEnd,
+            supportsSetSelection = supportsSetSelection,
+            supportsMovementGranularity = supportsMovementGranularity
+        )
+    }
+
+    fun resolveActualText(
+        rawText: String,
+        isShowingHintText: Boolean,
+        hintText: String?,
+        contentDescription: String?,
+        selectionStart: Int,
+        selectionEnd: Int,
+        supportsSetSelection: Boolean,
+        supportsMovementGranularity: Boolean
+    ): String {
+        if (rawText.isEmpty() || isShowingHintText) return ""
+        val collapsedAtStart = selectionStart <= 0 && selectionEnd <= 0
+        if (collapsedAtStart) {
+            if (!hintText.isNullOrEmpty() && rawText == hintText) return ""
+            if (!contentDescription.isNullOrEmpty() && rawText == contentDescription) return ""
+            // Custom EditTexts (such as Telegram's EditTextBoldCursor) copy placeholder text
+            // into info.setText() when empty without setting isShowingHintText or hintText.
+            // AOSP TextView only populates selection/granularity actions and positive indices
+            // when the underlying Editable buffer is non-empty.
+            if (!supportsSetSelection && !supportsMovementGranularity) return ""
+        }
+        return rawText
     }
 }

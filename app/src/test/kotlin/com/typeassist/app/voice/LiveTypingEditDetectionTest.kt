@@ -93,4 +93,82 @@ class LiveTypingEditDetectionTest {
             LiveFieldEditDetector.sanitizeForTarget("line1\nline2", "com.google.android.keep")
         )
     }
+
+    @Test
+    fun accessibilityNodeTextReaderIgnoresMessagingHintLeaksButKeepsRealText() {
+        // Standard Android O+ hint flag
+        assertEquals(
+            "",
+            AccessibilityNodeTextReader.resolveActualText(
+                rawText = "Message",
+                isShowingHintText = true,
+                hintText = "Message",
+                contentDescription = null,
+                selectionStart = -1,
+                selectionEnd = -1,
+                supportsSetSelection = false,
+                supportsMovementGranularity = false
+            )
+        )
+
+        // Telegram-style custom EditText exposing placeholder in text without isShowingHintText or hintText
+        assertEquals(
+            "",
+            AccessibilityNodeTextReader.resolveActualText(
+                rawText = "Broadcast",
+                isShowingHintText = false,
+                hintText = null,
+                contentDescription = null,
+                selectionStart = -1,
+                selectionEnd = -1,
+                supportsSetSelection = false,
+                supportsMovementGranularity = false
+            )
+        )
+
+        // Custom EditText with hintText matching rawText while cursor is absent or at 0
+        assertEquals(
+            "",
+            AccessibilityNodeTextReader.resolveActualText(
+                rawText = "Message",
+                isShowingHintText = false,
+                hintText = "Message",
+                contentDescription = null,
+                selectionStart = 0,
+                selectionEnd = 0,
+                supportsSetSelection = true,
+                supportsMovementGranularity = false
+            )
+        )
+
+        // User actually typed the literal word "Broadcast" into a channel field (cursor at end, selection supported)
+        assertEquals(
+            "Broadcast",
+            AccessibilityNodeTextReader.resolveActualText(
+                rawText = "Broadcast",
+                isShowingHintText = false,
+                hintText = "Broadcast",
+                contentDescription = null,
+                selectionStart = 9,
+                selectionEnd = 9,
+                supportsSetSelection = true,
+                supportsMovementGranularity = true
+            )
+        )
+
+        // User typed "Hello" and moved cursor to index 0
+        assertEquals(
+            "Hello",
+            AccessibilityNodeTextReader.resolveActualText(
+                rawText = "Hello",
+                isShowingHintText = false,
+                hintText = "Message",
+                contentDescription = null,
+                selectionStart = 0,
+                selectionEnd = 0,
+                supportsSetSelection = true,
+                supportsMovementGranularity = true
+            )
+        )
+    }
 }

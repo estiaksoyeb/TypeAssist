@@ -212,8 +212,9 @@ class MyAccessibilityService : AccessibilityService() {
             Log.d(TAG, "Event: TYPE_VIEW_TEXT_CHANGED | added: ${event.addedCount} | removed: ${event.removedCount} | text: ${event.text}")
 
             val inputNode = event.source ?: rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return
-            var currentText = inputNode.text?.toString() ?: ""
-            if (currentText.isEmpty() && event.text.isNotEmpty()) {
+            var currentText = com.typeassist.app.voice.AccessibilityNodeTextReader.readActualText(inputNode)
+            val nodeHasRawText = !inputNode.text.isNullOrEmpty()
+            if (currentText.isEmpty() && !nodeHasRawText && event.text.isNotEmpty()) {
                 currentText = event.text.joinToString("")
             }
             if (VoiceAccessibilityBridge.shouldIgnoreTextEvent(currentText)) {
