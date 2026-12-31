@@ -1270,4 +1270,88 @@
     <string name="service_toast_empty_ai_output">Model returned empty output — try a smarter model or increase max tokens</string>
     <!-- Toast shown after successfully reverting the most recent replacement via Undo. -->
     <string name="service_toast_undone">Undone!</string>
+
+    <!-- Command Library templates & animated preview demos -->
+    <!-- Title of the Professional Email template in Command Gallery. -->
+    <string name="command_title_professional_email">Professional Email</string>
+    <!-- Description of the Professional Email template in Command Gallery. -->
+    <string name="command_desc_professional_email">Turns rough notes into a formal business email.</string>
+    <!-- Title of the Summarize template in Command Gallery. -->
+    <string name="command_title_summarize">Summarize</string>
+    <!-- Description of the Summarize template in Command Gallery. -->
+    <string name="command_desc_summarize">Condenses long text into key points.</string>
+    <!-- Title of the Explain Like I'm 5 template in Command Gallery. -->
+    <string name="command_title_eli5">Explain Like I\'m 5</string>
+    <!-- Description of the Explain Like I'm 5 template in Command Gallery. -->
+    <string name="command_desc_eli5">Simplifies complex topics for easy understanding.</string>
+    <!-- Title of the Friendly Reply template in Command Gallery. -->
+    <string name="command_title_reply_friendly">Reply (Friendly)</string>
+    <!-- Description of the Friendly Reply template in Command Gallery. -->
+    <string name="command_desc_reply_friendly">Generates a warm, friendly response to a message.</string>
+    <!-- Title of the Action Items template in Command Gallery. -->
+    <string name="command_title_action_items">Action Items</string>
+    <!-- Description of the Action Items template in Command Gallery. -->
+    <string name="command_desc_action_items">Extracts tasks and action items from a meeting note or text.</string>
+    <!-- Title of the Fix & Improve template in Command Gallery. -->
+    <string name="command_title_fix_improve">Fix &amp; Improve</string>
+    <!-- Description of the Fix & Improve template in Command Gallery. -->
+    <string name="command_desc_fix_improve">Aggressively fixes grammar AND makes the writing flow better.</string>
+    <!-- Title of the Translate to Spanish template in Command Gallery. -->
+    <string name="command_title_translate_spanish">Translate to Spanish</string>
+    <!-- Description of the Translate to Spanish template in Command Gallery. -->
+    <string name="command_desc_translate_spanish">Quickly translates any text into Spanish.</string>
+    <!-- Title of the Inline Ask template in Command Gallery. -->
+    <string name="command_title_inline_ask">Inline Ask</string>
+    <!-- Description of the Inline Ask template in Command Gallery. -->
+    <string name="command_desc_inline_ask">Place this anywhere to get a quick answer mid-sentence.</string>
+
+    <!-- Animated typing preview sample 1 input showing .ta ask trigger. -->
+    <string name="preview_question">Capital of France? .ta</string>
+    <!-- Animated typing preview sample 1 expected answer. -->
+    <string name="preview_answer">Paris</string>
+    <!-- Animated typing preview sample 2 input with intentional typo for .g grammar fix. -->
+    <string name="preview_grammar_query">i go home yestarday .g</string>
+    <!-- Animated typing preview sample 2 corrected output. -->
+    <string name="preview_grammar_answer">I went home yesterday.</string>
+    <!-- Animated typing preview sample 3 input showing .tr translation trigger. -->
+    <string name="preview_translate_query">你好世界 .tr</string>
+    <!-- Animated typing preview sample 3 translated output. -->
+    <string name="preview_translate_answer">Hello World</string>
+
+    <!-- Did You Know demo 1 input demonstrating formal rewrite command. -->
+    <string name="dyk_demo_formal_in">Hey boss i cant come today …Make it formal…</string>
+    <!-- Did You Know demo 1 output demonstrating formal rewrite result. -->
+    <string name="dyk_demo_formal_out">Dear Manager,\nI am writing to inform you that I will be unable to attend work today.</string>
+    <!-- Did You Know demo 2 input demonstrating inline translation command. -->
+    <string name="dyk_demo_translate_in">Hola amigo …Translate to English…</string>
+    <!-- Did You Know demo 2 output demonstrating inline translation result. -->
+    <string name="dyk_demo_translate_out">Hello friend</string>
+    <!-- Did You Know demo 3 input demonstrating emoji insertion command. -->
+    <string name="dyk_demo_calendar_in">Meeting at 5pm …Add calendar emoji…</string>
+    <!-- Did You Know demo 3 output demonstrating emoji insertion result. -->
+    <string name="dyk_demo_calendar_out">Meeting at 5pm 📅</string>
+    <!-- Did You Know calculator demo 1 input. -->
+    <string name="dyk_demo_math_total_in">Total: (.c: 25 * 4)</string>
+    <!-- Did You Know calculator demo 1 output. -->
+    <string name="dyk_demo_math_total_out">Total: 100</string>
+    <!-- Did You Know calculator demo 2 input. -->
+    <string name="dyk_demo_math_share_in">Share: (.c: 150 / 3)</string>
+    <!-- Did You Know calculator demo 2 output. -->
+    <string name="dyk_demo_math_share_out">Share: 50</string>
+    <!-- Did You Know calculator demo 3 input. -->
+    <string name="dyk_demo_math_area_in">Area: (.c: 3.14 * 5^2)</string>
+    <!-- Did You Know calculator demo 3 output. -->
+    <string name="dyk_demo_math_area_out">Area: 78.5</string>
+    <!-- Did You Know snippet demo 1 trigger. -->
+    <string name="dyk_demo_email_in">..email</string>
+    <!-- Did You Know snippet demo 1 expanded email example. -->
+    <string name="dyk_demo_email_out">my.name@example.com</string>
+    <!-- Did You Know snippet demo 2 trigger. -->
+    <string name="dyk_demo_addr_in">..addr</string>
+    <!-- Did You Know snippet demo 2 expanded address example. -->
+    <string name="dyk_demo_addr_out">123 Main St, New York, NY</string>
+    <!-- Did You Know snippet demo 3 quick-save command. -->
+    <string name="dyk_demo_save_in">(.save:ph:+15550199)</string>
+    <!-- Did You Know snippet demo 3 confirmation example. -->
+    <string name="dyk_demo_save_out">(Snippet \'ph\' saved!)</string>
 </resources>

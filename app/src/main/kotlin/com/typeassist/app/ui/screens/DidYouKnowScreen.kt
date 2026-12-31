@@ -48,9 +48,9 @@ fun DidYouKnowScreen(onFinished: () -> Unit) {
             subtitle = stringResource(R.string.dyk_prompt_anywhere_subtitle),
             description = stringResource(R.string.dyk_prompt_anywhere_desc),
             examples = listOf(
-                "Hey boss i cant come today ...Make it formal..." to "Dear Manager,\nI am writing to inform you that I will be unable to attend work today.",
-                "Hola amigo ...Translate to English..." to "Hello friend",
-                "Meeting at 5pm ...Add calendar emoji..." to "Meeting at 5pm 📅"
+                stringResource(R.string.dyk_demo_formal_in) to stringResource(R.string.dyk_demo_formal_out),
+                stringResource(R.string.dyk_demo_translate_in) to stringResource(R.string.dyk_demo_translate_out),
+                stringResource(R.string.dyk_demo_calendar_in) to stringResource(R.string.dyk_demo_calendar_out)
             ),
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -60,9 +60,9 @@ fun DidYouKnowScreen(onFinished: () -> Unit) {
             subtitle = stringResource(R.string.dyk_instant_math_subtitle),
             description = stringResource(R.string.dyk_instant_math_desc),
             examples = listOf(
-                "Total: (.c: 25 * 4)" to "Total: 100",
-                "Share: (.c: 150 / 3)" to "Share: 50",
-                "Area: (.c: 3.14 * 5^2)" to "Area: 78.5"
+                stringResource(R.string.dyk_demo_math_total_in) to stringResource(R.string.dyk_demo_math_total_out),
+                stringResource(R.string.dyk_demo_math_share_in) to stringResource(R.string.dyk_demo_math_share_out),
+                stringResource(R.string.dyk_demo_math_area_in) to stringResource(R.string.dyk_demo_math_area_out)
             ),
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer
@@ -72,9 +72,9 @@ fun DidYouKnowScreen(onFinished: () -> Unit) {
             subtitle = stringResource(R.string.dyk_snippets_subtitle),
             description = stringResource(R.string.dyk_snippets_desc),
             examples = listOf(
-                "..email" to "my.name@example.com",
-                "..addr" to "123 Main St, New York, NY",
-                "(.save:ph:+15550199)" to "(Snippet 'ph' saved!)"
+                stringResource(R.string.dyk_demo_email_in) to stringResource(R.string.dyk_demo_email_out),
+                stringResource(R.string.dyk_demo_addr_in) to stringResource(R.string.dyk_demo_addr_out),
+                stringResource(R.string.dyk_demo_save_in) to stringResource(R.string.dyk_demo_save_out)
             ),
             containerColor = MaterialTheme.colorScheme.tertiaryContainer,
             contentColor = MaterialTheme.colorScheme.onTertiaryContainer

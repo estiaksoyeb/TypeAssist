@@ -96,7 +96,7 @@ fun CommandLibraryScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack:
                             }
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.library_toast_added, template.title),
+                                context.getString(R.string.library_toast_added, context.getString(template.titleRes)),
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -109,18 +109,19 @@ fun CommandLibraryScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack:
         }
 
         if (selectedTemplate != null) {
+            val tmpl = selectedTemplate!!
             AlertDialog(
                 onDismissRequest = { selectedTemplate = null },
-                title = { Text(selectedTemplate?.title ?: "") },
+                title = { Text(stringResource(tmpl.titleRes)) },
                 text = {
                     Column {
-                        Text(selectedTemplate?.description ?: "", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(tmpl.descriptionRes), fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(12.dp))
                         Text(stringResource(R.string.library_trigger_heading), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        Text(selectedTemplate?.recommendedTrigger ?: "", fontSize = 14.sp)
+                        Text(tmpl.recommendedTrigger, fontSize = 14.sp)
                         Spacer(Modifier.height(12.dp))
                         Text(stringResource(R.string.commands_system_prompt_label) + ":", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        Text(selectedTemplate?.systemPrompt ?: "", fontSize = 13.sp, lineHeight = 18.sp)
+                        Text(tmpl.systemPrompt, fontSize = 13.sp, lineHeight = 18.sp)
                     }
                 },
                 confirmButton = {
@@ -149,7 +150,7 @@ fun TemplateCard(template: CommandTemplate, onAdd: () -> Unit, onViewInfo: () ->
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        template.title,
+                        stringResource(template.titleRes),
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
                         color = MaterialTheme.colorScheme.primary
@@ -171,7 +172,7 @@ fun TemplateCard(template: CommandTemplate, onAdd: () -> Unit, onViewInfo: () ->
                     }
                 }
                 Text(
-                    template.description,
+                    stringResource(template.descriptionRes),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
