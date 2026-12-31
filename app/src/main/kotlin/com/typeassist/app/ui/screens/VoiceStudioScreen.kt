@@ -1953,51 +1953,35 @@ private fun VoiceOptionsTab(
 
             HorizontalDivider()
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        stringResource(R.string.voice_history_undo_title),
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        stringResource(R.string.voice_history_undo_desc),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Switch(
-                    checked = voiceConfig.saveToHistoryAndUndo,
-                    onCheckedChange = { checked -> onUpdateVoiceConfig { it.copy(saveToHistoryAndUndo = checked) } }
-                )
-            }
+            VoiceOptionSwitchRow(
+                title = stringResource(R.string.voice_show_on_focus_title),
+                description = stringResource(R.string.voice_show_on_focus_desc),
+                checked = voiceConfig.isShowOnFieldFocusEnabled(),
+                onCheckedChange = { checked -> onUpdateVoiceConfig { it.copy(showOnFieldFocus = checked) } }
+            )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        stringResource(R.string.voice_ai_cleanup_title),
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        stringResource(R.string.voice_ai_cleanup_desc),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Switch(
-                    checked = voiceConfig.aiCleanupEnabled,
-                    onCheckedChange = { checked -> onUpdateVoiceConfig { it.copy(aiCleanupEnabled = checked) } }
-                )
-            }
+            VoiceOptionSwitchRow(
+                title = stringResource(R.string.voice_show_on_keyboard_title),
+                description = stringResource(R.string.voice_show_on_keyboard_desc),
+                checked = voiceConfig.isShowOnKeyboardVisibleEnabled(),
+                onCheckedChange = { checked -> onUpdateVoiceConfig { it.copy(showOnKeyboardVisible = checked) } }
+            )
+
+            HorizontalDivider()
+
+            VoiceOptionSwitchRow(
+                title = stringResource(R.string.voice_history_undo_title),
+                description = stringResource(R.string.voice_history_undo_desc),
+                checked = voiceConfig.saveToHistoryAndUndo,
+                onCheckedChange = { checked -> onUpdateVoiceConfig { it.copy(saveToHistoryAndUndo = checked) } }
+            )
+
+            VoiceOptionSwitchRow(
+                title = stringResource(R.string.voice_ai_cleanup_title),
+                description = stringResource(R.string.voice_ai_cleanup_desc),
+                checked = voiceConfig.aiCleanupEnabled,
+                onCheckedChange = { checked -> onUpdateVoiceConfig { it.copy(aiCleanupEnabled = checked) } }
+            )
 
             if (voiceConfig.aiCleanupEnabled) {
                 OutlinedTextField(
@@ -2013,6 +1997,37 @@ private fun VoiceOptionsTab(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun VoiceOptionSwitchRow(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                description,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange
+        )
     }
 }
 

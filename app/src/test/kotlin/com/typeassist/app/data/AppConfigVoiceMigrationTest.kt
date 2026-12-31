@@ -22,8 +22,20 @@ class AppConfigVoiceMigrationTest {
         assertEquals("en", normalized.voiceConfig.language)
         assertEquals(600, normalized.voiceConfig.maxRecordingSeconds)
         assertEquals(10, normalized.voiceConfig.swipeDismissMinutes)
+        assertTrue(normalized.voiceConfig.isShowOnFieldFocusEnabled())
+        assertTrue(normalized.voiceConfig.isShowOnKeyboardVisibleEnabled())
         assertTrue(normalized.voiceConfig.speechProfiles.isNotEmpty())
         assertEquals("default", normalized.voiceConfig.activeSpeechProfile().id)
+    }
+
+    @Test
+    fun legacyVoiceConfigWithoutVisibilityFlagsDefaultsBothToTrue() {
+        val preTriggerVoiceJson = """{"isAppEnabled":true,"voiceConfig":{"enabled":true}}"""
+        val parsed = Gson().fromJson(preTriggerVoiceJson, AppConfig::class.java)
+        val normalized = normalizeAppConfig(parsed)
+
+        assertTrue(normalized.voiceConfig.isShowOnFieldFocusEnabled())
+        assertTrue(normalized.voiceConfig.isShowOnKeyboardVisibleEnabled())
     }
 
     @Test

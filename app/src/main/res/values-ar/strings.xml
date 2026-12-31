@@ -673,4 +673,8 @@
     <string name="voice_duration_30m">30 د</string>
     <string name="voice_duration_1h">1 س</string>
     <string name="voice_dismiss_target_desc">إخفاء أزرار الصوت</string>
+    <string name="voice_show_on_focus_title">إظهار عند تركيز حقل الإدخال</string>
+    <string name="voice_show_on_focus_desc">يظهر عند تركيز حقل نصي (بعض تطبيقات المراسلة تركز الحقل قبل فتح لوحة المفاتيح)</string>
+    <string name="voice_show_on_keyboard_title">إظهار عند فتح لوحة المفاتيح</string>
+    <string name="voice_show_on_keyboard_desc">يظهر كلما كانت لوحة المفاتيح على الشاشة ظاهرة</string>
 </resources>

@@ -303,7 +303,7 @@ internal object VoiceAccessibilityBridge {
             overlay?.hide()
             return
         }
-        if (shouldShowOverlayWhenIdle(service)) {
+        if (shouldShowOverlayWhenIdle(service, voiceConfig)) {
             updateIdleOverlay(voiceConfig)
             overlay?.show()
         } else {
@@ -311,22 +311,28 @@ internal object VoiceAccessibilityBridge {
         }
     }
 
-    private fun shouldShowOverlayWhenIdle(service: AccessibilityService): Boolean {
+    private fun shouldShowOverlayWhenIdle(service: AccessibilityService, voiceConfig: VoiceConfig): Boolean {
         val pm = service.getSystemService(Context.POWER_SERVICE) as PowerManager
-        if (!pm.isInteractive) return false
+        val isInteractive = pm.isInteractive
         val km = service.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
-        if (km.isKeyguardLocked) return false
+        val isKeyguardLocked = km.isKeyguardLocked
+        if (!isInteractive || isKeyguardLocked) return false
 
-        if (isFocusedNodePassword(service)) return false
-        if (findFocusedEditableNode(service) != null) return true
+        val hasFocusedPassword = isFocusedNodePassword(service)
+        val hasFocusedEditable = !hasFocusedPassword && findFocusedEditableNode(service) != null
+        val isKeyboardVisible = isInputMethodWindowVisible(service)
+        val isEditorPassword = isKeyboardVisible && isCurrentEditorPassword(service)
 
-        if (isInputMethodWindowVisible(service)) {
-            if (isCurrentEditorPassword(service)) {
-                return false
-            }
-            return true
-        }
-        return false
+        return FloatingVisibilityPolicy.shouldShowWhenIdle(
+            showOnFieldFocus = voiceConfig.isShowOnFieldFocusEnabled(),
+            showOnKeyboardVisible = voiceConfig.isShowOnKeyboardVisibleEnabled(),
+            isInteractive = isInteractive,
+            isKeyguardLocked = isKeyguardLocked,
+            hasFocusedPassword = hasFocusedPassword,
+            hasFocusedEditable = hasFocusedEditable,
+            isKeyboardVisible = isKeyboardVisible,
+            isEditorPassword = isEditorPassword
+        )
     }
 
     private fun isInputMethodWindowVisible(service: AccessibilityService): Boolean {
@@ -1250,5 +1256,24 @@ internal object AccessibilityNodeTextReader {
             if (!supportsSetSelection && !supportsMovementGranularity) return ""
         }
         return rawText
+    }
+}
+
+internal object FloatingVisibilityPolicy {
+    fun shouldShowWhenIdle(
+        showOnFieldFocus: Boolean,
+        showOnKeyboardVisible: Boolean,
+        isInteractive: Boolean,
+        isKeyguardLocked: Boolean,
+        hasFocusedPassword: Boolean,
+        hasFocusedEditable: Boolean,
+        isKeyboardVisible: Boolean,
+        isEditorPassword: Boolean
+    ): Boolean {
+        if (!isInteractive || isKeyguardLocked) return false
+        if (hasFocusedPassword) return false
+        if (showOnFieldFocus && hasFocusedEditable) return true
+        if (showOnKeyboardVisible && isKeyboardVisible && !isEditorPassword) return true
+        return false
     }
 }

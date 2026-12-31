@@ -1404,4 +1404,12 @@
     <string name="voice_duration_1h">1h</string>
     <!-- Spoken accessibility description for the bottom-center dismiss drop zone while dragging the pill. -->
     <string name="voice_dismiss_target_desc">Hide voice buttons</string>
+    <!-- Options tab toggle title controlling whether the floating pill appears on input field cursor focus. -->
+    <string name="voice_show_on_focus_title">Show on Input Focus</string>
+    <!-- Options tab toggle subtitle explaining input-focus pill trigger behavior in messaging apps. -->
+    <string name="voice_show_on_focus_desc">Appear when a text field gets cursor focus (some messaging apps focus before the keyboard opens)</string>
+    <!-- Options tab toggle title controlling whether the floating pill appears whenever the keyboard is visible. -->
+    <string name="voice_show_on_keyboard_title">Show When Keyboard Is Open</string>
+    <!-- Options tab toggle subtitle explaining on-screen keyboard pill trigger behavior. -->
+    <string name="voice_show_on_keyboard_desc">Appear whenever the on-screen keyboard is visible</string>
 </resources>

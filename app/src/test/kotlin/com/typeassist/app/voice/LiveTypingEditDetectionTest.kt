@@ -171,4 +171,99 @@ class LiveTypingEditDetectionTest {
             )
         )
     }
+
+    @Test
+    fun floatingVisibilityPolicyRespectsFocusAndKeyboardToggles() {
+        // Focus-disabled + keyboard-enabled: stays hidden in Telegram/WhatsApp until keyboard opens.
+        assertFalse(
+            FloatingVisibilityPolicy.shouldShowWhenIdle(
+                showOnFieldFocus = false,
+                showOnKeyboardVisible = true,
+                isInteractive = true,
+                isKeyguardLocked = false,
+                hasFocusedPassword = false,
+                hasFocusedEditable = true,
+                isKeyboardVisible = false,
+                isEditorPassword = false
+            )
+        )
+        assertTrue(
+            FloatingVisibilityPolicy.shouldShowWhenIdle(
+                showOnFieldFocus = false,
+                showOnKeyboardVisible = true,
+                isInteractive = true,
+                isKeyguardLocked = false,
+                hasFocusedPassword = false,
+                hasFocusedEditable = true,
+                isKeyboardVisible = true,
+                isEditorPassword = false
+            )
+        )
+
+        // Focus-enabled + keyboard-disabled: ignores keyboard-only windows without editable focus.
+        assertFalse(
+            FloatingVisibilityPolicy.shouldShowWhenIdle(
+                showOnFieldFocus = true,
+                showOnKeyboardVisible = false,
+                isInteractive = true,
+                isKeyguardLocked = false,
+                hasFocusedPassword = false,
+                hasFocusedEditable = false,
+                isKeyboardVisible = true,
+                isEditorPassword = false
+            )
+        )
+        assertTrue(
+            FloatingVisibilityPolicy.shouldShowWhenIdle(
+                showOnFieldFocus = true,
+                showOnKeyboardVisible = false,
+                isInteractive = true,
+                isKeyguardLocked = false,
+                hasFocusedPassword = false,
+                hasFocusedEditable = true,
+                isKeyboardVisible = false,
+                isEditorPassword = false
+            )
+        )
+
+        // Password fields never show regardless of toggles.
+        assertFalse(
+            FloatingVisibilityPolicy.shouldShowWhenIdle(
+                showOnFieldFocus = true,
+                showOnKeyboardVisible = true,
+                isInteractive = true,
+                isKeyguardLocked = false,
+                hasFocusedPassword = true,
+                hasFocusedEditable = true,
+                isKeyboardVisible = true,
+                isEditorPassword = true
+            )
+        )
+        assertFalse(
+            FloatingVisibilityPolicy.shouldShowWhenIdle(
+                showOnFieldFocus = false,
+                showOnKeyboardVisible = true,
+                isInteractive = true,
+                isKeyguardLocked = false,
+                hasFocusedPassword = false,
+                hasFocusedEditable = false,
+                isKeyboardVisible = true,
+                isEditorPassword = true
+            )
+        )
+
+        // Both disabled: never appears automatically when idle.
+        assertFalse(
+            FloatingVisibilityPolicy.shouldShowWhenIdle(
+                showOnFieldFocus = false,
+                showOnKeyboardVisible = false,
+                isInteractive = true,
+                isKeyguardLocked = false,
+                hasFocusedPassword = false,
+                hasFocusedEditable = true,
+                isKeyboardVisible = true,
+                isEditorPassword = false
+            )
+        )
+    }
 }

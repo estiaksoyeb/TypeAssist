@@ -68,12 +68,18 @@ data class VoiceConfig(
     var tinyParEnabled: Boolean = false,
     var maxRecordingSeconds: Int = 600,
     var swipeDismissMinutes: Int = 10,
+    var showOnFieldFocus: Boolean? = true,
+    var showOnKeyboardVisible: Boolean? = true,
     var saveToHistoryAndUndo: Boolean = true,
     var aiCleanupEnabled: Boolean = false,
     var aiCleanupPrompt: String = DEFAULT_VOICE_CLEANUP_PROMPT,
     var activeSpeechProfileId: String = "default",
     var speechProfiles: MutableList<SpeechServerProfile> = mutableListOf(SpeechServerProfile())
 ) : Serializable {
+    fun isShowOnFieldFocusEnabled(): Boolean = showOnFieldFocus != false
+
+    fun isShowOnKeyboardVisibleEnabled(): Boolean = showOnKeyboardVisible != false
+
     fun activeSpeechProfile(): SpeechServerProfile {
         val list = speechProfiles
         return list.firstOrNull { it.id == activeSpeechProfileId } ?: list.firstOrNull() ?: SpeechServerProfile()
@@ -113,6 +119,8 @@ fun normalizeAppConfig(config: AppConfig): AppConfig {
         if (vc.selectedModelId == null) vc.selectedModelId = ""
         if (vc.language == null) vc.language = "en"
         if (vc.swipeDismissMinutes <= 0) vc.swipeDismissMinutes = 10
+        if (vc.showOnFieldFocus == null) vc.showOnFieldFocus = true
+        if (vc.showOnKeyboardVisible == null) vc.showOnKeyboardVisible = true
         if (vc.quickLanguages == null) vc.quickLanguages = mutableListOf()
         vc.quickLanguages = vc.quickLanguages
             .asSequence()
