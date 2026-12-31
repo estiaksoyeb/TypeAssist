@@ -106,7 +106,7 @@ class MyAccessibilityService : AccessibilityService() {
             val intent = Intent(this, com.typeassist.app.MainActivity::class.java)
             val pendingIntent = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
 
-            val largeIcon = android.graphics.BitmapFactory.decodeResource(resources, R.mipmap.ic_launcher)
+            val largeIcon = renderNotificationLargeIcon()
 
             val notification = NotificationCompat.Builder(this, "typeassist_service")
                 .setContentTitle(getString(R.string.service_notification_title))
@@ -123,6 +123,16 @@ class MyAccessibilityService : AccessibilityService() {
             Log.e(TAG, "Error starting notification", e)
         }
     }
+
+    private fun renderNotificationLargeIcon(): android.graphics.Bitmap? = runCatching {
+        val drawable = androidx.core.content.ContextCompat.getDrawable(this, R.mipmap.ic_launcher) ?: return@runCatching null
+        val sizePx = (48f * resources.displayMetrics.density).toInt().coerceAtLeast(64)
+        val bitmap = android.graphics.Bitmap.createBitmap(sizePx, sizePx, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        drawable.setBounds(0, 0, canvas.width, canvas.height)
+        drawable.draw(canvas)
+        bitmap
+    }.getOrNull()
 
     private fun isDarkMode(): Boolean {
         return (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
