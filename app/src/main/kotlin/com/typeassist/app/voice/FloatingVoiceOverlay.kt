@@ -56,6 +56,7 @@ internal class FloatingVoiceOverlay(
     private var langSpacerView: View? = null
     private var languageBtn: TextView? = null
     private var layoutParams: WindowManager.LayoutParams? = null
+    private var anchoredRight = true
     private var currentState = FloatingPillState.Idle
     private var currentMode = FloatingPillMode.OnDevice
     private var currentLanguageLabel: String? = null
@@ -100,17 +101,54 @@ internal class FloatingVoiceOverlay(
             val btn3 = createPillButton(minWidthDp = 36, horizontalPadDp = 10)
 
             container.addView(grip)
+            container.addView(btn3)
+            container.addView(langSpacer)
             container.addView(btn1)
             container.addView(spacer)
             container.addView(btn2)
-            container.addView(langSpacer)
-            container.addView(btn3)
+
+            rootView = container
+            primaryBtn = btn1
+            spacerView = spacer
+            secondaryBtn = btn2
+            langSpacerView = langSpacer
+            languageBtn = btn3
+            renderState(currentState, currentMode, currentLanguageLabel)
+
+            // Measure before attaching so we know exact width for right-edge anchoring
+            // and migrating any legacy left-based coordinate cleanly.
+            val measureSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            container.measure(measureSpec, measureSpec)
+            val initialWidth = container.measuredWidth.coerceAtLeast(dp(48))
+            val initialHeight = container.measuredHeight.coerceAtLeast(dp(48))
 
             val metrics = context.resources.displayMetrics
-            val defaultX = (metrics.widthPixels - dp(170)).coerceAtLeast(dp(12))
+            val maxX = (metrics.widthPixels - initialWidth).coerceAtLeast(0)
+            val maxY = (metrics.heightPixels - initialHeight).coerceAtLeast(0)
+            val anchorRight: Boolean
+            val initialX: Int
+            if (prefs.contains(KEY_OVERLAY_ANCHOR_RIGHT)) {
+                anchorRight = prefs.getBoolean(KEY_OVERLAY_ANCHOR_RIGHT, true)
+                initialX = prefs.getInt(KEY_OVERLAY_EDGE_X, dp(12)).coerceIn(0, maxX)
+            } else if (prefs.contains(KEY_OVERLAY_X)) {
+                val legacyLeftX = prefs.getInt(KEY_OVERLAY_X, 0).coerceIn(0, maxX)
+                anchorRight = VoiceOverlayAnchor.shouldAnchorRight(
+                    pillCenterX = legacyLeftX + initialWidth / 2,
+                    screenWidthPx = metrics.widthPixels
+                )
+                initialX = VoiceOverlayAnchor.edgeOffsetForSide(
+                    anchoredRight = anchorRight,
+                    leftEdgePx = legacyLeftX,
+                    viewWidthPx = initialWidth,
+                    screenWidthPx = metrics.widthPixels
+                )
+            } else {
+                anchorRight = true
+                initialX = dp(12).coerceIn(0, maxX)
+            }
+            anchoredRight = anchorRight
             val defaultY = (metrics.heightPixels * 0.65f).toInt()
-            val savedX = prefs.getInt(KEY_OVERLAY_X, defaultX).coerceIn(0, (metrics.widthPixels - dp(48)).coerceAtLeast(0))
-            val savedY = prefs.getInt(KEY_OVERLAY_Y, defaultY).coerceIn(0, (metrics.heightPixels - dp(48)).coerceAtLeast(0))
+            val savedY = prefs.getInt(KEY_OVERLAY_Y, defaultY).coerceIn(0, maxY)
 
             val params = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
@@ -120,8 +158,8 @@ internal class FloatingVoiceOverlay(
                     WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                 PixelFormat.TRANSLUCENT
             ).apply {
-                gravity = Gravity.TOP or Gravity.START
-                x = savedX
+                gravity = Gravity.TOP or if (anchorRight) Gravity.RIGHT else Gravity.LEFT
+                x = initialX
                 y = savedY
             }
 
@@ -133,10 +171,15 @@ internal class FloatingVoiceOverlay(
                 val view = rootView
                 if (p != null && view != null) {
                     val m = context.resources.displayMetrics
-                    val maxX = (m.widthPixels - view.width).coerceAtLeast(0)
-                    val maxY = (m.heightPixels - view.height).coerceAtLeast(0)
-                    p.x = (p.x + dx).coerceIn(0, maxX)
-                    p.y = (p.y + dy).coerceIn(0, maxY)
+                    val dragMaxY = (m.heightPixels - view.height).coerceAtLeast(0)
+                    p.x = VoiceOverlayAnchor.applyDragDeltaX(
+                        anchoredRight = anchoredRight,
+                        paramX = p.x,
+                        dx = dx,
+                        viewWidthPx = view.width,
+                        screenWidthPx = m.widthPixels
+                    )
+                    p.y = (p.y + dy).coerceIn(0, dragMaxY)
                     try {
                         windowManager.updateViewLayout(view, p)
                     } catch (_: Exception) {
@@ -152,22 +195,43 @@ internal class FloatingVoiceOverlay(
                 if (droppedToDismiss) {
                     hide()
                     onSwipeDismiss()
-                } else if (p != null) {
+                } else if (view != null && p != null) {
+                    val m = context.resources.displayMetrics
+                    val leftX = VoiceOverlayAnchor.leftEdgeFromParams(
+                        anchoredRight = anchoredRight,
+                        paramX = p.x,
+                        viewWidthPx = view.width,
+                        screenWidthPx = m.widthPixels
+                    )
+                    val newAnchorRight = VoiceOverlayAnchor.shouldAnchorRight(
+                        pillCenterX = leftX + view.width / 2,
+                        screenWidthPx = m.widthPixels
+                    )
+                    val newEdgeX = VoiceOverlayAnchor.edgeOffsetForSide(
+                        anchoredRight = newAnchorRight,
+                        leftEdgePx = leftX,
+                        viewWidthPx = view.width,
+                        screenWidthPx = m.widthPixels
+                    )
+                    if (newAnchorRight != anchoredRight || newEdgeX != p.x) {
+                        anchoredRight = newAnchorRight
+                        p.gravity = Gravity.TOP or if (newAnchorRight) Gravity.RIGHT else Gravity.LEFT
+                        p.x = newEdgeX
+                        try {
+                            windowManager.updateViewLayout(view, p)
+                        } catch (_: Exception) {
+                        }
+                    }
                     prefs.edit()
-                        .putInt(KEY_OVERLAY_X, p.x)
+                        .putBoolean(KEY_OVERLAY_ANCHOR_RIGHT, newAnchorRight)
+                        .putInt(KEY_OVERLAY_EDGE_X, newEdgeX)
+                        .putInt(KEY_OVERLAY_X, leftX)
                         .putInt(KEY_OVERLAY_Y, p.y)
                         .apply()
                 }
             }
 
-            rootView = container
-            primaryBtn = btn1
-            spacerView = spacer
-            secondaryBtn = btn2
-            langSpacerView = langSpacer
-            languageBtn = btn3
             layoutParams = params
-            renderState(currentState, currentMode, currentLanguageLabel)
 
             try {
                 windowManager.addView(container, params)
@@ -274,8 +338,14 @@ internal class FloatingVoiceOverlay(
         val m = context.resources.displayMetrics
         val targetSizePx = dp(DISMISS_TARGET_SIZE_DP)
         val bottomMarginPx = dp(DISMISS_TARGET_BOTTOM_MARGIN_DP)
+        val leftX = VoiceOverlayAnchor.leftEdgeFromParams(
+            anchoredRight = anchoredRight,
+            paramX = params.x,
+            viewWidthPx = pillView.width,
+            screenWidthPx = m.widthPixels
+        )
         return VoiceOverlaySnooze.isInsideDismissTarget(
-            pillCenterX = params.x + pillView.width / 2,
+            pillCenterX = leftX + pillView.width / 2,
             pillCenterY = params.y + pillView.height / 2,
             targetCenterX = m.widthPixels / 2,
             targetCenterY = m.heightPixels - bottomMarginPx - targetSizePx / 2,
@@ -333,44 +403,44 @@ internal class FloatingVoiceOverlay(
             FloatingPillState.LiveLoading -> {
                 spacer.visibility = View.VISIBLE
                 btn2.visibility = View.VISIBLE
-                styleButton(btn1, context.getString(R.string.voice_pill_loading), 0xFFD97706.toInt(), true) { onLiveClick() }
-                styleButton(btn2, context.getString(R.string.voice_pill_cancel), 0xFFEF4444.toInt(), true) { onCancelClick() }
+                styleButton(btn1, context.getString(R.string.voice_pill_cancel), 0xFFEF4444.toInt(), true) { onCancelClick() }
+                styleButton(btn2, context.getString(R.string.voice_pill_loading), 0xFFD97706.toInt(), true) { onLiveClick() }
             }
             FloatingPillState.LiveListening -> {
                 spacer.visibility = View.VISIBLE
                 btn2.visibility = View.VISIBLE
-                styleButton(btn1, context.getString(R.string.voice_pill_live_stop), 0xFFDC2626.toInt(), true) { onLiveClick() }
-                styleButton(btn2, context.getString(R.string.voice_pill_cancel), 0xFF475569.toInt(), true) { onCancelClick() }
+                styleButton(btn1, context.getString(R.string.voice_pill_cancel), 0xFF475569.toInt(), true) { onCancelClick() }
+                styleButton(btn2, context.getString(R.string.voice_pill_live_stop), 0xFFDC2626.toInt(), true) { onLiveClick() }
             }
             FloatingPillState.LiveFinishing -> {
                 spacer.visibility = View.VISIBLE
                 btn2.visibility = View.VISIBLE
-                styleButton(btn1, context.getString(R.string.voice_pill_stopping), 0xFF64748B.toInt(), false) {}
-                styleButton(btn2, context.getString(R.string.voice_pill_cancel), 0xFF334155.toInt(), false) {}
+                styleButton(btn1, context.getString(R.string.voice_pill_cancel), 0xFF334155.toInt(), false) {}
+                styleButton(btn2, context.getString(R.string.voice_pill_stopping), 0xFF64748B.toInt(), false) {}
             }
             FloatingPillState.RecordListening -> {
                 spacer.visibility = View.VISIBLE
                 btn2.visibility = View.VISIBLE
-                styleButton(btn1, context.getString(R.string.voice_pill_confirm), 0xFF16A34A.toInt(), true) { onRecordConfirmClick() }
-                styleButton(btn2, context.getString(R.string.voice_pill_cancel), 0xFFDC2626.toInt(), true) { onCancelClick() }
+                styleButton(btn1, context.getString(R.string.voice_pill_cancel), 0xFFDC2626.toInt(), true) { onCancelClick() }
+                styleButton(btn2, context.getString(R.string.voice_pill_confirm), 0xFF16A34A.toInt(), true) { onRecordConfirmClick() }
             }
             FloatingPillState.RecordProcessing -> {
                 spacer.visibility = View.VISIBLE
                 btn2.visibility = View.VISIBLE
-                styleButton(btn1, context.getString(R.string.voice_pill_processing), 0xFFD97706.toInt(), false) {}
-                styleButton(btn2, context.getString(R.string.voice_pill_cancel), 0xFFDC2626.toInt(), true) { onCancelClick() }
+                styleButton(btn1, context.getString(R.string.voice_pill_cancel), 0xFFDC2626.toInt(), true) { onCancelClick() }
+                styleButton(btn2, context.getString(R.string.voice_pill_processing), 0xFFD97706.toInt(), false) {}
             }
             FloatingPillState.Uploading -> {
                 spacer.visibility = View.VISIBLE
                 btn2.visibility = View.VISIBLE
-                styleButton(btn1, context.getString(R.string.voice_pill_uploading), 0xFF0284C7.toInt(), false) {}
-                styleButton(btn2, context.getString(R.string.voice_pill_cancel), 0xFFDC2626.toInt(), true) { onCancelClick() }
+                styleButton(btn1, context.getString(R.string.voice_pill_cancel), 0xFFDC2626.toInt(), true) { onCancelClick() }
+                styleButton(btn2, context.getString(R.string.voice_pill_uploading), 0xFF0284C7.toInt(), false) {}
             }
             FloatingPillState.AiCleaning -> {
                 spacer.visibility = View.VISIBLE
                 btn2.visibility = View.VISIBLE
-                styleButton(btn1, context.getString(R.string.voice_pill_polishing), 0xFF0284C7.toInt(), false) {}
-                styleButton(btn2, context.getString(R.string.voice_pill_cancel), 0xFFDC2626.toInt(), true) { onCancelClick() }
+                styleButton(btn1, context.getString(R.string.voice_pill_cancel), 0xFFDC2626.toInt(), true) { onCancelClick() }
+                styleButton(btn2, context.getString(R.string.voice_pill_polishing), 0xFF0284C7.toInt(), false) {}
             }
         }
     }
@@ -486,6 +556,8 @@ internal class FloatingVoiceOverlay(
         const val PREFS_NAME = "VoiceOverlayPrefs"
         private const val KEY_OVERLAY_X = "overlay_x"
         private const val KEY_OVERLAY_Y = "overlay_y"
+        private const val KEY_OVERLAY_ANCHOR_RIGHT = "overlay_anchor_right"
+        private const val KEY_OVERLAY_EDGE_X = "overlay_edge_x"
         private const val DISMISS_TARGET_SIZE_DP = 56
         private const val DISMISS_TARGET_BOTTOM_MARGIN_DP = 64
         private const val DISMISS_HIT_RADIUS_DP = 76
@@ -519,5 +591,55 @@ internal object VoiceOverlaySnooze {
             (pillCenterX - targetCenterX).toDouble(),
             (pillCenterY - targetCenterY).toDouble()
         ) <= radiusPx
+    }
+}
+
+internal object VoiceOverlayAnchor {
+    /** Anchors the right edge whenever the pill sits on the right half of the screen so width changes shrink/expand inward from the left. */
+    fun shouldAnchorRight(pillCenterX: Int, screenWidthPx: Int): Boolean =
+        pillCenterX >= screenWidthPx / 2
+
+    fun leftEdgeFromParams(
+        anchoredRight: Boolean,
+        paramX: Int,
+        viewWidthPx: Int,
+        screenWidthPx: Int
+    ): Int {
+        val maxX = (screenWidthPx - viewWidthPx).coerceAtLeast(0)
+        return if (anchoredRight) {
+            (screenWidthPx - viewWidthPx - paramX).coerceIn(0, maxX)
+        } else {
+            paramX.coerceIn(0, maxX)
+        }
+    }
+
+    fun edgeOffsetForSide(
+        anchoredRight: Boolean,
+        leftEdgePx: Int,
+        viewWidthPx: Int,
+        screenWidthPx: Int
+    ): Int {
+        val maxX = (screenWidthPx - viewWidthPx).coerceAtLeast(0)
+        val clampedLeft = leftEdgePx.coerceIn(0, maxX)
+        return if (anchoredRight) {
+            (screenWidthPx - viewWidthPx - clampedLeft).coerceIn(0, maxX)
+        } else {
+            clampedLeft
+        }
+    }
+
+    fun applyDragDeltaX(
+        anchoredRight: Boolean,
+        paramX: Int,
+        dx: Int,
+        viewWidthPx: Int,
+        screenWidthPx: Int
+    ): Int {
+        val maxX = (screenWidthPx - viewWidthPx).coerceAtLeast(0)
+        return if (anchoredRight) {
+            (paramX - dx).coerceIn(0, maxX)
+        } else {
+            (paramX + dx).coerceIn(0, maxX)
+        }
     }
 }
