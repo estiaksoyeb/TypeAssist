@@ -22,6 +22,7 @@ import com.typeassist.app.MainActivity
 import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.createDefaultConfig
 import com.typeassist.app.data.model.GitHubRelease
+import com.typeassist.app.data.normalizeAppConfig
 import com.typeassist.app.ui.screens.*
 import okhttp3.OkHttpClient
 
@@ -42,24 +43,7 @@ fun TypeAssistApp(client: OkHttpClient, updateInfo: GitHubRelease?) {
             val json = prefs.getString("config_json", null)
             if (json != null) {
                 val loadedConfig = gson.fromJson(json, AppConfig::class.java)
-                // Handle missing fields from older versions
-                if (loadedConfig.savedCustomConfigs == null) {
-                    loadedConfig.savedCustomConfigs = mutableListOf()
-                }
-                if (loadedConfig.snippets == null) {
-                    loadedConfig.snippets = mutableListOf()
-                }
-                // Migration: Convert old single content to contents list
-                loadedConfig.snippets?.forEach { snippet ->
-                    if (snippet.contents == null) snippet.contents = mutableListOf()
-                    if (snippet.content != null && snippet.content!!.isNotEmpty()) {
-                        if (!snippet.contents.contains(snippet.content!!)) {
-                            snippet.contents.add(snippet.content!!)
-                        }
-                        snippet.content = ""
-                    }
-                }
-                loadedConfig
+                normalizeAppConfig(loadedConfig)
             } else createDefaultConfig()
         } catch (e: Exception) { createDefaultConfig() })
     }
@@ -155,6 +139,15 @@ fun TypeAssistApp(client: OkHttpClient, updateInfo: GitHubRelease?) {
                     onStopTest = { prefs.edit().putBoolean("is_testing_active", false).apply() },
                     onBack = { navigateTo("home") } // Use custom navigate
                 )
+                "voice" -> {
+                    val tab = try { screen.split(":")[1].toInt() } catch (_: Exception) { 0 }
+                    VoiceStudioScreen(
+                        config = config,
+                        onSave = { saveConfig(it) },
+                        onBack = { navigateTo("home") },
+                        initialTab = tab
+                    )
+                }
             }
         }
     }

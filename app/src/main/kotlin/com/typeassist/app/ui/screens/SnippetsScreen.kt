@@ -1,9 +1,6 @@
 package com.typeassist.app.ui.screens
 
-import com.typeassist.app.R
-
 import android.app.Activity
-import androidx.compose.ui.res.stringResource
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -25,10 +22,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import com.typeassist.app.R
 import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.Snippet
 
@@ -65,13 +64,13 @@ fun SnippetsScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () ->
     Scaffold(
         topBar = { 
             TopAppBar(
-                title = { Text(stringResource(R.string.ui_snippets)) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.ui_back)) } },
+                title = { Text(stringResource(R.string.snippets_title)) }, 
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.action_back)) } },
                 actions = {
                     IconButton(onClick = { isSortAlphabetical = !isSortAlphabetical }) {
                         Icon(
                             Icons.Default.Sort,
-                            contentDescription = stringResource(R.string.ui_toggle_sort),
+                            contentDescription = stringResource(R.string.snippets_toggle_sort_desc),
                             tint = if (isSortAlphabetical) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -91,7 +90,7 @@ fun SnippetsScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () ->
                 }, 
                 containerColor = MaterialTheme.colorScheme.primary
             ) { 
-                Icon(Icons.Default.Add, stringResource(R.string.ui_add_new_snippet))
+                Icon(Icons.Default.Add, stringResource(R.string.snippets_add_desc)) 
             } 
         }
     ) { p ->
@@ -101,11 +100,11 @@ fun SnippetsScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () ->
                 modifier = Modifier.fillMaxWidth().padding(16.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text(stringResource(R.string.ui_usage), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                    Text(stringResource(R.string.ui_type_1_s_trigger_name_to_expand, config.snippetTriggerPrefix), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    Text(stringResource(R.string.snippets_usage_heading), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    Text(stringResource(R.string.snippets_usage_body, config.snippetTriggerPrefix), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
                     Spacer(Modifier.height(4.dp))
-                    Text(stringResource(R.string.ui_quick_save), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                    Text(stringResource(R.string.ui_type_save_name_content_to_save_instant), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    Text(stringResource(R.string.snippets_quick_save_heading), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    Text(stringResource(R.string.snippets_quick_save_body), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
                 }
             }
 
@@ -115,12 +114,12 @@ fun SnippetsScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () ->
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
-                placeholder = { Text(stringResource(R.string.ui_search_snippets)) },
-                leadingIcon = { Icon(Icons.Default.Search, stringResource(R.string.ui_search)) },
+                placeholder = { Text(stringResource(R.string.snippets_search_placeholder)) },
+                leadingIcon = { Icon(Icons.Default.Search, stringResource(R.string.snippets_search_desc)) },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
                         IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Default.Clear, stringResource(R.string.ui_clear))
+                            Icon(Icons.Default.Clear, stringResource(R.string.action_clear))
                         }
                     }
                 },
@@ -151,11 +150,17 @@ fun SnippetsScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () ->
                         ) {
                             Column(modifier = Modifier.weight(1f)) { 
                                 Text(s.trigger, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 16.sp)
-                                val subText = if (s.contents.size > 1) "${s.contents.size} variations" else if (s.contents.isNotEmpty()) s.contents[0] else ""
+                                val subText = if (s.contents.size > 1) {
+                                    stringResource(R.string.snippets_variations_count, s.contents.size)
+                                } else if (s.contents.isNotEmpty()) {
+                                    s.contents[0]
+                                } else {
+                                    ""
+                                }
                                 Text(subText, maxLines = 1, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) 
                             }
                             IconButton(onClick = { snippetToDelete = s }) { 
-                                Icon(Icons.Default.Delete, "Delete", tint = MaterialTheme.colorScheme.error) 
+                                Icon(Icons.Default.Delete, stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error) 
                             }
                         }
                     }
@@ -167,18 +172,18 @@ fun SnippetsScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () ->
         if (showEditDialog) {
             AlertDialog(
                 onDismissRequest = { showEditDialog = false },
-                title = { Text(if (originalTrigger == null) stringResource(R.string.ui_new_snippet) else stringResource(R.string.ui_edit_snippet)) },
+                title = { Text(if (originalTrigger == null) stringResource(R.string.snippets_dialog_new_title) else stringResource(R.string.snippets_dialog_edit_title)) },
                 text = {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         OutlinedTextField(
                             value = tTrigger, 
                             onValueChange = { tTrigger = it }, 
-                            label = { Text(stringResource(R.string.ui_trigger_name_e_g_email)) },
+                            label = { Text(stringResource(R.string.snippets_trigger_label)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
                         Spacer(Modifier.height(16.dp))
-                        Text(stringResource(R.string.ui_variations), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(stringResource(R.string.snippets_variations_heading), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         
                         Box(modifier = Modifier.weight(1f, fill = false).heightIn(max = 300.dp)) {
                             LazyColumn {
@@ -190,13 +195,13 @@ fun SnippetsScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () ->
                                         OutlinedTextField(
                                             value = content,
                                             onValueChange = { tContents[index] = it },
-                                            label = { Text(stringResource(R.string.ui_variation_1_s, index + 1)) },
+                                            label = { Text(stringResource(R.string.snippets_variation_item_label, index + 1)) },
                                             modifier = Modifier.weight(1f),
                                             minLines = 1
                                         )
                                         if (tContents.size > 1) {
                                             IconButton(onClick = { tContents.removeAt(index) }) {
-                                                Icon(Icons.Default.Close, stringResource(R.string.ui_remove), tint = MaterialTheme.colorScheme.error)
+                                                Icon(Icons.Default.Close, stringResource(R.string.snippets_remove_desc), tint = MaterialTheme.colorScheme.error)
                                             }
                                         }
                                     }
@@ -205,9 +210,9 @@ fun SnippetsScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () ->
                                     TextButton(
                                         onClick = { tContents.add("") }
                                     ) {
-                                        Icon(Icons.Default.Add, stringResource(R.string.ui_add))
+                                        Icon(Icons.Default.Add, stringResource(R.string.snippets_add_desc_short))
                                         Spacer(Modifier.width(8.dp))
-                                        Text(stringResource(R.string.ui_add_variation))
+                                        Text(stringResource(R.string.snippets_add_variation))
                                     }
                                 }
                             }
@@ -222,7 +227,7 @@ fun SnippetsScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () ->
 
                             // Check for duplicate trigger if creating NEW snippet OR changing trigger of existing one
                             if (tTrigger != originalTrigger && n.any { it.trigger == tTrigger }) {
-                                Toast.makeText(context, context.getString(R.string.ui_snippet_1_s_already_exists , tTrigger), Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.snippets_toast_exists, tTrigger), Toast.LENGTH_SHORT).show()
                                 return@Button
                             }
 
@@ -232,10 +237,10 @@ fun SnippetsScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () ->
                             onSave(config.copy(snippets = n))
                             showEditDialog = false
                         }
-                    }) { Text(stringResource(R.string.ui_save)) }
+                    }) { Text(stringResource(R.string.action_save)) }
                 },
                 dismissButton = { 
-                    TextButton(onClick = { showEditDialog = false }) { Text(stringResource(R.string.ui_cancel)) }
+                    TextButton(onClick = { showEditDialog = false }) { Text(stringResource(R.string.action_cancel)) } 
                 }
             )
         }
@@ -243,8 +248,8 @@ fun SnippetsScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () ->
         if (snippetToDelete != null) {
             AlertDialog(
                 onDismissRequest = { snippetToDelete = null },
-                title = { Text(stringResource(R.string.ui_delete_snippet)) },
-                text = { Text(stringResource(R.string.ui_are_you_sure_you_want_to_delete_1_s, snippetToDelete?.trigger.orEmpty())) },
+                title = { Text(stringResource(R.string.snippets_delete_title)) },
+                text = { Text(stringResource(R.string.snippets_delete_message, snippetToDelete?.trigger.orEmpty())) },
                 confirmButton = {
                     Button(
                         onClick = {
@@ -254,10 +259,10 @@ fun SnippetsScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () ->
                             snippetToDelete = null
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                    ) { Text(stringResource(R.string.ui_delete)) }
+                    ) { Text(stringResource(R.string.action_delete)) }
                 },
                 dismissButton = { 
-                    TextButton(onClick = { snippetToDelete = null }) { Text(stringResource(R.string.ui_cancel)) }
+                    TextButton(onClick = { snippetToDelete = null }) { Text(stringResource(R.string.action_cancel)) } 
                 }
             )
         }

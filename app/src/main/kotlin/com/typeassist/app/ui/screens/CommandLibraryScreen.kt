@@ -1,9 +1,6 @@
 package com.typeassist.app.ui.screens
 
-import com.typeassist.app.R
-
 import android.widget.Toast
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -17,9 +14,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.typeassist.app.R
 import com.typeassist.app.data.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -31,10 +30,10 @@ fun CommandLibraryScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack:
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.ui_command_gallery)) },
+                title = { Text(stringResource(R.string.library_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.ui_back))
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -53,13 +52,13 @@ fun CommandLibraryScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack:
         ) {
             item {
                 Text(
-                    stringResource(R.string.ui_discover_pro_commands),
+                    stringResource(R.string.library_heading),
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    stringResource(R.string.ui_tap_to_add_a_command_to_your_collectio),
+                    stringResource(R.string.library_subtitle),
                     fontSize = 14.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 16.dp)
@@ -67,7 +66,6 @@ fun CommandLibraryScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack:
             }
 
             items(CommandLibrary.templates) { template ->
-                val recommendedTrigger = stringResource(template.recommendedTriggerRes)
                 TemplateCard(
                     template = template,
                     onAdd = {
@@ -75,24 +73,32 @@ fun CommandLibraryScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack:
                         val currentInline = config.inlineCommands ?: mutableListOf()
                         
                         val exists = if (template.isInline) {
-                            currentInline.any { it.pattern == recommendedTrigger }
+                            currentInline.any { it.pattern == template.recommendedTrigger }
                         } else {
-                            currentTriggers.any { it.pattern == recommendedTrigger }
+                            currentTriggers.any { it.pattern == template.recommendedTrigger }
                         }
 
                         if (exists) {
-                            Toast.makeText(context, context.getString(R.string.ui_trigger_1_s_already_exists , recommendedTrigger), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.library_toast_trigger_exists, template.recommendedTrigger),
+                                Toast.LENGTH_SHORT
+                            ).show()
                         } else {
                             if (template.isInline) {
                                 val newList = currentInline.toMutableList()
-                                newList.add(InlineCommand(recommendedTrigger, template.systemPrompt))
+                                newList.add(InlineCommand(template.recommendedTrigger, template.systemPrompt))
                                 onSave(config.copy(inlineCommands = newList))
                             } else {
                                 val newList = currentTriggers.toMutableList()
-                                newList.add(Trigger(recommendedTrigger, template.systemPrompt))
+                                newList.add(Trigger(template.recommendedTrigger, template.systemPrompt))
                                 onSave(config.copy(triggers = newList))
                             }
-                            Toast.makeText(context, context.getString(R.string.ui_added_1_s_to_your_commands , context.getString(template.titleRes)), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.library_toast_added, context.getString(template.titleRes)),
+                                Toast.LENGTH_SHORT
+                            ).show()
                         }
                     },
                     onViewInfo = { selectedTemplate = template }
@@ -103,23 +109,24 @@ fun CommandLibraryScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack:
         }
 
         if (selectedTemplate != null) {
+            val tmpl = selectedTemplate!!
             AlertDialog(
                 onDismissRequest = { selectedTemplate = null },
-                title = { Text(selectedTemplate?.let { stringResource(it.titleRes) } ?: "") },
+                title = { Text(stringResource(tmpl.titleRes)) },
                 text = {
                     Column {
-                        Text(selectedTemplate?.let { stringResource(it.descriptionRes) } ?: "", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(tmpl.descriptionRes), fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(12.dp))
-                        Text(stringResource(R.string.ui_trigger), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        Text(selectedTemplate?.let { stringResource(it.recommendedTriggerRes) } ?: "", fontSize = 14.sp)
+                        Text(stringResource(R.string.library_trigger_heading), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text(tmpl.recommendedTrigger, fontSize = 14.sp)
                         Spacer(Modifier.height(12.dp))
-                        Text(stringResource(R.string.ui_system_prompt), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        Text(selectedTemplate?.systemPrompt ?: "", fontSize = 13.sp, lineHeight = 18.sp)
+                        Text(stringResource(R.string.commands_system_prompt_label) + ":", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text(tmpl.systemPrompt, fontSize = 13.sp, lineHeight = 18.sp)
                     }
                 },
                 confirmButton = {
                     Button(onClick = { selectedTemplate = null }) {
-                        Text(stringResource(R.string.ui_close))
+                        Text(stringResource(R.string.action_close))
                     }
                 }
             )
@@ -129,9 +136,6 @@ fun CommandLibraryScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack:
 
 @Composable
 fun TemplateCard(template: CommandTemplate, onAdd: () -> Unit, onViewInfo: () -> Unit) {
-    val title = stringResource(template.titleRes)
-    val description = stringResource(template.descriptionRes)
-    val recommendedTrigger = stringResource(template.recommendedTriggerRes)
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -146,7 +150,7 @@ fun TemplateCard(template: CommandTemplate, onAdd: () -> Unit, onViewInfo: () ->
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        title,
+                        stringResource(template.titleRes),
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
                         color = MaterialTheme.colorScheme.primary
@@ -158,7 +162,7 @@ fun TemplateCard(template: CommandTemplate, onAdd: () -> Unit, onViewInfo: () ->
                             shape = androidx.compose.foundation.shape.RoundedCornerShape(4.dp)
                         ) {
                             Text(
-                                stringResource(R.string.ui_inline),
+                                stringResource(R.string.library_inline_badge),
                                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
@@ -168,12 +172,12 @@ fun TemplateCard(template: CommandTemplate, onAdd: () -> Unit, onViewInfo: () ->
                     }
                 }
                 Text(
-                    description,
+                    stringResource(template.descriptionRes),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    stringResource(R.string.ui_trigger_1_s, recommendedTrigger),
+                    stringResource(R.string.library_trigger_line, template.recommendedTrigger),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
@@ -181,7 +185,7 @@ fun TemplateCard(template: CommandTemplate, onAdd: () -> Unit, onViewInfo: () ->
             }
 
             IconButton(onClick = onViewInfo) {
-                Icon(Icons.Default.Info, stringResource(R.string.ui_info), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Default.Info, stringResource(R.string.library_info_desc), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
             IconButton(
@@ -191,7 +195,7 @@ fun TemplateCard(template: CommandTemplate, onAdd: () -> Unit, onViewInfo: () ->
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             ) {
-                Icon(Icons.Default.Add, stringResource(R.string.ui_add))
+                Icon(Icons.Default.Add, stringResource(R.string.snippets_add_desc_short))
             }
         }
     }

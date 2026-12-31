@@ -1,17 +1,19 @@
 package com.typeassist.app.ui.screens
 
 import com.typeassist.app.MainActivity
-import androidx.compose.ui.res.stringResource
 import com.typeassist.app.data.AppConfig
+import com.typeassist.app.data.VOICE_MODE_SERVER
 import com.typeassist.app.data.model.GitHubRelease
 import com.typeassist.app.R
 import com.typeassist.app.ui.components.TypingAnimationPreview
+import com.typeassist.app.voice.VoiceModelStore
 
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -38,6 +40,7 @@ import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Settings
@@ -92,16 +95,16 @@ fun HomeScreen(config: AppConfig, context: Context, updateInfo: GitHubRelease?, 
     if (showTroubleshootDialog) {
         AlertDialog(
             onDismissRequest = { showTroubleshootDialog = false },
-            title = { Text(stringResource(R.string.ui_app_not_working)) },
-            text = { Text(stringResource(R.string.ui_if_the_app_is_not_working_the_accessib)) },
+            title = { Text(stringResource(R.string.home_troubleshoot_title)) },
+            text = { Text(stringResource(R.string.home_troubleshoot_message)) },
             confirmButton = {
                 Button(onClick = {
                     showTroubleshootDialog = false
                     context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                }) { Text(stringResource(R.string.ui_open_settings)) }
+                }) { Text(stringResource(R.string.action_open_settings)) }
             },
             dismissButton = {
-                TextButton(onClick = { showTroubleshootDialog = false }) { Text(stringResource(R.string.ui_cancel)) }
+                TextButton(onClick = { showTroubleshootDialog = false }) { Text(stringResource(R.string.action_cancel)) }
             }
         )
     }
@@ -109,19 +112,26 @@ fun HomeScreen(config: AppConfig, context: Context, updateInfo: GitHubRelease?, 
     if (showApiKeyDialog) {
         AlertDialog(
             onDismissRequest = { showApiKeyDialog = false },
-            title = { Text(stringResource(R.string.ui_api_key_required)) },
-            text = { Text(stringResource(R.string.ui_you_haven_t_set_up_an_api_key_for_1_s_, config.provider.replaceFirstChar { it.uppercase() })) },
+            title = { Text(stringResource(R.string.home_api_key_required_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.home_api_key_required_message,
+                        config.provider.replaceFirstChar { it.uppercase() }
+                    )
+                )
+            },
             confirmButton = {
                 Button(onClick = { 
                     showApiKeyDialog = false
                     onNavigate("settings:1") 
-                }) { Text(stringResource(R.string.ui_setup_api)) }
+                }) { Text(stringResource(R.string.home_setup_api)) }
             },
             dismissButton = {
                 TextButton(onClick = { 
                     showApiKeyDialog = false
                     onToggle(true) // Enable offline mode
-                }) { Text(stringResource(R.string.ui_use_offline)) }
+                }) { Text(stringResource(R.string.home_use_offline)) }
             }
         )
     }
@@ -148,7 +158,11 @@ fun HomeScreen(config: AppConfig, context: Context, updateInfo: GitHubRelease?, 
             onCheckedChange = { newState ->
                 if (newState) {
                     if (!activity.isAccessibilityEnabled()) {
-                        android.widget.Toast.makeText(context, context.getString(R.string.ui_please_enable_accessibility_service), android.widget.Toast.LENGTH_SHORT).show()
+                        android.widget.Toast.makeText(
+                            context,
+                            context.getString(R.string.home_enable_accessibility_first),
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
                         context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                         return@Switch
                     }
@@ -204,7 +218,7 @@ fun HomeScreen(config: AppConfig, context: Context, updateInfo: GitHubRelease?, 
                     },
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(stringResource(R.string.ui_ai_power_for_your_keyboard), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.home_subtitle), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(20.dp))
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -212,8 +226,12 @@ fun HomeScreen(config: AppConfig, context: Context, updateInfo: GitHubRelease?, 
                 ) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.ui_master_switch), style = MaterialTheme.typography.titleMedium)
-                            Text(if (config.isAppEnabled) stringResource(R.string.ui_service_active) else stringResource(R.string.ui_service_paused), style = MaterialTheme.typography.bodySmall, color = if (config.isAppEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.home_master_switch), style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = if (config.isAppEnabled) stringResource(R.string.home_service_active) else stringResource(R.string.home_service_paused),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (config.isAppEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                         if (collapseFraction < 0.5f) masterSwitch()
                     }
@@ -257,7 +275,7 @@ fun HomeScreen(config: AppConfig, context: Context, updateInfo: GitHubRelease?, 
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = stringResource(R.string.ui_app_not_working_troubleshoot),
+                    text = stringResource(R.string.home_troubleshoot_link),
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.clickable { showTroubleshootDialog = true }
@@ -292,13 +310,13 @@ fun HomeScreen(config: AppConfig, context: Context, updateInfo: GitHubRelease?, 
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = stringResource(R.string.ui_menu),
+                        text = stringResource(R.string.home_menu_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = stringResource(R.string.ui_jump_to_common_actions),
+                        text = stringResource(R.string.home_menu_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -306,18 +324,70 @@ fun HomeScreen(config: AppConfig, context: Context, updateInfo: GitHubRelease?, 
             }
             Spacer(modifier = Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MenuCard(Modifier.weight(1f), stringResource(R.string.ui_commands), Icons.Default.Edit) { onNavigate("commands") }
-                MenuCard(Modifier.weight(1f), stringResource(R.string.ui_settings), Icons.Default.Settings) { onNavigate("settings") }
+                MenuCard(Modifier.weight(1f), stringResource(R.string.home_menu_commands), Icons.Default.Edit) { onNavigate("commands") }
+                MenuCard(Modifier.weight(1f), stringResource(R.string.home_menu_settings), Icons.Default.Settings) { onNavigate("settings") }
             }
             Spacer(modifier = Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MenuCard(Modifier.weight(1f), stringResource(R.string.ui_backup), Icons.Default.Code) { onNavigate("json") }
-                MenuCard(Modifier.weight(1f), stringResource(R.string.ui_test_lab), Icons.Default.Science) { onNavigate("test") }
+                MenuCard(Modifier.weight(1f), stringResource(R.string.home_menu_backup), Icons.Default.Code) { onNavigate("json") }
+                MenuCard(Modifier.weight(1f), stringResource(R.string.home_menu_test_lab), Icons.Default.Science) { onNavigate("test") }
             }
             Spacer(modifier = Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MenuCard(Modifier.weight(1f), stringResource(R.string.ui_history), Icons.AutoMirrored.Filled.List) { onNavigate("history") }
-                MenuCard(Modifier.weight(1f), stringResource(R.string.ui_snippets), Icons.Default.Favorite) { onNavigate("snippets") }
+                MenuCard(Modifier.weight(1f), stringResource(R.string.home_menu_history), Icons.AutoMirrored.Filled.List) { onNavigate("history") }
+                MenuCard(Modifier.weight(1f), stringResource(R.string.home_menu_snippets), Icons.Default.Favorite) { onNavigate("snippets") }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            val voiceSubtitle = remember(config.voiceConfig) {
+                val vc = config.voiceConfig
+                if (vc.engineMode == VOICE_MODE_SERVER) {
+                    val srv = vc.activeSpeechProfile()
+                    if (srv.isConfigured()) context.getString(R.string.voice_card_server_active, srv.name)
+                    else context.getString(R.string.voice_card_server_setup)
+                } else {
+                    if (vc.selectedModelId.isNotBlank() &&
+                        VoiceModelStore.resolveActiveModelFiles(context, vc.selectedModelId) != null
+                    ) {
+                        context.getString(R.string.voice_card_on_device_active, vc.selectedModelId, vc.language)
+                    } else {
+                        context.getString(R.string.voice_card_setup_hint)
+                    }
+                }
+            }
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.medium)
+                    .clickable { onNavigate("voice") },
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.GraphicEq,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.voice_card_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = voiceSubtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -340,13 +410,13 @@ fun HomeScreen(config: AppConfig, context: Context, updateInfo: GitHubRelease?, 
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = stringResource(R.string.ui_how_it_works),
+                        text = stringResource(R.string.home_how_it_works_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = stringResource(R.string.ui_watch_sample_triggers_resolve),
+                        text = stringResource(R.string.home_how_it_works_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -382,13 +452,13 @@ fun HomeScreen(config: AppConfig, context: Context, updateInfo: GitHubRelease?, 
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = stringResource(R.string.ui_how_to_use),
+                                text = stringResource(R.string.home_how_to_use_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = stringResource(R.string.ui_get_started_in_four_steps),
+                                text = stringResource(R.string.home_how_to_use_subtitle),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -397,17 +467,17 @@ fun HomeScreen(config: AppConfig, context: Context, updateInfo: GitHubRelease?, 
                     Spacer(modifier = Modifier.height(14.dp))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f))
                     Spacer(modifier = Modifier.height(14.dp))
-                    StepItem("1", stringResource(R.string.ui_enable_master_switch_and_permission_abov))
-                    StepItem("2", stringResource(R.string.ui_go_to_api_setup_and_add_your_gemini_key))
-                    StepItem("3", stringResource(R.string.ui_open_any_app_such_as_whatsapp_or_notes))
-                    StepItem("4", stringResource(R.string.ui_type_text_plus_a_trigger_for_example_i_g))
+                    StepItem("1", stringResource(R.string.home_step_1))
+                    StepItem("2", stringResource(R.string.home_step_2))
+                    StepItem("3", stringResource(R.string.home_step_3))
+                    StepItem("4", stringResource(R.string.home_step_4))
                     Spacer(modifier = Modifier.height(16.dp))
                     OutlinedButton(
                         onClick = { onNavigate("guide") },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
                     ) {
-                        Text(stringResource(R.string.ui_learn_more_features))
+                        Text(stringResource(R.string.home_learn_more))
                     }
                 }
             }
@@ -431,22 +501,22 @@ fun HomeScreen(config: AppConfig, context: Context, updateInfo: GitHubRelease?, 
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = stringResource(R.string.ui_command_reference),
+                        text = stringResource(R.string.home_command_ref_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = stringResource(R.string.ui_shortcuts_you_can_type_anywhere),
+                        text = stringResource(R.string.home_command_ref_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
-            CommandItem(stringResource(R.string.ui_ta), stringResource(R.string.ui_ask_ai), stringResource(R.string.ui_sends_your_text_to_ai_and_replaces_it_wi))
-            CommandItem(stringResource(R.string.ui_g), stringResource(R.string.ui_grammar_fix), stringResource(R.string.ui_fixes_spelling_punctuation_and_grammar_e))
-            CommandItem(stringResource(R.string.ui_tr), stringResource(R.string.ui_translate), stringResource(R.string.ui_translates_your_text_into_english))
-            CommandItem(stringResource(R.string.ui_polite), stringResource(R.string.ui_polite_tone), stringResource(R.string.ui_rewrites_your_text_to_be_more_profession))
+            CommandItem(".ta", stringResource(R.string.home_cmd_ta_title), stringResource(R.string.home_cmd_ta_desc))
+            CommandItem(".g", stringResource(R.string.home_cmd_g_title), stringResource(R.string.home_cmd_g_desc))
+            CommandItem(".tr", stringResource(R.string.home_cmd_tr_title), stringResource(R.string.home_cmd_tr_desc))
+            CommandItem(".polite", stringResource(R.string.home_cmd_polite_title), stringResource(R.string.home_cmd_polite_desc))
 
             Spacer(modifier = Modifier.height(40.dp))
 
@@ -600,13 +670,13 @@ fun DeveloperCreditSection() {
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = stringResource(R.string.ui_developer),
+                        text = stringResource(R.string.home_developer_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = stringResource(R.string.ui_created_by_istiak_ahmmed_soyeb),
+                        text = stringResource(R.string.home_developer_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -616,7 +686,7 @@ fun DeveloperCreditSection() {
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f))
             Spacer(modifier = Modifier.height(14.dp))
             Text(
-                text = stringResource(R.string.ui_this_app_is_free_and_open_source_reach),
+                text = stringResource(R.string.home_developer_body),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 14.sp,
                 lineHeight = 20.sp
@@ -624,24 +694,24 @@ fun DeveloperCreditSection() {
             Spacer(modifier = Modifier.height(16.dp))
             SocialLink(
                 icon = R.drawable.ic_fab_twitter,
-                text = stringResource(R.string.ui_twitter),
+                text = stringResource(R.string.home_social_twitter),
                 url = "https://twitter.com/estiaksoyeb"
             )
             Spacer(modifier = Modifier.height(8.dp))
             SocialLink(
                 icon = R.drawable.ic_fab_github,
-                text = stringResource(R.string.ui_source_code_github),
+                text = stringResource(R.string.home_social_github),
                 url = "https://github.com/estiaksoyeb/TypeAssist"
             )
             Spacer(modifier = Modifier.height(8.dp))
             SocialLink(
                 icon = R.drawable.ic_fab_telegram,
-                text = stringResource(R.string.ui_telegram_group),
+                text = stringResource(R.string.home_social_telegram),
                 url = "https://t.me/TypeAssist"
             )
             Spacer(modifier = Modifier.height(14.dp))
             Text(
-                text = stringResource(R.string.ui_feedback_and_pull_requests_are_welcome),
+                text = stringResource(R.string.home_developer_footer),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 12.sp
             )
@@ -686,7 +756,7 @@ fun SocialLink(icon: Int, text: String, url: String) {
                 fontSize = 15.sp
             )
             Text(
-                text = stringResource(R.string.ui_open_link),
+                text = stringResource(R.string.home_social_open_link),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -724,13 +794,13 @@ fun DonationSection() {
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = stringResource(R.string.ui_support_development),
+                        text = stringResource(R.string.home_support_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = stringResource(R.string.ui_keep_typeassist_free_and_open),
+                        text = stringResource(R.string.home_support_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -740,21 +810,21 @@ fun DonationSection() {
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f))
             Spacer(modifier = Modifier.height(14.dp))
             Text(
-                text = stringResource(R.string.ui_if_typeassist_saves_you_time_you_can_s),
+                text = stringResource(R.string.home_support_body),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 14.sp,
                 lineHeight = 20.sp
             )
             Spacer(modifier = Modifier.height(16.dp))
             DonationItem(
-                label = stringResource(R.string.ui_binance_pay_id_no_fee),
+                label = stringResource(R.string.home_donation_binance),
                 value = "724197813",
                 clipboardManager = clipboardManager,
                 context = context
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f), modifier = Modifier.padding(vertical = 8.dp))
             DonationItem(
-                label = stringResource(R.string.ui_usdt_trc20),
+                label = stringResource(R.string.home_donation_usdt),
                 value = "TPP5S7HdV4Hrrtp5Cjz7TNtttUAfZXJz5a",
                 clipboardManager = clipboardManager,
                 context = context
@@ -777,9 +847,17 @@ fun DonationItem(label: String, value: String, clipboardManager: androidx.compos
         
         IconButton(onClick = {
             clipboardManager.setText(AnnotatedString(value))
-            android.widget.Toast.makeText(context, context.getString(R.string.ui_copied_1_s , label), android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(
+                context,
+                context.getString(R.string.home_toast_copied_item, label),
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
         }) {
-            Icon(Icons.Default.ContentCopy, contentDescription = stringResource(R.string.ui_copy), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(
+                Icons.Default.ContentCopy,
+                contentDescription = stringResource(R.string.action_copy),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -850,13 +928,13 @@ fun DidYouKnowButton(onClick: () -> Unit, hasSeen: Boolean) {
             Spacer(modifier = Modifier.width(16.dp))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = stringResource(R.string.ui_did_you_know_2),
+                    text = stringResource(R.string.home_did_you_know_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = contentColor
                 )
                 if (!hasSeen) {
                     Text(
-                        text = stringResource(R.string.ui_tap_to_discover_hidden_power_features),
+                        text = stringResource(R.string.home_did_you_know_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = contentColor.copy(alpha = 0.8f)
                     )

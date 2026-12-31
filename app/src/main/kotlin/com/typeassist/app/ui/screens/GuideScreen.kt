@@ -1,9 +1,6 @@
 package com.typeassist.app.ui.screens
 
-import com.typeassist.app.R
-
 import android.app.Activity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,10 +22,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import com.typeassist.app.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -39,8 +38,8 @@ fun GuideScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.ui_user_guide)) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.ui_back)) } },
+                title = { Text(stringResource(R.string.guide_title)) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.action_back)) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface, titleContentColor = MaterialTheme.colorScheme.primary, navigationIconContentColor = MaterialTheme.colorScheme.primary)
             )
         }
@@ -48,62 +47,62 @@ fun GuideScreen(onBack: () -> Unit) {
         LazyColumn(modifier = Modifier.padding(p).padding(16.dp)) {
             item {
                 Text(
-                    stringResource(R.string.ui_welcome_to_typeassist),
+                    stringResource(R.string.guide_welcome_title),
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    stringResource(R.string.ui_master_your_new_ai_keyboard_assistant),
+                    stringResource(R.string.guide_welcome_subtitle),
                     fontSize = 14.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 16.dp)
                 )
             }
 
-            item { GuideSection(stringResource(R.string.ui_1_basic_ai_triggers), stringResource(R.string.ui_standard_commands_that_work_at_the_end_o),
+            item { GuideSection(stringResource(R.string.guide_sec1_title), stringResource(R.string.guide_sec1_sub), 
                 listOf(
-                    GuideItem(stringResource(R.string.ui_ta), stringResource(R.string.ui_ask_ai), stringResource(R.string.ui_type_your_question_and_end_with_ta_nexam)),
-                    GuideItem(stringResource(R.string.ui_g), stringResource(R.string.ui_fix_grammar), stringResource(R.string.ui_corrects_spelling_and_grammar_nexample_i)),
-                    GuideItem(stringResource(R.string.ui_tr), stringResource(R.string.ui_translate), stringResource(R.string.ui_translates_text_to_english_nexample_hola)),
-                    GuideItem(stringResource(R.string.ui_polite), stringResource(R.string.ui_polite_tone), stringResource(R.string.ui_rewrites_text_professionally_nexample_se))
+                    GuideItem(".ta", stringResource(R.string.guide_item_ta_title), stringResource(R.string.guide_item_ta_desc)),
+                    GuideItem(".g", stringResource(R.string.guide_item_g_title), stringResource(R.string.guide_item_g_desc)),
+                    GuideItem(".tr", stringResource(R.string.guide_item_tr_title), stringResource(R.string.guide_item_tr_desc)),
+                    GuideItem(".polite", stringResource(R.string.guide_item_polite_title), stringResource(R.string.guide_item_polite_desc))
                 )) 
             }
 
-            item { GuideSection(stringResource(R.string.ui_2_inline_ai_commands), stringResource(R.string.ui_powerful_commands_you_can_place_anywhere),
+            item { GuideSection(stringResource(R.string.guide_sec2_title), stringResource(R.string.guide_sec2_sub), 
                 listOf(
-                    GuideItem(stringResource(R.string.ui_ta_2), stringResource(R.string.ui_inline_ask), stringResource(R.string.ui_ask_ai_in_the_middle_of_a_sentence_nexam)),
-                    GuideItem(stringResource(R.string.ui_custom), stringResource(R.string.ui_make_your_own), stringResource(R.string.ui_you_can_create_your_own_patterns_like_fi))
+                    GuideItem("(.ta: ... )", stringResource(R.string.guide_item_inline_title), stringResource(R.string.guide_item_inline_desc)),
+                    GuideItem(stringResource(R.string.guide_item_custom_trigger), stringResource(R.string.guide_item_custom_title), stringResource(R.string.guide_item_custom_desc))
                 ))
             }
 
-            item { GuideSection(stringResource(R.string.ui_3_global_transformation), stringResource(R.string.ui_rewrite_everything_in_the_text_box_with_),
+            item { GuideSection(stringResource(R.string.guide_sec3_title), stringResource(R.string.guide_sec3_sub), 
                 listOf(
-                    GuideItem(stringResource(R.string.ui_instruction), stringResource(R.string.ui_global_rewrite), stringResource(R.string.ui_transform_the_whole_text_field_nexample_)),
-                    GuideItem(stringResource(R.string.ui_post_correction), stringResource(R.string.ui_refine_output), stringResource(R.string.ui_quickly_fix_ai_results_nexample_remove_m))
+                    GuideItem("...instruction...", stringResource(R.string.guide_item_global_title), stringResource(R.string.guide_item_global_desc)),
+                    GuideItem(stringResource(R.string.guide_item_post_trigger), stringResource(R.string.guide_item_post_title), stringResource(R.string.guide_item_post_desc))
                 ))
             }
 
-            item { GuideSection(stringResource(R.string.ui_4_snippets_text_expander), stringResource(R.string.ui_save_frequently_used_text_for_quick_acce),
+            item { GuideSection(stringResource(R.string.guide_sec4_title), stringResource(R.string.guide_sec4_sub), 
                 listOf(
-                    GuideItem(stringResource(R.string.ui_name), stringResource(R.string.ui_expand_snippet), stringResource(R.string.ui_type_the_prefix_followed_by_the_snippet_)),
-                    GuideItem(stringResource(R.string.ui_save_name_content), stringResource(R.string.ui_quick_save_2), stringResource(R.string.ui_save_a_new_snippet_instantly_nexample_sa))
+                    GuideItem("..name", stringResource(R.string.guide_item_snip_expand_title), stringResource(R.string.guide_item_snip_expand_desc)),
+                    GuideItem("(.save:name:content)", stringResource(R.string.guide_item_snip_save_title), stringResource(R.string.guide_item_snip_save_desc))
                 ))
             }
 
-            item { GuideSection(stringResource(R.string.ui_5_utility_belt_offline_tools), stringResource(R.string.ui_smart_tools_that_run_locally_without_ai),
+            item { GuideSection(stringResource(R.string.guide_sec5_title), stringResource(R.string.guide_sec5_sub), 
                 listOf(
-                    GuideItem(stringResource(R.string.ui_c_math), stringResource(R.string.ui_calculator), stringResource(R.string.ui_solves_math_expressions_nexample_c_25_4_)),
-                    GuideItem(stringResource(R.string.ui_now), stringResource(R.string.ui_time_stamp), stringResource(R.string.ui_inserts_current_time_yyyy_mm_dd_hh_mm)),
-                    GuideItem(stringResource(R.string.ui_date), stringResource(R.string.ui_date_stamp), stringResource(R.string.ui_inserts_current_date_format_configurable)),
-                    GuideItem(stringResource(R.string.ui_pass), stringResource(R.string.ui_password_gen), stringResource(R.string.ui_generates_a_strong_random_password))
+                    GuideItem("(.c: math )", stringResource(R.string.guide_item_calc_title), stringResource(R.string.guide_item_calc_desc)),
+                    GuideItem(".now", stringResource(R.string.guide_item_now_title), stringResource(R.string.guide_item_now_desc)),
+                    GuideItem(".date", stringResource(R.string.guide_item_date_title), stringResource(R.string.guide_item_date_desc)),
+                    GuideItem(".pass", stringResource(R.string.guide_item_pass_title), stringResource(R.string.guide_item_pass_desc))
                 ))
             }
 
-            item { GuideSection(stringResource(R.string.ui_6_safety_history), stringResource(R.string.ui_never_lose_your_work),
+            item { GuideSection(stringResource(R.string.guide_sec6_title), stringResource(R.string.guide_sec6_sub), 
                 listOf(
-                    GuideItem(stringResource(R.string.ui_undo_2), stringResource(R.string.ui_global_undo), stringResource(R.string.ui_press_the_undo_button_or_type_undo_to_re)),
-                    GuideItem(stringResource(R.string.ui_history), stringResource(R.string.ui_clipboard_history), stringResource(R.string.ui_view_and_copy_the_last_5_minutes_of_orig))
+                    GuideItem(stringResource(R.string.guide_item_undo_trigger), stringResource(R.string.guide_item_undo_title), stringResource(R.string.guide_item_undo_desc)),
+                    GuideItem(stringResource(R.string.guide_item_history_trigger), stringResource(R.string.guide_item_history_title), stringResource(R.string.guide_item_history_desc))
                 ))
             }
             

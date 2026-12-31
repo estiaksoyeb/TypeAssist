@@ -1,9 +1,6 @@
 package com.typeassist.app.ui.screens
 
-import com.typeassist.app.R
-
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
@@ -20,10 +17,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.typeassist.app.R
 import com.typeassist.app.ui.components.TypingAnimationPreview
 import kotlinx.coroutines.launch
 
@@ -98,7 +97,7 @@ fun WelcomeContent(onNext: () -> Unit) {
         // 1. Header
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = stringResource(R.string.ui_welcome_to),
+                text = stringResource(R.string.welcome_to),
                 fontSize = 20.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -115,7 +114,7 @@ fun WelcomeContent(onNext: () -> Unit) {
 
         // 3. Explanation
         Text(
-            text = stringResource(R.string.ui_type_anywhere_add_a_trigger_and_let_ai),
+            text = stringResource(R.string.welcome_tagline),
             textAlign = TextAlign.Center,
             fontSize = 16.sp,
             color = MaterialTheme.colorScheme.onSurface,
@@ -129,7 +128,7 @@ fun WelcomeContent(onNext: () -> Unit) {
             modifier = Modifier.fillMaxWidth().height(50.dp),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
         ) {
-            Text(stringResource(R.string.ui_next))
+            Text(stringResource(R.string.welcome_next))
             Spacer(modifier = Modifier.width(8.dp))
             Icon(Icons.Default.ArrowForward, contentDescription = null)
         }

@@ -1,9 +1,6 @@
 package com.typeassist.app.ui.screens
 
-import com.typeassist.app.R
-
 import android.Manifest
-import androidx.compose.ui.res.stringResource
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -11,6 +8,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -31,12 +30,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.typeassist.app.R
 import com.typeassist.app.utils.XiaomiUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,7 +51,8 @@ fun PermissionsScreen(
     
     var isAccessibilityEnabled by remember { mutableStateOf(false) }
     var isNotificationsEnabled by remember { mutableStateOf(false) }
-    var isBatteryOptimized by remember { mutableStateOf(true) } 
+    var isMicEnabled by remember { mutableStateOf(false) }
+    var isBatteryOptimized by remember { mutableStateOf(true) }
     
     // Xiaomi specific
     val isXiaomi = remember { XiaomiUtils.isXiaomi() }
@@ -69,6 +71,11 @@ fun PermissionsScreen(
         } else {
             true
         }
+
+        isMicEnabled = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
         
         // Battery Optimization Check
         val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -94,6 +101,12 @@ fun PermissionsScreen(
         checkPermissions()
     }
 
+    val micPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        isMicEnabled = granted
+    }
+
     val requiredGranted = isAccessibilityEnabled
     // "Recommended" are notifications (if Android 13+) and Battery Opt + Xiaomi stuff
     val recommendedGranted = isNotificationsEnabled && !isBatteryOptimized && (!isXiaomi || isXiaomiBgStartEnabled)
@@ -102,10 +115,10 @@ fun PermissionsScreen(
         topBar = {
             if (isStandalone) {
                 TopAppBar(
-                    title = { Text(stringResource(R.string.ui_troubleshooting)) },
+                    title = { Text(stringResource(R.string.permissions_troubleshooting_title)) },
                     navigationIcon = {
                         IconButton(onClick = onFinished) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.ui_back))
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
                         }
                     }
                 )
@@ -120,7 +133,7 @@ fun PermissionsScreen(
         ) {
             if (!isStandalone) {
                 Text(
-                    text = stringResource(R.string.ui_permissions),
+                    text = stringResource(R.string.permissions_title),
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
@@ -128,7 +141,7 @@ fun PermissionsScreen(
                 Spacer(modifier = Modifier.height(8.dp))
             }
         Text(
-            text = stringResource(R.string.ui_typeassist_works_best_with_these_permi),
+            text = stringResource(R.string.permissions_subtitle),
             fontSize = 14.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -142,7 +155,7 @@ fun PermissionsScreen(
         ) {
             // --- REQUIRED ---
             Text(
-                text = stringResource(R.string.ui_required),
+                text = stringResource(R.string.permissions_required_section),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -150,8 +163,8 @@ fun PermissionsScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             PermissionToggle(
-                title = stringResource(R.string.ui_accessibility_service),
-                description = stringResource(R.string.ui_required_to_read_and_replace_text),
+                title = stringResource(R.string.permissions_accessibility_title),
+                description = stringResource(R.string.permissions_accessibility_desc),
                 isGranted = isAccessibilityEnabled,
                 onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
             )
@@ -160,7 +173,7 @@ fun PermissionsScreen(
 
             // --- RECOMMENDED ---
             Text(
-                text = stringResource(R.string.ui_recommended_for_stability),
+                text = stringResource(R.string.permissions_recommended_section),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.secondary
@@ -169,8 +182,8 @@ fun PermissionsScreen(
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 PermissionToggle(
-                    title = stringResource(R.string.ui_notifications),
-                    description = stringResource(R.string.ui_required_to_keep_the_service_running),
+                    title = stringResource(R.string.permissions_notifications_title),
+                    description = stringResource(R.string.permissions_notifications_desc),
                     isGranted = isNotificationsEnabled,
                     onClick = { 
                         val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
@@ -183,8 +196,8 @@ fun PermissionsScreen(
             }
 
             PermissionToggle(
-                title = stringResource(R.string.ui_ignore_battery_opt),
-                description = stringResource(R.string.ui_prevent_system_from_killing_the_app),
+                title = stringResource(R.string.permissions_battery_title),
+                description = stringResource(R.string.permissions_battery_desc),
                 isGranted = !isBatteryOptimized,
                 onClick = {
                     val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
@@ -197,8 +210,8 @@ fun PermissionsScreen(
             
             if (isXiaomi) {
                 PermissionToggle(
-                    title = stringResource(R.string.ui_xiaomi_setup),
-                    description = stringResource(R.string.ui_enable_autostart_pop_up_windows),
+                    title = stringResource(R.string.permissions_xiaomi_title),
+                    description = stringResource(R.string.permissions_xiaomi_desc),
                     isGranted = isXiaomiBgStartEnabled,
                     onClick = { 
                         XiaomiUtils.openAutostartSettings(context)
@@ -207,6 +220,27 @@ fun PermissionsScreen(
                 )
                 Spacer(modifier = Modifier.height(12.dp))
             }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = stringResource(R.string.permissions_optional_voice_section),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.secondary
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            PermissionToggle(
+                title = stringResource(R.string.permissions_mic_title),
+                description = stringResource(R.string.permissions_mic_desc),
+                isGranted = isMicEnabled,
+                onClick = {
+                    if (!isMicEnabled) {
+                        micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                }
+            )
+            Spacer(modifier = Modifier.height(12.dp))
         }
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -226,15 +260,21 @@ fun PermissionsScreen(
                 disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant
             )
         ) {
-            Text(if (isStandalone) stringResource(R.string.ui_back_to_settings) else stringResource(R.string.ui_get_started))
+            Text(
+                text = if (isStandalone) {
+                    stringResource(R.string.permissions_back_to_settings)
+                } else {
+                    stringResource(R.string.permissions_get_started)
+                }
+            )
         }
     } }
     
     if (showSkipDialog) {
         AlertDialog(
             onDismissRequest = { showSkipDialog = false },
-            title = { Text(stringResource(R.string.ui_skip_stability_settings)) },
-            text = { Text(stringResource(R.string.ui_without_these_permissions_typeassist_m)) },
+            title = { Text(stringResource(R.string.permissions_skip_title)) },
+            text = { Text(stringResource(R.string.permissions_skip_message)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -246,12 +286,12 @@ fun PermissionsScreen(
                         contentColor = MaterialTheme.colorScheme.onTertiaryContainer
                     )
                 ) {
-                    Text(stringResource(R.string.ui_okay))
+                    Text(stringResource(R.string.permissions_skip_confirm))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showSkipDialog = false }) {
-                    Text(stringResource(R.string.ui_go_back))
+                    Text(stringResource(R.string.permissions_skip_dismiss))
                 }
             }
         )

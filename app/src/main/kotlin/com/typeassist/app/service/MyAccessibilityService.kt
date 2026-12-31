@@ -22,6 +22,7 @@ import com.typeassist.app.api.GeminiApiClient
 import com.typeassist.app.api.LocalLlmClient
 import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.HistoryManager
+import com.typeassist.app.voice.VoiceAccessibilityBridge
 import okhttp3.*
 import java.util.regex.Pattern
 import android.util.Log
@@ -55,10 +56,13 @@ class MyAccessibilityService : AccessibilityService() {
     private var lastNode: AccessibilityNodeInfo? = null
     private var originalTextCache: String = ""
     private var undoCacheTimestamp: Long = 0L
+    private var allowEmptyUndoCache: Boolean = false
 
     // -- Debounce --
     private val debounceHandler = Handler(Looper.getMainLooper())
     private var pendingTriggerRunnable: Runnable? = null
+    private var servicePrefListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
+    @Volatile private var cachedMasterEnabled: Boolean = false
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -73,8 +77,41 @@ class MyAccessibilityService : AccessibilityService() {
             Log.d(TAG, "Callback: Overlay Hidden")
             isSnippetSelectionVisible = false 
         }
+        val prefs = com.typeassist.app.voice.VoiceSettingsStore.prefs(this)
+        cachedMasterEnabled = com.typeassist.app.voice.VoiceSettingsStore.loadAppConfig(this).isAppEnabled
         startPersistentNotification()
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == com.typeassist.app.voice.VoiceSettingsStore.KEY_CONFIG_JSON) {
+                debounceHandler.post { applyMasterSwitchState() }
+            }
+        }
+        servicePrefListener = listener
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        VoiceAccessibilityBridge.onServiceConnected(
+            service = this,
+            recordUndoState = { node, previousText, insertedText ->
+                recordVoiceUndoAndHistory(node, previousText, insertedText)
+            },
+            runAiCleanup = { prompt, rawText, callback ->
+                runVoiceAiCleanup(prompt, rawText, callback)
+            }
+        )
         Log.d(TAG, "Service Connected")
+    }
+
+    private fun applyMasterSwitchState() {
+        val enabled = com.typeassist.app.voice.VoiceSettingsStore.loadAppConfig(this).isAppEnabled
+        cachedMasterEnabled = enabled
+        if (!enabled) {
+            pendingTriggerRunnable?.let { debounceHandler.removeCallbacks(it) }
+            pendingTriggerRunnable = null
+            debounceHandler.removeCallbacksAndMessages(null)
+            if (::overlayManager.isInitialized) {
+                overlayManager.hideAll()
+            }
+            isSnippetSelectionVisible = false
+        }
+        updatePersistentNotification(enabled)
     }
 
     private fun startPersistentNotification() {
@@ -82,36 +119,63 @@ class MyAccessibilityService : AccessibilityService() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val channel = NotificationChannel(
                     "typeassist_service",
-                    "TypeAssist Service",
+                    getString(R.string.service_notification_channel_name),
                     NotificationManager.IMPORTANCE_LOW
                 ).apply {
-                    description = getString(R.string.ui_keeps_typeassist_running_in_the_bac)
+                    description = getString(R.string.service_notification_channel_desc)
                     setShowBadge(false)
                 }
                 val manager = getSystemService(NotificationManager::class.java)
                 manager.createNotificationChannel(channel)
             }
 
-            val intent = Intent(this, com.typeassist.app.MainActivity::class.java)
-            val pendingIntent = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-
-            val largeIcon = android.graphics.BitmapFactory.decodeResource(resources, R.mipmap.ic_launcher)
-
-            val notification = NotificationCompat.Builder(this, "typeassist_service")
-                .setContentTitle(getString(R.string.ui_typeassist_is_active))
-                .setContentText(getString(R.string.ui_ready_to_assist_with_your_typing))
-                .setSmallIcon(R.drawable.ic_notification_monochrome) 
-                .setLargeIcon(largeIcon)
-                .setContentIntent(pendingIntent)
-                .setPriority(NotificationCompat.PRIORITY_LOW)
-                .setOngoing(true)
-                .build()
-
-            startForeground(101, notification)
+            startForeground(101, buildPersistentNotification(cachedMasterEnabled))
         } catch (e: Exception) {
             Log.e(TAG, "Error starting notification", e)
         }
     }
+
+    private fun updatePersistentNotification(isEnabled: Boolean) {
+        try {
+            val manager = getSystemService(NotificationManager::class.java)
+            manager?.notify(101, buildPersistentNotification(isEnabled))
+        } catch (e: Exception) {
+            Log.e(TAG, "Error updating notification", e)
+        }
+    }
+
+    private fun buildPersistentNotification(isEnabled: Boolean): android.app.Notification {
+        val intent = Intent(this, com.typeassist.app.MainActivity::class.java)
+        val pendingIntent = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
+        val largeIcon = renderNotificationLargeIcon()
+        val title = getString(
+            if (isEnabled) R.string.service_notification_title
+            else R.string.service_notification_paused_title
+        )
+        val text = getString(
+            if (isEnabled) R.string.service_notification_text
+            else R.string.service_notification_paused_text
+        )
+        return NotificationCompat.Builder(this, "typeassist_service")
+            .setContentTitle(title)
+            .setContentText(text)
+            .setSmallIcon(R.drawable.ic_notification_monochrome)
+            .setLargeIcon(largeIcon)
+            .setContentIntent(pendingIntent)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setOngoing(true)
+            .build()
+    }
+
+    private fun renderNotificationLargeIcon(): android.graphics.Bitmap? = runCatching {
+        val drawable = androidx.core.content.ContextCompat.getDrawable(this, R.mipmap.ic_launcher) ?: return@runCatching null
+        val sizePx = (48f * resources.displayMetrics.density).toInt().coerceAtLeast(64)
+        val bitmap = android.graphics.Bitmap.createBitmap(sizePx, sizePx, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        drawable.setBounds(0, 0, canvas.width, canvas.height)
+        drawable.draw(canvas)
+        bitmap
+    }.getOrNull()
 
     private fun isDarkMode(): Boolean {
         return (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
@@ -119,6 +183,15 @@ class MyAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (event == null) return
+
+        val currentAppConfig = com.typeassist.app.voice.VoiceSettingsStore.loadAppConfig(this)
+        cachedMasterEnabled = currentAppConfig.isAppEnabled
+        if (!currentAppConfig.isAppEnabled) {
+            VoiceAccessibilityBridge.onMasterDisabled()
+            return
+        }
+
+        VoiceAccessibilityBridge.onAccessibilityEvent(this, event)
 
         if (event.packageName?.toString() == packageName) {
             val prefs = getSharedPreferences("GeminiConfig", Context.MODE_PRIVATE)
@@ -137,14 +210,18 @@ class MyAccessibilityService : AccessibilityService() {
             if (event.addedCount == 0 && event.removedCount == 0) return
 
             Log.d(TAG, "Event: TYPE_VIEW_TEXT_CHANGED | added: ${event.addedCount} | removed: ${event.removedCount} | text: ${event.text}")
-            
-            debounceHandler.removeCallbacksAndMessages(null)
 
             val inputNode = event.source ?: rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return
             var currentText = inputNode.text?.toString() ?: ""
             if (currentText.isEmpty() && event.text.isNotEmpty()) {
                 currentText = event.text.joinToString("")
             }
+            if (VoiceAccessibilityBridge.shouldIgnoreTextEvent(currentText)) {
+                debounceHandler.removeCallbacksAndMessages(null)
+                return
+            }
+
+            debounceHandler.removeCallbacksAndMessages(null)
             Log.d(TAG, "Current Text: '$currentText'")
 
             val prefs = getSharedPreferences("GeminiConfig", Context.MODE_PRIVATE)
@@ -200,7 +277,7 @@ class MyAccessibilityService : AccessibilityService() {
                             result.onSuccess { aiText ->
                                 processAiResult(config, inputNode, currentText, aiText, replaceWhole = true)
                             }.onFailure {
-                                overlayManager.showToast(it.message ?: "Unknown error")
+                                overlayManager.showToast(it.message ?: getString(R.string.service_toast_unknown_error))
                             }
                         }
 
@@ -286,7 +363,7 @@ class MyAccessibilityService : AccessibilityService() {
                             prefs.edit().putString("config_json", gson.toJson(config)).apply()
                             val cleanText = currentText.replace(fullMatch, newContent)
                             pasteText(inputNode, cleanText)
-                            overlayManager.showToast(getString(R.string.ui_snippet_1_s_saved , newTrigger))
+                            overlayManager.showToast(getString(R.string.service_toast_snippet_saved, newTrigger))
                             return
                         }
                     }
@@ -377,7 +454,7 @@ class MyAccessibilityService : AccessibilityService() {
                                     processAiResult(config, inputNode, currentText, newText, replaceWhole = true)
                                 }.onFailure {
                                     Log.e(TAG, "AI Failure: ${it.message}")
-                                    overlayManager.showToast(it.message ?: "Unknown error")
+                                    overlayManager.showToast(it.message ?: getString(R.string.service_toast_unknown_error))
                                 }
                             }
                             return
@@ -418,7 +495,7 @@ class MyAccessibilityService : AccessibilityService() {
                                         processAiResult(config, inputNode, null, finalText, replaceWhole = true)
                                     }.onFailure {
                                         Log.e(TAG, "AI Failure: ${it.message}")
-                                        overlayManager.showToast(it.message ?: "Unknown error")
+                                        overlayManager.showToast(it.message ?: getString(R.string.service_toast_unknown_error))
                                     }
                                 }
                             }
@@ -439,7 +516,7 @@ class MyAccessibilityService : AccessibilityService() {
 
         if (cleanedText.isBlank()) {
             Log.w(TAG, "AI returned empty result after cleaning. Raw length=${aiText.length}")
-            overlayManager.showToast(getString(R.string.ui_model_returned_empty_output_try_a_s))
+            overlayManager.showToast(getString(R.string.service_toast_empty_ai_output))
             return
         }
 
@@ -509,13 +586,60 @@ class MyAccessibilityService : AccessibilityService() {
 
     private fun performUndo() {
         val timeSinceCache = System.currentTimeMillis() - undoCacheTimestamp
-        if (lastNode != null && originalTextCache.isNotEmpty() && timeSinceCache < 300000) {
+        val hasRestorableText = originalTextCache.isNotEmpty() || allowEmptyUndoCache
+        if (lastNode != null && hasRestorableText && timeSinceCache < 300000) {
             if (lastNode!!.refresh()) {
                 pasteText(lastNode!!, originalTextCache)
-                overlayManager.showToast(getString(R.string.ui_undone))
+                overlayManager.showToast(getString(R.string.service_toast_undone))
             }
         }
+        allowEmptyUndoCache = false
         overlayManager.hideUndoButton()
+    }
+
+    private fun recordVoiceUndoAndHistory(
+        node: AccessibilityNodeInfo?,
+        previousText: String,
+        insertedText: String
+    ) {
+        val prefs = getSharedPreferences("GeminiConfig", Context.MODE_PRIVATE)
+        val configJson = prefs.getString("config_json", null)
+        val config = configJson?.let {
+            runCatching { Gson().fromJson(it, AppConfig::class.java) }.getOrNull()
+        }
+        if (config?.isHistoryEnabled != false && insertedText.isNotBlank()) {
+            HistoryManager.add(insertedText)
+        }
+        if (node != null) {
+            originalTextCache = previousText
+            lastNode = node
+            undoCacheTimestamp = System.currentTimeMillis()
+            allowEmptyUndoCache = previousText.isEmpty()
+            if (config != null) {
+                overlayManager.showUndoButton(config)
+            }
+        }
+    }
+
+    private fun runVoiceAiCleanup(
+        prompt: String,
+        rawText: String,
+        callback: (Result<String>) -> Unit
+    ) {
+        val prefs = getSharedPreferences("GeminiConfig", Context.MODE_PRIVATE)
+        val configJson = prefs.getString("config_json", null)
+        if (configJson == null) {
+            callback(Result.failure(IllegalStateException(getString(R.string.voice_err_config_not_initialized))))
+            return
+        }
+        val config = runCatching { Gson().fromJson(configJson, AppConfig::class.java) }.getOrNull()
+        if (config == null) {
+            callback(Result.failure(IllegalStateException(getString(R.string.voice_err_invalid_config))))
+            return
+        }
+        performAICall(config, prompt, rawText) { result ->
+            callback(result.map { cleanAiText(it) })
+        }
     }
 
     private fun pasteText(node: AccessibilityNodeInfo, text: String) {
@@ -556,7 +680,10 @@ class MyAccessibilityService : AccessibilityService() {
         return "(?s)(.*)" + Pattern.quote(parts[0]) + "(.+?)" + Pattern.quote(parts[1]) + "\\s*$"
     }
 
-    override fun onInterrupt() { overlayManager.hideAll() }
+    override fun onInterrupt() {
+        overlayManager.hideAll()
+        VoiceAccessibilityBridge.onInterrupt()
+    }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
@@ -564,6 +691,13 @@ class MyAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         super.onDestroy()
+        servicePrefListener?.let { listener ->
+            com.typeassist.app.voice.VoiceSettingsStore.prefs(this)
+                .unregisterOnSharedPreferenceChangeListener(listener)
+        }
+        servicePrefListener = null
+        debounceHandler.removeCallbacksAndMessages(null)
+        VoiceAccessibilityBridge.onDestroy(this)
         unloadModel()
         if (::overlayManager.isInitialized) {
             overlayManager.hideAll()

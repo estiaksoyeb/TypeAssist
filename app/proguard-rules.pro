@@ -75,9 +75,16 @@
 
 
 # Fix for Kotlin Coroutines / Retrofit Reflection
-
 -keep class kotlin.coroutines.Continuation { *; }
-
 -keep class kotlin.Result { *; }
-
 -keepnames class com.typeassist.app.data.network.** { *; }
+
+# Keep TinyASR JNI entry points and native response models
+-keep class com.typeassist.app.voice.TinyAsrNative {
+    *;
+}
+-keepclassmembers class com.typeassist.app.voice.** {
+    native <methods>;
+}
+-keep class com.typeassist.app.voice.NativeTranscribeResponse { *; }
+-keep class com.typeassist.app.voice.NativeLanguagesResponse { *; }

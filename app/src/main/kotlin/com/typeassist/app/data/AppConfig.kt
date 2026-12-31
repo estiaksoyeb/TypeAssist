@@ -31,8 +31,107 @@ data class AppConfig(
     var enablePreviewDialog: Boolean = false,
     var allowTriggerAnywhere: Boolean = false,
     var ignorePrecedingWhitespace: Boolean = false,
-    var apiTimeoutSeconds: Long = 30L
-) : Serializable
+    var apiTimeoutSeconds: Long = 30L,
+    var voiceConfig: VoiceConfig = VoiceConfig()
+) : Serializable {
+    /** Floating voice overlay and accessibility voice capture are only active when Master Switch is on. */
+    fun isVoiceOverlayActive(): Boolean = isAppEnabled && voiceConfig.enabled
+}
+
+const val VOICE_MODE_ON_DEVICE = "on_device"
+const val VOICE_MODE_SERVER = "server"
+const val DEFAULT_VOICE_CLEANUP_PROMPT =
+    "Fix grammar, punctuation, and capitalization of this voice transcript. Return only the cleaned text."
+
+data class SpeechServerProfile(
+    var id: String = "default",
+    var name: String = "Default Server",
+    var endpoint: String = "https://api.openai.com/v1/audio/transcriptions",
+    var apiKey: String = "",
+    var model: String = "whisper-1",
+    var noApiKeyNeeded: Boolean = false,
+    var languages: String = "en",
+    var prompt: String = "",
+    var backupProfileId: String? = null
+) : Serializable {
+    fun isConfigured(): Boolean =
+        endpoint.isNotBlank() && (noApiKeyNeeded || apiKey.isNotBlank())
+}
+
+data class VoiceConfig(
+    var enabled: Boolean = false,
+    var engineMode: String = VOICE_MODE_ON_DEVICE,
+    var selectedModelId: String = "",
+    var language: String = "en",
+    var quickLanguages: MutableList<String> = mutableListOf(),
+    var threads: Int = 0,
+    var tinyParEnabled: Boolean = false,
+    var maxRecordingSeconds: Int = 600,
+    var swipeDismissMinutes: Int = 10,
+    var saveToHistoryAndUndo: Boolean = true,
+    var aiCleanupEnabled: Boolean = false,
+    var aiCleanupPrompt: String = DEFAULT_VOICE_CLEANUP_PROMPT,
+    var activeSpeechProfileId: String = "default",
+    var speechProfiles: MutableList<SpeechServerProfile> = mutableListOf(SpeechServerProfile())
+) : Serializable {
+    fun activeSpeechProfile(): SpeechServerProfile {
+        val list = speechProfiles
+        return list.firstOrNull { it.id == activeSpeechProfileId } ?: list.firstOrNull() ?: SpeechServerProfile()
+    }
+
+    fun backupSpeechProfile(): SpeechServerProfile? {
+        val active = activeSpeechProfile()
+        val backupId = active.backupProfileId ?: return null
+        if (backupId == active.id) return null
+        return speechProfiles.firstOrNull { it.id == backupId && it.isConfigured() }
+    }
+}
+
+/** Fills any null fields left by Gson when deserializing pre-voice AppConfig JSON. */
+fun normalizeAppConfig(config: AppConfig): AppConfig {
+    if (config.savedCustomConfigs == null) config.savedCustomConfigs = mutableListOf()
+    if (config.savedGeminiConfigs == null) config.savedGeminiConfigs = mutableListOf()
+    if (config.savedCloudflareConfigs == null) config.savedCloudflareConfigs = mutableListOf()
+    if (config.savedLocalModels == null) config.savedLocalModels = mutableListOf()
+    if (config.snippets == null) config.snippets = mutableListOf()
+    config.snippets.forEach { snippet ->
+        if (snippet.contents == null) snippet.contents = mutableListOf()
+        if (!snippet.content.isNullOrEmpty()) {
+            if (!snippet.contents.contains(snippet.content)) {
+                snippet.contents.add(snippet.content)
+            }
+            snippet.content = ""
+        }
+    }
+    if (config.voiceConfig == null) {
+        config.voiceConfig = VoiceConfig()
+    } else {
+        val vc = config.voiceConfig
+        if (vc.engineMode != VOICE_MODE_ON_DEVICE && vc.engineMode != VOICE_MODE_SERVER) {
+            vc.engineMode = VOICE_MODE_ON_DEVICE
+        }
+        if (vc.selectedModelId == null) vc.selectedModelId = ""
+        if (vc.language == null) vc.language = "en"
+        if (vc.swipeDismissMinutes <= 0) vc.swipeDismissMinutes = 10
+        if (vc.quickLanguages == null) vc.quickLanguages = mutableListOf()
+        vc.quickLanguages = vc.quickLanguages
+            .asSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .toMutableList()
+        if (vc.aiCleanupPrompt.isNullOrBlank()) vc.aiCleanupPrompt = DEFAULT_VOICE_CLEANUP_PROMPT
+        if (vc.speechProfiles == null || vc.speechProfiles.isEmpty()) {
+            vc.speechProfiles = mutableListOf(SpeechServerProfile())
+        }
+        if (vc.activeSpeechProfileId.isNullOrBlank() ||
+            vc.speechProfiles.none { it.id == vc.activeSpeechProfileId }
+        ) {
+            vc.activeSpeechProfileId = vc.speechProfiles.first().id
+        }
+    }
+    return config
+}
 
 data class CloudflareConfig(
     var accountId: String = "",
@@ -135,6 +234,7 @@ fun createDefaultConfig(): AppConfig {
         enablePreviewDialog = false,
         allowTriggerAnywhere = false,
         ignorePrecedingWhitespace = false,
-        apiTimeoutSeconds = 30L
+        apiTimeoutSeconds = 30L,
+        voiceConfig = VoiceConfig()
     )
 }

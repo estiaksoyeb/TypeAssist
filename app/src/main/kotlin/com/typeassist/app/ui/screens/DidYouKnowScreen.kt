@@ -1,9 +1,6 @@
 package com.typeassist.app.ui.screens
 
-import com.typeassist.app.R
-
 import android.app.Activity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -25,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -34,6 +32,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import com.typeassist.app.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -45,45 +44,45 @@ fun DidYouKnowScreen(onFinished: () -> Unit) {
 
     val features = listOf(
         DiscoveryFeature(
-            title = stringResource(R.string.ui_prompt_anywhere),
-            subtitle = stringResource(R.string.ui_reshape_text_with_custom_prompts),
-            description = stringResource(R.string.ui_instead_of_fixed_trigger_commands_this),
+            title = stringResource(R.string.dyk_prompt_anywhere_title),
+            subtitle = stringResource(R.string.dyk_prompt_anywhere_subtitle),
+            description = stringResource(R.string.dyk_prompt_anywhere_desc),
             examples = listOf(
-                stringResource(R.string.ui_demo_formal_input) to stringResource(R.string.ui_demo_formal_output),
-                stringResource(R.string.ui_demo_translate_input) to stringResource(R.string.ui_demo_translate_output),
-                stringResource(R.string.ui_demo_calendar_input) to stringResource(R.string.ui_demo_calendar_output)
+                stringResource(R.string.dyk_demo_formal_in) to stringResource(R.string.dyk_demo_formal_out),
+                stringResource(R.string.dyk_demo_translate_in) to stringResource(R.string.dyk_demo_translate_out),
+                stringResource(R.string.dyk_demo_calendar_in) to stringResource(R.string.dyk_demo_calendar_out)
             ),
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer
         ),
         DiscoveryFeature(
-            title = stringResource(R.string.ui_instant_math),
-            subtitle = stringResource(R.string.ui_calculate_inside_any_app),
-            description = stringResource(R.string.ui_solve_math_problems_instantly_just_wra),
+            title = stringResource(R.string.dyk_instant_math_title),
+            subtitle = stringResource(R.string.dyk_instant_math_subtitle),
+            description = stringResource(R.string.dyk_instant_math_desc),
             examples = listOf(
-                stringResource(R.string.ui_demo_math_total) to stringResource(R.string.ui_demo_math_total_output),
-                stringResource(R.string.ui_demo_math_share) to stringResource(R.string.ui_demo_math_share_output),
-                stringResource(R.string.ui_demo_math_area) to stringResource(R.string.ui_demo_math_area_output)
+                stringResource(R.string.dyk_demo_math_total_in) to stringResource(R.string.dyk_demo_math_total_out),
+                stringResource(R.string.dyk_demo_math_share_in) to stringResource(R.string.dyk_demo_math_share_out),
+                stringResource(R.string.dyk_demo_math_area_in) to stringResource(R.string.dyk_demo_math_area_out)
             ),
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer
         ),
         DiscoveryFeature(
-            title = stringResource(R.string.ui_snippets),
-            subtitle = stringResource(R.string.ui_text_expander),
-            description = stringResource(R.string.ui_save_frequently_used_text_for_quick_ac),
+            title = stringResource(R.string.dyk_snippets_title),
+            subtitle = stringResource(R.string.dyk_snippets_subtitle),
+            description = stringResource(R.string.dyk_snippets_desc),
             examples = listOf(
-                stringResource(R.string.ui_demo_email_prefix) to stringResource(R.string.ui_demo_email_output),
-                stringResource(R.string.ui_demo_address_prefix) to stringResource(R.string.ui_demo_address_output),
-                stringResource(R.string.ui_demo_save_command) to stringResource(R.string.ui_demo_save_output)
+                stringResource(R.string.dyk_demo_email_in) to stringResource(R.string.dyk_demo_email_out),
+                stringResource(R.string.dyk_demo_addr_in) to stringResource(R.string.dyk_demo_addr_out),
+                stringResource(R.string.dyk_demo_save_in) to stringResource(R.string.dyk_demo_save_out)
             ),
             containerColor = MaterialTheme.colorScheme.tertiaryContainer,
             contentColor = MaterialTheme.colorScheme.onTertiaryContainer
         ),
         DiscoveryFeature(
-            title = stringResource(R.string.ui_wrong_language),
-            subtitle = stringResource(R.string.ui_customize_ai_prompts),
-            description = stringResource(R.string.ui_is_the_ai_replying_in_english_when_you),
+            title = stringResource(R.string.dyk_language_title),
+            subtitle = stringResource(R.string.dyk_language_subtitle),
+            description = stringResource(R.string.dyk_language_desc),
             examples = emptyList(),
             containerColor = MaterialTheme.colorScheme.errorContainer,
             contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -109,9 +108,9 @@ fun DidYouKnowScreen(onFinished: () -> Unit) {
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
                 if (pagerState.currentPage < features.size - 1) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, stringResource(R.string.ui_next))
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, stringResource(R.string.did_you_know_next_desc))
                 } else {
-                    Icon(Icons.Default.Check, stringResource(R.string.ui_got_it))
+                    Icon(Icons.Default.Check, stringResource(R.string.did_you_know_done_desc))
                 }
             }
         }
@@ -124,12 +123,12 @@ fun DidYouKnowScreen(onFinished: () -> Unit) {
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 IconButton(onClick = onFinished) {
-                    Icon(Icons.Default.Close, stringResource(R.string.ui_close), tint = MaterialTheme.colorScheme.onBackground)
+                    Icon(Icons.Default.Close, stringResource(R.string.action_close), tint = MaterialTheme.colorScheme.onBackground)
                 }
             }
 
             Text(
-                stringResource(R.string.ui_did_you_know),
+                stringResource(R.string.did_you_know_screen_title),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
@@ -233,10 +232,11 @@ fun StaticExamplesBox(examples: List<Pair<String, String>>) {
 
 @Composable
 fun LivePreviewBox(examples: List<Pair<String, String>>) {
-    val processingText = stringResource(R.string.ui_processing)
     var displayedText by remember { mutableStateOf("") }
     var isTyping by remember { mutableStateOf(true) }
     var currentExampleIndex by remember { mutableStateOf(0) }
+
+    val processingLabel = stringResource(R.string.did_you_know_processing)
 
     LaunchedEffect(examples) {
         while (true) {
@@ -251,7 +251,7 @@ fun LivePreviewBox(examples: List<Pair<String, String>>) {
             delay(500)
             
             isTyping = false
-            displayedText = processingText
+            displayedText = processingLabel
             delay(800)
             
             displayedText = output
@@ -269,7 +269,7 @@ fun LivePreviewBox(examples: List<Pair<String, String>>) {
         Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.CenterStart) {
             Text(
                 text = buildAnnotatedString {
-                    if (displayedText == processingText) {
+                    if (displayedText == processingLabel) {
                         withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant, fontStyle = FontStyle.Italic)) {
                             append(displayedText)
                         }
