@@ -83,8 +83,21 @@ internal class TinyAsrSessionState {
                 }
                 sb.append(word.text)
             }
-            return sb.toString()
+            return sanitizeTrailingFullStop(sb.toString())
         }
+
+        /**
+         * TinyASR's `is_end()` omits several non-Latin sentence terminators (such as Bengali danda `।`)
+         * when the model metadata doesn't list them in `lang.K.ends`, causing Live mode's `end_sentence()` /
+         * `close_last()` to append a redundant ASCII `.` or `...` after `।` -> `।.`.
+         */
+        fun sanitizeTrailingFullStop(text: String): String {
+            if (text.isEmpty()) return text
+            return DUPLICATE_END_DOT_REGEX.replace(text, "$1")
+        }
+
+        private val DUPLICATE_END_DOT_REGEX =
+            Regex("""([।\u0965۔。？！៕။።։།]["'»”’]*)\s*\.+(?=$|\s)""")
 
         private fun parseWords(arr: JsonArray?): List<TinyWord> {
             if (arr == null || arr.size() == 0) return emptyList()
@@ -92,7 +105,7 @@ internal class TinyAsrSessionState {
             for (item in arr) {
                 if (!item.isJsonObject) continue
                 val obj = item.asJsonObject
-                val text = obj.get("text")?.asString ?: continue
+                val text = sanitizeTrailingFullStop(obj.get("text")?.asString ?: continue)
                 val join = obj.get("join")?.asBoolean ?: false
                 out.add(TinyWord(text = text, join = join))
             }

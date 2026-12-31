@@ -286,7 +286,8 @@ internal class TinyAsrLiveController(
             val parsed = gson.fromJson(rawJson, NativeTranscribeResponse::class.java)
                 ?: error(appContext.getString(R.string.voice_err_invalid_native_response))
             if (!parsed.ok) error(parsed.error ?: appContext.getString(R.string.voice_err_transcription_failed))
-            TinyAsrSessionState.composeDictation(prefix, parsed.transcript.orEmpty())
+            val cleanedTranscript = TinyAsrSessionState.sanitizeTrailingFullStop(parsed.transcript.orEmpty())
+            TinyAsrSessionState.composeDictation(prefix, cleanedTranscript)
         }
     }
 
