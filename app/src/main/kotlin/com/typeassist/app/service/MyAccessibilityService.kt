@@ -61,6 +61,8 @@ class MyAccessibilityService : AccessibilityService() {
     // -- Debounce --
     private val debounceHandler = Handler(Looper.getMainLooper())
     private var pendingTriggerRunnable: Runnable? = null
+    private var servicePrefListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
+    @Volatile private var cachedMasterEnabled: Boolean = false
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -75,7 +77,16 @@ class MyAccessibilityService : AccessibilityService() {
             Log.d(TAG, "Callback: Overlay Hidden")
             isSnippetSelectionVisible = false 
         }
+        val prefs = com.typeassist.app.voice.VoiceSettingsStore.prefs(this)
+        cachedMasterEnabled = com.typeassist.app.voice.VoiceSettingsStore.loadAppConfig(this).isAppEnabled
         startPersistentNotification()
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == com.typeassist.app.voice.VoiceSettingsStore.KEY_CONFIG_JSON) {
+                debounceHandler.post { applyMasterSwitchState() }
+            }
+        }
+        servicePrefListener = listener
+        prefs.registerOnSharedPreferenceChangeListener(listener)
         VoiceAccessibilityBridge.onServiceConnected(
             service = this,
             recordUndoState = { node, previousText, insertedText ->
@@ -86,6 +97,21 @@ class MyAccessibilityService : AccessibilityService() {
             }
         )
         Log.d(TAG, "Service Connected")
+    }
+
+    private fun applyMasterSwitchState() {
+        val enabled = com.typeassist.app.voice.VoiceSettingsStore.loadAppConfig(this).isAppEnabled
+        cachedMasterEnabled = enabled
+        if (!enabled) {
+            pendingTriggerRunnable?.let { debounceHandler.removeCallbacks(it) }
+            pendingTriggerRunnable = null
+            debounceHandler.removeCallbacksAndMessages(null)
+            if (::overlayManager.isInitialized) {
+                overlayManager.hideAll()
+            }
+            isSnippetSelectionVisible = false
+        }
+        updatePersistentNotification(enabled)
     }
 
     private fun startPersistentNotification() {
@@ -103,25 +129,42 @@ class MyAccessibilityService : AccessibilityService() {
                 manager.createNotificationChannel(channel)
             }
 
-            val intent = Intent(this, com.typeassist.app.MainActivity::class.java)
-            val pendingIntent = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-
-            val largeIcon = renderNotificationLargeIcon()
-
-            val notification = NotificationCompat.Builder(this, "typeassist_service")
-                .setContentTitle(getString(R.string.service_notification_title))
-                .setContentText(getString(R.string.service_notification_text))
-                .setSmallIcon(R.drawable.ic_notification_monochrome) 
-                .setLargeIcon(largeIcon)
-                .setContentIntent(pendingIntent)
-                .setPriority(NotificationCompat.PRIORITY_LOW)
-                .setOngoing(true)
-                .build()
-
-            startForeground(101, notification)
+            startForeground(101, buildPersistentNotification(cachedMasterEnabled))
         } catch (e: Exception) {
             Log.e(TAG, "Error starting notification", e)
         }
+    }
+
+    private fun updatePersistentNotification(isEnabled: Boolean) {
+        try {
+            val manager = getSystemService(NotificationManager::class.java)
+            manager?.notify(101, buildPersistentNotification(isEnabled))
+        } catch (e: Exception) {
+            Log.e(TAG, "Error updating notification", e)
+        }
+    }
+
+    private fun buildPersistentNotification(isEnabled: Boolean): android.app.Notification {
+        val intent = Intent(this, com.typeassist.app.MainActivity::class.java)
+        val pendingIntent = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
+        val largeIcon = renderNotificationLargeIcon()
+        val title = getString(
+            if (isEnabled) R.string.service_notification_title
+            else R.string.service_notification_paused_title
+        )
+        val text = getString(
+            if (isEnabled) R.string.service_notification_text
+            else R.string.service_notification_paused_text
+        )
+        return NotificationCompat.Builder(this, "typeassist_service")
+            .setContentTitle(title)
+            .setContentText(text)
+            .setSmallIcon(R.drawable.ic_notification_monochrome)
+            .setLargeIcon(largeIcon)
+            .setContentIntent(pendingIntent)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setOngoing(true)
+            .build()
     }
 
     private fun renderNotificationLargeIcon(): android.graphics.Bitmap? = runCatching {
@@ -140,6 +183,13 @@ class MyAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (event == null) return
+
+        val currentAppConfig = com.typeassist.app.voice.VoiceSettingsStore.loadAppConfig(this)
+        cachedMasterEnabled = currentAppConfig.isAppEnabled
+        if (!currentAppConfig.isAppEnabled) {
+            VoiceAccessibilityBridge.onMasterDisabled()
+            return
+        }
 
         VoiceAccessibilityBridge.onAccessibilityEvent(this, event)
 
@@ -641,6 +691,12 @@ class MyAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         super.onDestroy()
+        servicePrefListener?.let { listener ->
+            com.typeassist.app.voice.VoiceSettingsStore.prefs(this)
+                .unregisterOnSharedPreferenceChangeListener(listener)
+        }
+        servicePrefListener = null
+        debounceHandler.removeCallbacksAndMessages(null)
         VoiceAccessibilityBridge.onDestroy(this)
         unloadModel()
         if (::overlayManager.isInitialized) {

@@ -1354,4 +1354,14 @@
     <string name="dyk_demo_save_in">(.save:ph:+15550199)</string>
     <!-- Did You Know snippet demo 3 confirmation example. -->
     <string name="dyk_demo_save_out">(Snippet \'ph\' saved!)</string>
+
+    <!-- Master switch & paused service state strings -->
+    <!-- Persistent notification title when Master Switch is turned off. -->
+    <string name="service_notification_paused_title">TypeAssist is Paused</string>
+    <!-- Persistent notification body text when Master Switch is turned off. -->
+    <string name="service_notification_paused_text">Master Switch is off. Enable it in TypeAssist to resume.</string>
+    <!-- Banner warning inside Voice Dictation when Master Switch is turned off. -->
+    <string name="voice_master_switch_off">Master Switch is off — floating voice buttons are paused</string>
+    <!-- Toast shown if voice dictation is triggered while Master Switch is off. -->
+    <string name="voice_toast_master_switch_off">Master Switch is off — enable TypeAssist to dictate</string>
 </resources>

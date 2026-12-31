@@ -169,25 +169,41 @@ internal object VoiceAccessibilityBridge {
 
     private fun applyVoiceConfigChange() {
         val service = serviceRef ?: return
-        val voiceConfig = VoiceSettingsStore.loadVoiceConfig(service)
+        val appConfig = VoiceSettingsStore.loadAppConfig(service)
+        val voiceConfig = appConfig.voiceConfig
         val pillMode = currentPillMode(voiceConfig)
-        if (voiceConfig.enabled) {
+        if (appConfig.isVoiceOverlayActive()) {
             if (activeMode == null && !isAiCleaning && !TinyAsrLiveController.isAnySessionActive()) {
                 overlay?.updateState(FloatingPillState.Idle, pillMode)
             }
             refreshOverlayVisibility()
         } else {
-            mainHandler.removeCallbacks(focusCheckRunnable)
-            focusCheckScheduled = false
-            if (activeMode != null || isAiCleaning || TinyAsrLiveController.isAnySessionActive()) {
-                aiCleanupGeneration += 1
-                isAiCleaning = false
-                controller?.cancel(reason = "floating_toggle_off")
-            }
-            resetTargetState()
-            overlay?.updateState(FloatingPillState.Idle, pillMode)
-            overlay?.hide()
+            disableVoiceOverlay(
+                pillMode = pillMode,
+                reason = if (!appConfig.isAppEnabled) "master_switch_off" else "floating_toggle_off"
+            )
         }
+    }
+
+    fun onMasterDisabled() {
+        val service = serviceRef ?: return
+        val voiceConfig = VoiceSettingsStore.loadVoiceConfig(service)
+        mainHandler.post {
+            disableVoiceOverlay(currentPillMode(voiceConfig), "master_switch_off")
+        }
+    }
+
+    private fun disableVoiceOverlay(pillMode: FloatingPillMode, reason: String) {
+        mainHandler.removeCallbacks(focusCheckRunnable)
+        focusCheckScheduled = false
+        if (activeMode != null || isAiCleaning || TinyAsrLiveController.isAnySessionActive()) {
+            aiCleanupGeneration += 1
+            isAiCleaning = false
+            controller?.cancel(reason = reason)
+        }
+        resetTargetState()
+        overlay?.updateState(FloatingPillState.Idle, pillMode)
+        overlay?.hide()
     }
 
     private fun scheduleFocusCheck(delayMs: Long) {
@@ -198,8 +214,9 @@ internal object VoiceAccessibilityBridge {
 
     private fun refreshOverlayVisibility() {
         val service = serviceRef ?: return
-        val voiceConfig = VoiceSettingsStore.loadVoiceConfig(service)
-        if (!voiceConfig.enabled) {
+        val appConfig = VoiceSettingsStore.loadAppConfig(service)
+        val voiceConfig = appConfig.voiceConfig
+        if (!appConfig.isVoiceOverlayActive()) {
             overlay?.hide()
             return
         }
@@ -241,7 +258,12 @@ internal object VoiceAccessibilityBridge {
     }
 
     fun onAccessibilityEvent(service: AccessibilityService, event: AccessibilityEvent) {
-        val voiceConfig = VoiceSettingsStore.loadVoiceConfig(service)
+        val appConfig = VoiceSettingsStore.loadAppConfig(service)
+        if (!appConfig.isAppEnabled) {
+            disableVoiceOverlay(currentPillMode(appConfig.voiceConfig), "master_switch_off")
+            return
+        }
+        val voiceConfig = appConfig.voiceConfig
         if (voiceConfig.enabled && activeMode == null && !isAiCleaning && !TinyAsrLiveController.isAnySessionActive()) {
             when (event.eventType) {
                 AccessibilityEvent.TYPE_VIEW_FOCUSED -> {
@@ -429,6 +451,12 @@ internal object VoiceAccessibilityBridge {
 
     private fun startDictation(mode: DictationMode) {
         val service = serviceRef ?: return
+        val appConfig = VoiceSettingsStore.loadAppConfig(service)
+        if (!appConfig.isAppEnabled) {
+            showToastRes(R.string.voice_toast_master_switch_off)
+            disableVoiceOverlay(currentPillMode(appConfig.voiceConfig), "master_switch_off")
+            return
+        }
         val hasMic = ContextCompat.checkSelfPermission(
             service,
             Manifest.permission.RECORD_AUDIO
@@ -438,7 +466,7 @@ internal object VoiceAccessibilityBridge {
             return
         }
 
-        val voiceConfig = VoiceSettingsStore.loadVoiceConfig(service)
+        val voiceConfig = appConfig.voiceConfig
         if (mode == DictationMode.ServerRecord) {
             if (!voiceConfig.activeSpeechProfile().isConfigured()) {
                 showToastRes(R.string.voice_toast_server_not_configured)

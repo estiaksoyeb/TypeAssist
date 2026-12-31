@@ -649,4 +649,8 @@
     <string name="dyk_demo_addr_out">123 Main St, نيويورك، نيويورك</string>
     <string name="dyk_demo_save_in">(.save:ph:+15550199)</string>
     <string name="dyk_demo_save_out">(تم حفظ المقتطف ph!)</string>
+    <string name="service_notification_paused_title">TypeAssist متوقف مؤقتاً</string>
+    <string name="service_notification_paused_text">المفتاح الرئيسي متوقف. فعّله في TypeAssist للاستئناف.</string>
+    <string name="voice_master_switch_off">المفتاح الرئيسي متوقف — أزرار الصوت العائمة متوقفة مؤقتاً</string>
+    <string name="voice_toast_master_switch_off">المفتاح الرئيسي متوقف — فعّل TypeAssist للإملاء</string>
 </resources>

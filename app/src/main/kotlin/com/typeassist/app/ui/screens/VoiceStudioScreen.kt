@@ -364,6 +364,7 @@ fun VoiceStudioScreen(
                     voiceConfig = voiceConfig,
                     installedModels = installedModels,
                     vadInstalled = vadInstalled,
+                    isMasterEnabled = config.isAppEnabled,
                     isAccessibilityOn = isAccessibilityOn,
                     hasMicPermission = hasMicPermission,
                     showTestBox = showTestBox,
@@ -374,6 +375,14 @@ fun VoiceStudioScreen(
                     },
                     onSelectEngineMode = { mode ->
                         updateVoiceConfig { it.copy(engineMode = mode) }
+                    },
+                    onEnableMaster = {
+                        if (checkAccessibility()) {
+                            isAccessibilityOn = true
+                            onSave(config.copy(isAppEnabled = true, voiceConfig = voiceConfig))
+                        } else {
+                            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        }
                     },
                     onOpenAccessibility = {
                         context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
@@ -594,6 +603,7 @@ private fun VoiceHeaderCard(
     voiceConfig: VoiceConfig,
     installedModels: List<InstalledVoiceModel>,
     vadInstalled: Boolean,
+    isMasterEnabled: Boolean,
     isAccessibilityOn: Boolean,
     hasMicPermission: Boolean,
     showTestBox: Boolean,
@@ -601,6 +611,7 @@ private fun VoiceHeaderCard(
     testStatus: LiveDictationStatus,
     onToggleFloating: (Boolean) -> Unit,
     onSelectEngineMode: (String) -> Unit,
+    onEnableMaster: () -> Unit,
     onOpenAccessibility: () -> Unit,
     onRequestMic: () -> Unit,
     onToggleTestBox: () -> Unit,
@@ -669,8 +680,25 @@ private fun VoiceHeaderCard(
                 )
             }
 
-            if (!isAccessibilityOn || !hasMicPermission) {
+            if (!isMasterEnabled || !isAccessibilityOn || !hasMicPermission) {
                 HorizontalDivider()
+                if (!isMasterEnabled) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.voice_master_switch_off),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = onEnableMaster) {
+                            Text(stringResource(R.string.voice_action_enable))
+                        }
+                    }
+                }
                 if (!isAccessibilityOn) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),

@@ -33,7 +33,10 @@ data class AppConfig(
     var ignorePrecedingWhitespace: Boolean = false,
     var apiTimeoutSeconds: Long = 30L,
     var voiceConfig: VoiceConfig = VoiceConfig()
-) : Serializable
+) : Serializable {
+    /** Floating voice overlay and accessibility voice capture are only active when Master Switch is on. */
+    fun isVoiceOverlayActive(): Boolean = isAppEnabled && voiceConfig.enabled
+}
 
 const val VOICE_MODE_ON_DEVICE = "on_device"
 const val VOICE_MODE_SERVER = "server"

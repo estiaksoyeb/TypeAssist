@@ -37,4 +37,12 @@ class AppConfigVoiceMigrationTest {
         p2.apiKey = ""
         assertEquals(null, vc.backupSpeechProfile())
     }
+
+    @Test
+    fun floatingVoiceRequiresBothMasterSwitchAndVoiceToggle() {
+        assertFalse(AppConfig(isAppEnabled = false, voiceConfig = VoiceConfig(enabled = false)).isVoiceOverlayActive())
+        assertFalse(AppConfig(isAppEnabled = false, voiceConfig = VoiceConfig(enabled = true)).isVoiceOverlayActive())
+        assertFalse(AppConfig(isAppEnabled = true, voiceConfig = VoiceConfig(enabled = false)).isVoiceOverlayActive())
+        assertTrue(AppConfig(isAppEnabled = true, voiceConfig = VoiceConfig(enabled = true)).isVoiceOverlayActive())
+    }
 }
