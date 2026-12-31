@@ -1923,6 +1923,34 @@ private fun VoiceOptionsTab(
                 }
             }
 
+            Text(
+                stringResource(R.string.voice_swipe_hide_label),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val activeMinutes = if (voiceConfig.swipeDismissMinutes > 0) voiceConfig.swipeDismissMinutes else 10
+                listOf(
+                    1 to stringResource(R.string.voice_duration_1m),
+                    5 to stringResource(R.string.voice_duration_5m),
+                    10 to stringResource(R.string.voice_duration_10m),
+                    15 to stringResource(R.string.voice_duration_15m),
+                    30 to stringResource(R.string.voice_duration_30m),
+                    60 to stringResource(R.string.voice_duration_1h)
+                ).forEach { (mins, label) ->
+                    FilterChip(
+                        selected = activeMinutes == mins,
+                        onClick = { onUpdateVoiceConfig { it.copy(swipeDismissMinutes = mins) } },
+                        label = { Text(label) }
+                    )
+                }
+            }
+
             HorizontalDivider()
 
             Row(

@@ -1384,4 +1384,24 @@
     <string name="voice_quick_langs_clear">Clear</string>
     <!-- Chip badge suffix marking the currently active dictation language. -->
     <string name="voice_quick_langs_current_chip">%1$s · Current</string>
+    <!-- Toast shown when user drags floating voice pill to the bottom dismiss target. -->
+    <string name="voice_toast_snoozed_duration">Voice buttons hidden for %1$s</string>
+    <!-- Human-readable 1-minute duration formatted into voice_toast_snoozed_duration. -->
+    <string name="voice_snooze_1m">1 minute</string>
+    <!-- Human-readable multi-minute duration formatted into voice_toast_snoozed_duration. -->
+    <string name="voice_snooze_minutes">%1$d minutes</string>
+    <!-- Human-readable 1-hour duration formatted into voice_toast_snoozed_duration. -->
+    <string name="voice_snooze_1h">1 hour</string>
+    <!-- Options tab subheading for configuring how long bottom-swipe dismiss hides the floating pill. -->
+    <string name="voice_swipe_hide_label">Swipe-to-Hide Duration</string>
+    <!-- Chip label setting a 1-minute swipe-to-hide duration. -->
+    <string name="voice_duration_1m">1m</string>
+    <!-- Chip label setting a 15-minute swipe-to-hide duration. -->
+    <string name="voice_duration_15m">15m</string>
+    <!-- Chip label setting a 30-minute swipe-to-hide duration. -->
+    <string name="voice_duration_30m">30m</string>
+    <!-- Chip label setting a 1-hour swipe-to-hide duration. -->
+    <string name="voice_duration_1h">1h</string>
+    <!-- Spoken accessibility description for the bottom-center dismiss drop zone while dragging the pill. -->
+    <string name="voice_dismiss_target_desc">Hide voice buttons</string>
 </resources>

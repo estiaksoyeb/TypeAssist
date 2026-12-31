@@ -663,4 +663,14 @@
     <string name="voice_quick_langs_done">تم</string>
     <string name="voice_quick_langs_clear">مسح</string>
     <string name="voice_quick_langs_current_chip">%1$s · الحالية</string>
+    <string name="voice_toast_snoozed_duration">تم إخفاء أزرار الصوت لمدة %1$s</string>
+    <string name="voice_snooze_1m">دقيقة واحدة</string>
+    <string name="voice_snooze_minutes">%1$d دقيقة</string>
+    <string name="voice_snooze_1h">ساعة واحدة</string>
+    <string name="voice_swipe_hide_label">مدة الإخفاء عند السحب للأسفل</string>
+    <string name="voice_duration_1m">1 د</string>
+    <string name="voice_duration_15m">15 د</string>
+    <string name="voice_duration_30m">30 د</string>
+    <string name="voice_duration_1h">1 س</string>
+    <string name="voice_dismiss_target_desc">إخفاء أزرار الصوت</string>
 </resources>

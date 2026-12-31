@@ -16,6 +16,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.typeassist.app.R
 import kotlin.math.abs
+import kotlin.math.hypot
 
 internal enum class FloatingPillMode {
     OnDevice,
@@ -39,13 +40,16 @@ internal class FloatingVoiceOverlay(
     private val onRecordClick: () -> Unit,
     private val onRecordConfirmClick: () -> Unit,
     private val onCancelClick: () -> Unit,
-    private val onLanguageClick: () -> Unit = {}
+    private val onLanguageClick: () -> Unit = {},
+    private val onSwipeDismiss: () -> Unit = {}
 ) {
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val mainHandler = Handler(Looper.getMainLooper())
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     private var rootView: DraggablePillLayout? = null
+    private var dismissTargetView: TextView? = null
+    private var dismissTargetHighlighted = false
     private var primaryBtn: TextView? = null
     private var spacerView: View? = null
     private var secondaryBtn: TextView? = null
@@ -121,6 +125,9 @@ internal class FloatingVoiceOverlay(
                 y = savedY
             }
 
+            container.onDragStarted = {
+                showDismissTarget()
+            }
             container.onDragBy = { dx, dy ->
                 val p = layoutParams
                 val view = rootView
@@ -134,10 +141,18 @@ internal class FloatingVoiceOverlay(
                         windowManager.updateViewLayout(view, p)
                     } catch (_: Exception) {
                     }
+                    updateDismissTargetHighlight(view, p)
                 }
             }
             container.onDragFinished = {
-                layoutParams?.let { p ->
+                val view = rootView
+                val p = layoutParams
+                val droppedToDismiss = view != null && p != null && isViewInDismissTarget(view, p)
+                hideDismissTarget()
+                if (droppedToDismiss) {
+                    hide()
+                    onSwipeDismiss()
+                } else if (p != null) {
                     prefs.edit()
                         .putInt(KEY_OVERLAY_X, p.x)
                         .putInt(KEY_OVERLAY_Y, p.y)
@@ -170,6 +185,7 @@ internal class FloatingVoiceOverlay(
 
     fun hide() {
         mainHandler.post {
+            hideDismissTarget()
             rootView?.let { view ->
                 try {
                     windowManager.removeView(view)
@@ -184,6 +200,87 @@ internal class FloatingVoiceOverlay(
             languageBtn = null
             layoutParams = null
         }
+    }
+
+    private fun showDismissTarget() {
+        if (dismissTargetView != null) return
+        val sizePx = dp(DISMISS_TARGET_SIZE_DP)
+        val target = TextView(context).apply {
+            text = context.getString(R.string.voice_pill_cancel)
+            contentDescription = context.getString(R.string.voice_dismiss_target_desc)
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            gravity = Gravity.CENTER
+            width = sizePx
+            height = sizePx
+            elevation = dp(10).toFloat()
+        }
+        dismissTargetHighlighted = false
+        styleDismissTarget(target, highlighted = false)
+
+        val params = WindowManager.LayoutParams(
+            sizePx,
+            sizePx,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            y = dp(DISMISS_TARGET_BOTTOM_MARGIN_DP)
+        }
+
+        try {
+            windowManager.addView(target, params)
+            dismissTargetView = target
+        } catch (_: Exception) {
+            dismissTargetView = null
+        }
+    }
+
+    private fun hideDismissTarget() {
+        dismissTargetView?.let { target ->
+            try {
+                windowManager.removeView(target)
+            } catch (_: Exception) {
+            }
+        }
+        dismissTargetView = null
+        dismissTargetHighlighted = false
+    }
+
+    private fun styleDismissTarget(target: TextView, highlighted: Boolean) {
+        target.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(if (highlighted) 0xEEEF4444.toInt() else 0xDD1F2430.toInt())
+            setStroke(dp(2), if (highlighted) 0xFFFFFFFF.toInt() else 0x99FFFFFF.toInt())
+        }
+        val scale = if (highlighted) 1.18f else 1.0f
+        target.scaleX = scale
+        target.scaleY = scale
+    }
+
+    private fun updateDismissTargetHighlight(pillView: View, params: WindowManager.LayoutParams) {
+        val target = dismissTargetView ?: return
+        val hit = isViewInDismissTarget(pillView, params)
+        if (hit != dismissTargetHighlighted) {
+            dismissTargetHighlighted = hit
+            styleDismissTarget(target, hit)
+        }
+    }
+
+    private fun isViewInDismissTarget(pillView: View, params: WindowManager.LayoutParams): Boolean {
+        val m = context.resources.displayMetrics
+        val targetSizePx = dp(DISMISS_TARGET_SIZE_DP)
+        val bottomMarginPx = dp(DISMISS_TARGET_BOTTOM_MARGIN_DP)
+        return VoiceOverlaySnooze.isInsideDismissTarget(
+            pillCenterX = params.x + pillView.width / 2,
+            pillCenterY = params.y + pillView.height / 2,
+            targetCenterX = m.widthPixels / 2,
+            targetCenterY = m.heightPixels - bottomMarginPx - targetSizePx / 2,
+            radiusPx = dp(DISMISS_HIT_RADIUS_DP)
+        )
     }
 
     fun updateState(
@@ -317,6 +414,7 @@ internal class FloatingVoiceOverlay(
         private var lastRawY = 0f
         private var dragging = false
 
+        var onDragStarted: (() -> Unit)? = null
         var onDragBy: ((Int, Int) -> Unit)? = null
         var onDragFinished: (() -> Unit)? = null
 
@@ -334,6 +432,7 @@ internal class FloatingVoiceOverlay(
                     val dy = ev.rawY - downRawY
                     if (!dragging && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
                         dragging = true
+                        onDragStarted?.invoke()
                         return true
                     }
                 }
@@ -362,6 +461,7 @@ internal class FloatingVoiceOverlay(
                     val dy = (ev.rawY - lastRawY).toInt()
                     if (!dragging && (abs(ev.rawX - downRawX) > touchSlop || abs(ev.rawY - downRawY) > touchSlop)) {
                         dragging = true
+                        onDragStarted?.invoke()
                     }
                     if (dragging && (dx != 0 || dy != 0)) {
                         onDragBy?.invoke(dx, dy)
@@ -386,5 +486,38 @@ internal class FloatingVoiceOverlay(
         const val PREFS_NAME = "VoiceOverlayPrefs"
         private const val KEY_OVERLAY_X = "overlay_x"
         private const val KEY_OVERLAY_Y = "overlay_y"
+        private const val DISMISS_TARGET_SIZE_DP = 56
+        private const val DISMISS_TARGET_BOTTOM_MARGIN_DP = 64
+        private const val DISMISS_HIT_RADIUS_DP = 76
+    }
+}
+
+internal object VoiceOverlaySnooze {
+    const val DEFAULT_SNOOZE_MINUTES = 10
+    const val SNOOZE_DURATION_MS = DEFAULT_SNOOZE_MINUTES * 60_000L
+
+    fun effectiveMinutes(minutes: Int): Int =
+        if (minutes > 0) minutes else DEFAULT_SNOOZE_MINUTES
+
+    fun durationMsForMinutes(minutes: Int): Long =
+        effectiveMinutes(minutes).toLong() * 60_000L
+
+    fun remainingSnoozeMs(nowMs: Long, snoozedUntilMs: Long): Long =
+        (snoozedUntilMs - nowMs).coerceAtLeast(0L)
+
+    fun isSnoozed(nowMs: Long, snoozedUntilMs: Long): Boolean =
+        remainingSnoozeMs(nowMs, snoozedUntilMs) > 0L
+
+    fun isInsideDismissTarget(
+        pillCenterX: Int,
+        pillCenterY: Int,
+        targetCenterX: Int,
+        targetCenterY: Int,
+        radiusPx: Int
+    ): Boolean {
+        return hypot(
+            (pillCenterX - targetCenterX).toDouble(),
+            (pillCenterY - targetCenterY).toDouble()
+        ) <= radiusPx
     }
 }

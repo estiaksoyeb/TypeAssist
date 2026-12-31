@@ -42,6 +42,14 @@ internal object VoiceAccessibilityBridge {
     private var recordUndoStateFn: ((AccessibilityNodeInfo?, String, String) -> Unit)? = null
     private var runAiCleanupFn: ((String, String, (Result<String>) -> Unit) -> Unit)? = null
 
+    private var lastOverlayActiveState: Boolean? = null
+    private var snoozeResumeScheduledUntilMs: Long = 0L
+    private val snoozeResumeRunnable = Runnable {
+        snoozeResumeScheduledUntilMs = 0L
+        serviceRef?.let { clearSnooze(it) }
+        refreshOverlayVisibility()
+    }
+
     private var focusCheckScheduled = false
     private val focusCheckRunnable = Runnable {
         focusCheckScheduled = false
@@ -106,8 +114,10 @@ internal object VoiceAccessibilityBridge {
             onRecordClick = { handleRecordButtonTap() },
             onRecordConfirmClick = { controller?.stop("overlay_record_confirm") },
             onCancelClick = { handleCancelTap() },
-            onLanguageClick = { handleLanguageButtonTap() }
+            onLanguageClick = { handleLanguageButtonTap() },
+            onSwipeDismiss = { handleSwipeDismiss() }
         )
+        lastOverlayActiveState = VoiceSettingsStore.loadAppConfig(service).isVoiceOverlayActive()
 
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == VoiceSettingsStore.KEY_CONFIG_JSON) {
@@ -177,12 +187,64 @@ internal object VoiceAccessibilityBridge {
         )
     }
 
+    private fun snoozePrefs(context: Context): SharedPreferences =
+        context.getSharedPreferences(FloatingVoiceOverlay.PREFS_NAME, Context.MODE_PRIVATE)
+
+    private fun remainingSnoozeMs(context: Context): Long {
+        val until = snoozePrefs(context).getLong(KEY_SNOOZED_UNTIL_MS, 0L)
+        val remaining = VoiceOverlaySnooze.remainingSnoozeMs(System.currentTimeMillis(), until)
+        if (until > 0L && remaining == 0L) {
+            clearSnooze(context)
+        }
+        return remaining
+    }
+
+    private fun clearSnooze(context: Context) {
+        mainHandler.removeCallbacks(snoozeResumeRunnable)
+        snoozeResumeScheduledUntilMs = 0L
+        snoozePrefs(context).edit().remove(KEY_SNOOZED_UNTIL_MS).apply()
+    }
+
+    private fun scheduleSnoozeResume(delayMs: Long, untilMs: Long) {
+        if (snoozeResumeScheduledUntilMs == untilMs) return
+        mainHandler.removeCallbacks(snoozeResumeRunnable)
+        snoozeResumeScheduledUntilMs = untilMs
+        mainHandler.postDelayed(snoozeResumeRunnable, delayMs)
+    }
+
+    private fun handleSwipeDismiss() {
+        val service = serviceRef ?: return
+        val voiceConfig = VoiceSettingsStore.loadVoiceConfig(service)
+        val minutes = VoiceOverlaySnooze.effectiveMinutes(voiceConfig.swipeDismissMinutes)
+        val durationMs = VoiceOverlaySnooze.durationMsForMinutes(minutes)
+        val untilMs = System.currentTimeMillis() + durationMs
+        snoozePrefs(service).edit().putLong(KEY_SNOOZED_UNTIL_MS, untilMs).apply()
+        scheduleSnoozeResume(durationMs, untilMs)
+        disableVoiceOverlay(
+            pillMode = currentPillMode(voiceConfig),
+            reason = "swipe_dismiss_snooze"
+        )
+        val durationLabel = when {
+            minutes == 1 -> service.getString(R.string.voice_snooze_1m)
+            minutes == 60 -> service.getString(R.string.voice_snooze_1h)
+            else -> service.getString(R.string.voice_snooze_minutes, minutes)
+        }
+        showToast(service.getString(R.string.voice_toast_snoozed_duration, durationLabel))
+    }
+
     private fun applyVoiceConfigChange() {
         val service = serviceRef ?: return
         val appConfig = VoiceSettingsStore.loadAppConfig(service)
         val voiceConfig = appConfig.voiceConfig
         val pillMode = currentPillMode(voiceConfig)
-        if (appConfig.isVoiceOverlayActive()) {
+        val overlayActive = appConfig.isVoiceOverlayActive()
+        val wasActive = lastOverlayActiveState
+        lastOverlayActiveState = overlayActive
+        // Re-enabling Master Switch or Floating Voice Buttons clears any remaining 10-minute snooze.
+        if (overlayActive && wasActive == false) {
+            clearSnooze(service)
+        }
+        if (overlayActive) {
             if (activeMode == null && !isAiCleaning && !TinyAsrLiveController.isAnySessionActive()) {
                 updateIdleOverlay(voiceConfig)
             }
@@ -234,6 +296,13 @@ internal object VoiceAccessibilityBridge {
             overlay?.show()
             return
         }
+        val snoozeRemaining = remainingSnoozeMs(service)
+        if (snoozeRemaining > 0L) {
+            val until = snoozePrefs(service).getLong(KEY_SNOOZED_UNTIL_MS, 0L)
+            scheduleSnoozeResume(snoozeRemaining, until)
+            overlay?.hide()
+            return
+        }
         if (shouldShowOverlayWhenIdle(service)) {
             updateIdleOverlay(voiceConfig)
             overlay?.show()
@@ -274,6 +343,9 @@ internal object VoiceAccessibilityBridge {
         }
         val voiceConfig = appConfig.voiceConfig
         if (voiceConfig.enabled && activeMode == null && !isAiCleaning && !TinyAsrLiveController.isAnySessionActive()) {
+            if (remainingSnoozeMs(service) > 0L) {
+                return
+            }
             when (event.eventType) {
                 AccessibilityEvent.TYPE_VIEW_FOCUSED -> {
                     mainHandler.removeCallbacks(focusCheckRunnable)
@@ -382,6 +454,8 @@ internal object VoiceAccessibilityBridge {
     fun onDestroy(service: AccessibilityService) {
         mainHandler.removeCallbacks(flushLiveRunnable)
         mainHandler.removeCallbacks(focusCheckRunnable)
+        mainHandler.removeCallbacks(snoozeResumeRunnable)
+        snoozeResumeScheduledUntilMs = 0L
         focusCheckScheduled = false
         aiCleanupGeneration += 1
         isAiCleaning = false
@@ -1092,6 +1166,7 @@ internal object VoiceAccessibilityBridge {
     }
 
     private const val TAG = "VoiceAccessibility"
+    private const val KEY_SNOOZED_UNTIL_MS = "snoozed_until_ms"
     private const val LIVE_WRITE_INTERVAL_MS = 250L
     private const val TRIGGER_SUPPRESS_MS = 800L
     private const val WRITE_GRACE_MS = 350L

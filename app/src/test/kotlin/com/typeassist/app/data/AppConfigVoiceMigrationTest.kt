@@ -21,6 +21,7 @@ class AppConfigVoiceMigrationTest {
         assertEquals("", normalized.voiceConfig.selectedModelId)
         assertEquals("en", normalized.voiceConfig.language)
         assertEquals(600, normalized.voiceConfig.maxRecordingSeconds)
+        assertEquals(10, normalized.voiceConfig.swipeDismissMinutes)
         assertTrue(normalized.voiceConfig.speechProfiles.isNotEmpty())
         assertEquals("default", normalized.voiceConfig.activeSpeechProfile().id)
     }
