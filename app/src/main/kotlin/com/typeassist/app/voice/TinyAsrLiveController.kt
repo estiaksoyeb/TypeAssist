@@ -309,6 +309,11 @@ internal class TinyAsrLiveController(
 
         captureAllChunks(maxSamples, runId, releaseBusyOnce) { fullPcm ->
             val wavFile = File(appContext.cacheDir, "voice_upload_$runId.wav")
+            val languageOverride = if (VoiceLanguageSwitcher.effectiveQuickLanguages(voiceConfig).size >= 2) {
+                voiceConfig.language.trim().ifEmpty { null }
+            } else {
+                null
+            }
             try {
                 WavAudioWriter.writePcm16Wav(fullPcm, wavFile, SAMPLE_RATE_HZ)
                 val outcome = SpeechServerClient.transcribeWithFailover(
@@ -316,7 +321,7 @@ internal class TinyAsrLiveController(
                     primary = primary,
                     backup = backup,
                     wavFile = wavFile,
-                    languageOverride = null
+                    languageOverride = languageOverride
                 )
                 val (transcript, usedBackupName) = outcome.getOrThrow()
                 if (!usedBackupName.isNullOrBlank()) {

@@ -1364,4 +1364,24 @@
     <string name="voice_master_switch_off">Master Switch is off — floating voice buttons are paused</string>
     <!-- Toast shown if voice dictation is triggered while Master Switch is off. -->
     <string name="voice_toast_master_switch_off">Master Switch is off — enable TypeAssist to dictate</string>
+    <!-- Spoken accessibility description for the floating pill language switch button. -->
+    <string name="voice_pill_switch_lang_desc">Switch dictation language (%1$s)</string>
+    <!-- Toast shown when cycling to a quick-switch language without an installed TinyASR model on disk. -->
+    <string name="voice_toast_no_model_for_lang">No voice model downloaded for %1$s — open TypeAssist → Voice Dictation → Models</string>
+    <!-- Heading for the floating pill multi-language switcher settings block. -->
+    <string name="voice_quick_langs_title">Floating Pill Languages</string>
+    <!-- Helper shown when 0 or 1 quick languages are picked and the floating language button is hidden. -->
+    <string name="voice_quick_langs_hint_hidden">Choose 2 or more languages to show a language switch button on the floating pill (hidden with 0–1 selected).</string>
+    <!-- Helper shown when 2 or more quick languages are picked and the floating language button is active. -->
+    <string name="voice_quick_langs_hint_active">Tap the language button on the floating pill to cycle between your chosen languages.</string>
+    <!-- Button opening the multi-select floating pill language picker dialog. -->
+    <string name="voice_action_choose_languages">Choose</string>
+    <!-- Dialog title for selecting which languages appear in the floating pill switcher. -->
+    <string name="voice_quick_langs_dialog_title">Select Quick-Switch Languages</string>
+    <!-- Confirm button closing the quick-switch language selection dialog. -->
+    <string name="voice_quick_langs_done">Done</string>
+    <!-- Action button clearing all selected quick-switch languages. -->
+    <string name="voice_quick_langs_clear">Clear</string>
+    <!-- Chip badge suffix marking the currently active dictation language. -->
+    <string name="voice_quick_langs_current_chip">%1$s · Current</string>
 </resources>

@@ -38,7 +38,8 @@ internal class FloatingVoiceOverlay(
     private val onLiveClick: () -> Unit,
     private val onRecordClick: () -> Unit,
     private val onRecordConfirmClick: () -> Unit,
-    private val onCancelClick: () -> Unit
+    private val onCancelClick: () -> Unit,
+    private val onLanguageClick: () -> Unit = {}
 ) {
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -48,16 +49,19 @@ internal class FloatingVoiceOverlay(
     private var primaryBtn: TextView? = null
     private var spacerView: View? = null
     private var secondaryBtn: TextView? = null
+    private var langSpacerView: View? = null
+    private var languageBtn: TextView? = null
     private var layoutParams: WindowManager.LayoutParams? = null
     private var currentState = FloatingPillState.Idle
     private var currentMode = FloatingPillMode.OnDevice
+    private var currentLanguageLabel: String? = null
 
     private fun dp(v: Int): Int = (v * context.resources.displayMetrics.density).toInt()
 
     fun show() {
         mainHandler.post {
             if (rootView != null) {
-                renderState(currentState, currentMode)
+                renderState(currentState, currentMode, currentLanguageLabel)
                 return@post
             }
 
@@ -86,11 +90,17 @@ internal class FloatingVoiceOverlay(
                 layoutParams = LinearLayout.LayoutParams(dp(6), 1)
             }
             val btn2 = createPillButton()
+            val langSpacer = View(context).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(6), 1)
+            }
+            val btn3 = createPillButton(minWidthDp = 36, horizontalPadDp = 10)
 
             container.addView(grip)
             container.addView(btn1)
             container.addView(spacer)
             container.addView(btn2)
+            container.addView(langSpacer)
+            container.addView(btn3)
 
             val metrics = context.resources.displayMetrics
             val defaultX = (metrics.widthPixels - dp(170)).coerceAtLeast(dp(12))
@@ -139,8 +149,10 @@ internal class FloatingVoiceOverlay(
             primaryBtn = btn1
             spacerView = spacer
             secondaryBtn = btn2
+            langSpacerView = langSpacer
+            languageBtn = btn3
             layoutParams = params
-            renderState(currentState, currentMode)
+            renderState(currentState, currentMode, currentLanguageLabel)
 
             try {
                 windowManager.addView(container, params)
@@ -149,6 +161,8 @@ internal class FloatingVoiceOverlay(
                 primaryBtn = null
                 spacerView = null
                 secondaryBtn = null
+                langSpacerView = null
+                languageBtn = null
                 layoutParams = null
             }
         }
@@ -166,20 +180,45 @@ internal class FloatingVoiceOverlay(
             primaryBtn = null
             spacerView = null
             secondaryBtn = null
+            langSpacerView = null
+            languageBtn = null
             layoutParams = null
         }
     }
 
-    fun updateState(state: FloatingPillState, mode: FloatingPillMode = currentMode) {
+    fun updateState(
+        state: FloatingPillState,
+        mode: FloatingPillMode = currentMode,
+        languageLabel: String? = currentLanguageLabel
+    ) {
         currentState = state
         currentMode = mode
-        mainHandler.post { renderState(state, mode) }
+        currentLanguageLabel = languageLabel
+        mainHandler.post { renderState(state, mode, languageLabel) }
     }
 
-    private fun renderState(state: FloatingPillState, mode: FloatingPillMode) {
+    private fun renderState(
+        state: FloatingPillState,
+        mode: FloatingPillMode,
+        languageLabel: String?
+    ) {
         val btn1 = primaryBtn ?: return
         val spacer = spacerView ?: return
         val btn2 = secondaryBtn ?: return
+        val langSpacer = langSpacerView ?: return
+        val btn3 = languageBtn ?: return
+
+        val showLang = state == FloatingPillState.Idle && !languageLabel.isNullOrBlank()
+        if (showLang) {
+            langSpacer.visibility = View.VISIBLE
+            btn3.visibility = View.VISIBLE
+            btn3.contentDescription = context.getString(R.string.voice_pill_switch_lang_desc, languageLabel)
+            styleButton(btn3, languageLabel!!, 0xFF4F46E5.toInt(), true) { onLanguageClick() }
+        } else {
+            langSpacer.visibility = View.GONE
+            btn3.visibility = View.GONE
+            btn3.contentDescription = null
+        }
 
         when (state) {
             FloatingPillState.Idle -> {
@@ -239,14 +278,14 @@ internal class FloatingVoiceOverlay(
         }
     }
 
-    private fun createPillButton(): TextView {
+    private fun createPillButton(minWidthDp: Int = 42, horizontalPadDp: Int = 12): TextView {
         return TextView(context).apply {
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setTypeface(null, android.graphics.Typeface.BOLD)
             gravity = Gravity.CENTER
-            minWidth = dp(42)
-            setPadding(dp(12), dp(7), dp(12), dp(7))
+            minWidth = dp(minWidthDp)
+            setPadding(dp(horizontalPadDp), dp(7), dp(horizontalPadDp), dp(7))
             isClickable = true
         }
     }

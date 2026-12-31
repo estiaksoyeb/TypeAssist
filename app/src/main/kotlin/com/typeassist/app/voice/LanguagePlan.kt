@@ -2,6 +2,7 @@ package com.typeassist.app.voice
 
 import android.content.Context
 import com.typeassist.app.R
+import com.typeassist.app.data.VoiceConfig
 import java.util.Locale
 
 internal object LanguagePlan {
@@ -76,5 +77,69 @@ internal object LanguagePlan {
         else -> Locale.forLanguageTag(code).getDisplayName(Locale.ENGLISH)
             .takeIf { it.isNotBlank() && !it.equals(code, ignoreCase = true) }
             ?: code.uppercase()
+    }
+
+    /** Short uppercase pill badge label (e.g. EN, BN, FR). */
+    fun shortLabel(code: String): String {
+        val clean = code.trim()
+        if (clean.isEmpty()) return "EN"
+        return when (clean.lowercase()) {
+            "zh-hant" -> "ZHT"
+            "sr-latn" -> "SRL"
+            "uz-cyrl" -> "UZC"
+            else -> clean.substringBefore('-').uppercase()
+        }
+    }
+}
+
+/**
+ * Pure helpers governing the optional floating-pill quick language switcher.
+ * Button appears only when the user selects 2 or more quick languages.
+ */
+internal object VoiceLanguageSwitcher {
+    fun effectiveQuickLanguages(config: VoiceConfig): List<String> =
+        config.quickLanguages
+            .asSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .toList()
+
+    fun floatingPillLabel(config: VoiceConfig): String? {
+        val quick = effectiveQuickLanguages(config)
+        if (quick.size < 2) return null
+        val current = config.language.trim()
+        val matched = quick.firstOrNull { it.equals(current, ignoreCase = true) } ?: quick.first()
+        return LanguagePlan.shortLabel(matched)
+    }
+
+    fun nextLanguage(current: String, quickLanguages: List<String>): String? {
+        val clean = quickLanguages.asSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .toList()
+        if (clean.size < 2) return null
+        val idx = clean.indexOfFirst { it.equals(current.trim(), ignoreCase = true) }
+        return if (idx < 0) clean.first() else clean[(idx + 1) % clean.size]
+    }
+
+    fun supportsLanguage(packLanguages: List<String>, targetUiCode: String): Boolean {
+        val asrCode = TinyCatalog.asrLanguageCode(targetUiCode)
+        return packLanguages.any {
+            it.equals(targetUiCode, ignoreCase = true) || it.equals(asrCode, ignoreCase = true)
+        }
+    }
+
+    fun resolveModelIdForLanguage(
+        targetUiCode: String,
+        currentModelId: String,
+        installed: List<InstalledVoiceModel>
+    ): String? {
+        val current = installed.firstOrNull { it.id == currentModelId }
+        if (current != null && supportsLanguage(current.languages, targetUiCode)) {
+            return current.id
+        }
+        return installed.firstOrNull { supportsLanguage(it.languages, targetUiCode) }?.id
     }
 }

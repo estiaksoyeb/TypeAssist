@@ -63,6 +63,7 @@ data class VoiceConfig(
     var engineMode: String = VOICE_MODE_ON_DEVICE,
     var selectedModelId: String = "",
     var language: String = "en",
+    var quickLanguages: MutableList<String> = mutableListOf(),
     var threads: Int = 0,
     var tinyParEnabled: Boolean = false,
     var maxRecordingSeconds: Int = 600,
@@ -110,6 +111,13 @@ fun normalizeAppConfig(config: AppConfig): AppConfig {
         }
         if (vc.selectedModelId == null) vc.selectedModelId = ""
         if (vc.language == null) vc.language = "en"
+        if (vc.quickLanguages == null) vc.quickLanguages = mutableListOf()
+        vc.quickLanguages = vc.quickLanguages
+            .asSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .toMutableList()
         if (vc.aiCleanupPrompt.isNullOrBlank()) vc.aiCleanupPrompt = DEFAULT_VOICE_CLEANUP_PROMPT
         if (vc.speechProfiles == null || vc.speechProfiles.isEmpty()) {
             vc.speechProfiles = mutableListOf(SpeechServerProfile())

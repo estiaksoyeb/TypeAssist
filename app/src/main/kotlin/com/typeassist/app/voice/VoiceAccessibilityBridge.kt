@@ -26,6 +26,7 @@ import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import com.typeassist.app.R
+import com.typeassist.app.data.VOICE_MODE_ON_DEVICE
 import com.typeassist.app.data.VOICE_MODE_SERVER
 import com.typeassist.app.data.VoiceConfig
 
@@ -104,7 +105,8 @@ internal object VoiceAccessibilityBridge {
             onLiveClick = { handleLiveButtonTap() },
             onRecordClick = { handleRecordButtonTap() },
             onRecordConfirmClick = { controller?.stop("overlay_record_confirm") },
-            onCancelClick = { handleCancelTap() }
+            onCancelClick = { handleCancelTap() },
+            onLanguageClick = { handleLanguageButtonTap() }
         )
 
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -167,6 +169,14 @@ internal object VoiceAccessibilityBridge {
         }
     }
 
+    private fun updateIdleOverlay(voiceConfig: VoiceConfig) {
+        overlay?.updateState(
+            state = FloatingPillState.Idle,
+            mode = currentPillMode(voiceConfig),
+            languageLabel = VoiceLanguageSwitcher.floatingPillLabel(voiceConfig)
+        )
+    }
+
     private fun applyVoiceConfigChange() {
         val service = serviceRef ?: return
         val appConfig = VoiceSettingsStore.loadAppConfig(service)
@@ -174,7 +184,7 @@ internal object VoiceAccessibilityBridge {
         val pillMode = currentPillMode(voiceConfig)
         if (appConfig.isVoiceOverlayActive()) {
             if (activeMode == null && !isAiCleaning && !TinyAsrLiveController.isAnySessionActive()) {
-                overlay?.updateState(FloatingPillState.Idle, pillMode)
+                updateIdleOverlay(voiceConfig)
             }
             refreshOverlayVisibility()
         } else {
@@ -202,7 +212,7 @@ internal object VoiceAccessibilityBridge {
             controller?.cancel(reason = reason)
         }
         resetTargetState()
-        overlay?.updateState(FloatingPillState.Idle, pillMode)
+        overlay?.updateState(FloatingPillState.Idle, pillMode, languageLabel = null)
         overlay?.hide()
     }
 
@@ -220,13 +230,12 @@ internal object VoiceAccessibilityBridge {
             overlay?.hide()
             return
         }
-        val pillMode = currentPillMode(voiceConfig)
         if (activeMode != null || isAiCleaning || TinyAsrLiveController.isAnySessionActive()) {
             overlay?.show()
             return
         }
         if (shouldShowOverlayWhenIdle(service)) {
-            overlay?.updateState(FloatingPillState.Idle, pillMode)
+            updateIdleOverlay(voiceConfig)
             overlay?.show()
         } else {
             overlay?.hide()
@@ -426,6 +435,58 @@ internal object VoiceAccessibilityBridge {
         startDictation(mode)
     }
 
+    private fun handleLanguageButtonTap() {
+        val service = serviceRef ?: return
+        if (activeMode != null || isAiCleaning || TinyAsrLiveController.isAnySessionActive()) {
+            return
+        }
+        val appConfig = VoiceSettingsStore.loadAppConfig(service)
+        if (!appConfig.isVoiceOverlayActive()) {
+            disableVoiceOverlay(
+                pillMode = currentPillMode(appConfig.voiceConfig),
+                reason = if (!appConfig.isAppEnabled) "master_switch_off" else "floating_toggle_off"
+            )
+            return
+        }
+        val voiceConfig = appConfig.voiceConfig
+        val nextLang = VoiceLanguageSwitcher.nextLanguage(
+            current = voiceConfig.language,
+            quickLanguages = voiceConfig.quickLanguages
+        )
+        if (nextLang == null) {
+            refreshOverlayVisibility()
+            return
+        }
+
+        val updatedModelId = if (voiceConfig.engineMode == VOICE_MODE_ON_DEVICE) {
+            val installed = VoiceModelStore.listInstalledModels(service, voiceConfig.selectedModelId)
+            val resolved = VoiceLanguageSwitcher.resolveModelIdForLanguage(
+                targetUiCode = nextLang,
+                currentModelId = voiceConfig.selectedModelId,
+                installed = installed
+            )
+            if (resolved == null) {
+                showToast(
+                    service.getString(
+                        R.string.voice_toast_no_model_for_lang,
+                        LanguagePlan.shortLabel(nextLang)
+                    )
+                )
+                return
+            }
+            resolved
+        } else {
+            voiceConfig.selectedModelId
+        }
+
+        val updated = voiceConfig.copy(
+            language = nextLang,
+            selectedModelId = updatedModelId
+        )
+        VoiceSettingsStore.saveVoiceConfig(service, updated)
+        updateIdleOverlay(updated)
+    }
+
     private fun handleCancelTap() {
         val mode = activeMode ?: return
         mainHandler.removeCallbacks(flushLiveRunnable)
@@ -437,9 +498,12 @@ internal object VoiceAccessibilityBridge {
                 restoreOriginalFieldText()
             }
             resetTargetState()
-            val pillMode = serviceRef?.let { currentPillMode(VoiceSettingsStore.loadVoiceConfig(it)) }
-                ?: FloatingPillMode.OnDevice
-            overlay?.updateState(FloatingPillState.Idle, pillMode)
+            val vc = serviceRef?.let { VoiceSettingsStore.loadVoiceConfig(it) }
+            if (vc != null) {
+                updateIdleOverlay(vc)
+            } else {
+                overlay?.updateState(FloatingPillState.Idle, FloatingPillMode.OnDevice, null)
+            }
             refreshOverlayVisibility()
             return
         }
@@ -710,7 +774,7 @@ internal object VoiceAccessibilityBridge {
                         finalDictated
                     }
                     finalizeDictationOutput(mode, textToUse)
-                    overlay?.updateState(FloatingPillState.Idle, pillMode)
+                    updateIdleOverlay(voiceConfig)
                     resetTargetState()
                     refreshOverlayVisibility()
                 }

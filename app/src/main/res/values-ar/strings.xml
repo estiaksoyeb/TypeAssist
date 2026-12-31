@@ -653,4 +653,14 @@
     <string name="service_notification_paused_text">المفتاح الرئيسي متوقف. فعّله في TypeAssist للاستئناف.</string>
     <string name="voice_master_switch_off">المفتاح الرئيسي متوقف — أزرار الصوت العائمة متوقفة مؤقتاً</string>
     <string name="voice_toast_master_switch_off">المفتاح الرئيسي متوقف — فعّل TypeAssist للإملاء</string>
+    <string name="voice_pill_switch_lang_desc">تبديل لغة الإملاء (%1$s)</string>
+    <string name="voice_toast_no_model_for_lang">لم يتم تنزيل نموذج صوتي للغة %1$s — افتح TypeAssist ← الإملاء الصوتي ← النماذج</string>
+    <string name="voice_quick_langs_title">لغات الزر العائم</string>
+    <string name="voice_quick_langs_hint_hidden">اختر لغتين أو أكثر لإظهار زر تبديل اللغة على الشريط العائم (يُخفى عند اختيار 0–1).</string>
+    <string name="voice_quick_langs_hint_active">اضغط زر اللغة على الشريط العائم للتبديل بين اللغات التي اخترتها.</string>
+    <string name="voice_action_choose_languages">اختيار</string>
+    <string name="voice_quick_langs_dialog_title">اختر لغات التبديل السريع</string>
+    <string name="voice_quick_langs_done">تم</string>
+    <string name="voice_quick_langs_clear">مسح</string>
+    <string name="voice_quick_langs_current_chip">%1$s · الحالية</string>
 </resources>

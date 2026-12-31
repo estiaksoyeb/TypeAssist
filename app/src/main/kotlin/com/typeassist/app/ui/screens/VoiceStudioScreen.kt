@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -86,6 +88,7 @@ import com.typeassist.app.voice.TinyCatalog
 import com.typeassist.app.voice.TinyModelPack
 import com.typeassist.app.voice.TransferPhase
 import com.typeassist.app.voice.VoiceBenchmarkResult
+import com.typeassist.app.voice.VoiceLanguageSwitcher
 import com.typeassist.app.voice.VoiceModelStore
 import com.typeassist.app.voice.VoiceSpeedBenchmark
 import com.typeassist.app.voice.cloud.SpeechProviderPresets
@@ -150,6 +153,7 @@ fun VoiceStudioScreen(
     var showNoticesDialog by remember { mutableStateOf(false) }
 
     var showTestBox by remember { mutableStateOf(false) }
+    var showQuickLangPicker by remember { mutableStateOf(false) }
     var testText by remember { mutableStateOf("") }
     var testStatus by remember { mutableStateOf(LiveDictationStatus.Idle) }
     val latestTestText by rememberUpdatedState(testText)
@@ -376,6 +380,21 @@ fun VoiceStudioScreen(
                     onSelectEngineMode = { mode ->
                         updateVoiceConfig { it.copy(engineMode = mode) }
                     },
+                    onOpenQuickLangPicker = { showQuickLangPicker = true },
+                    onSelectQuickLanguage = { code ->
+                        val resolvedModel = if (voiceConfig.engineMode == VOICE_MODE_ON_DEVICE) {
+                            VoiceLanguageSwitcher.resolveModelIdForLanguage(
+                                code,
+                                voiceConfig.selectedModelId,
+                                installedModels
+                            ) ?: voiceConfig.selectedModelId
+                        } else {
+                            voiceConfig.selectedModelId
+                        }
+                        updateVoiceConfig {
+                            it.copy(language = code, selectedModelId = resolvedModel)
+                        }
+                    },
                     onEnableMaster = {
                         if (checkAccessibility()) {
                             isAccessibilityOn = true
@@ -574,6 +593,36 @@ fun VoiceStudioScreen(
         }
     }
 
+    if (showQuickLangPicker) {
+        QuickLanguagesPickerDialog(
+            voiceConfig = voiceConfig,
+            installedModels = installedModels,
+            onUpdateQuickLanguages = { nextQuick ->
+                val activeInQuick = nextQuick.firstOrNull {
+                    it.equals(voiceConfig.language, ignoreCase = true)
+                }
+                val targetActive = activeInQuick ?: nextQuick.firstOrNull() ?: voiceConfig.language
+                val resolvedModel = if (voiceConfig.engineMode == VOICE_MODE_ON_DEVICE) {
+                    VoiceLanguageSwitcher.resolveModelIdForLanguage(
+                        targetActive,
+                        voiceConfig.selectedModelId,
+                        installedModels
+                    ) ?: voiceConfig.selectedModelId
+                } else {
+                    voiceConfig.selectedModelId
+                }
+                updateVoiceConfig {
+                    it.copy(
+                        language = targetActive,
+                        selectedModelId = resolvedModel,
+                        quickLanguages = nextQuick.toMutableList()
+                    )
+                }
+            },
+            onDismiss = { showQuickLangPicker = false }
+        )
+    }
+
     if (showNoticesDialog) {
         val fallbackNotices = stringResource(R.string.voice_notices_fallback)
         val noticeText = remember(fallbackNotices) {
@@ -611,6 +660,8 @@ private fun VoiceHeaderCard(
     testStatus: LiveDictationStatus,
     onToggleFloating: (Boolean) -> Unit,
     onSelectEngineMode: (String) -> Unit,
+    onOpenQuickLangPicker: () -> Unit,
+    onSelectQuickLanguage: (String) -> Unit,
     onEnableMaster: () -> Unit,
     onOpenAccessibility: () -> Unit,
     onRequestMic: () -> Unit,
@@ -619,6 +670,7 @@ private fun VoiceHeaderCard(
     onStartOrStopTest: () -> Unit
 ) {
     val activeModel = installedModels.firstOrNull { it.id == voiceConfig.selectedModelId }
+    val quickLanguages = VoiceLanguageSwitcher.effectiveQuickLanguages(voiceConfig)
     val activeServer = voiceConfig.activeSpeechProfile()
     val statusSummary = if (voiceConfig.engineMode == VOICE_MODE_SERVER) {
         if (activeServer.isConfigured()) {
@@ -678,6 +730,61 @@ private fun VoiceHeaderCard(
                     onClick = { onSelectEngineMode(VOICE_MODE_SERVER) },
                     label = { Text(stringResource(R.string.voice_mode_cloud_server)) }
                 )
+            }
+
+            HorizontalDivider()
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.voice_quick_langs_title),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                TextButton(onClick = onOpenQuickLangPicker) {
+                    Text(stringResource(R.string.voice_action_choose_languages))
+                }
+            }
+            Text(
+                text = stringResource(
+                    if (quickLanguages.size >= 2) {
+                        R.string.voice_quick_langs_hint_active
+                    } else {
+                        R.string.voice_quick_langs_hint_hidden
+                    }
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (quickLanguages.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    quickLanguages.forEach { code ->
+                        val isCurrent = code.equals(voiceConfig.language, ignoreCase = true)
+                        val shortCode = LanguagePlan.shortLabel(code)
+                        FilterChip(
+                            selected = isCurrent,
+                            enabled = testStatus == LiveDictationStatus.Idle,
+                            onClick = { onSelectQuickLanguage(code) },
+                            label = {
+                                Text(
+                                    if (isCurrent) {
+                                        stringResource(R.string.voice_quick_langs_current_chip, shortCode)
+                                    } else {
+                                        shortCode
+                                    }
+                                )
+                            }
+                        )
+                    }
+                }
             }
 
             if (!isMasterEnabled || !isAccessibilityOn || !hasMicPermission) {
@@ -1892,4 +1999,115 @@ private fun formatPhase(context: Context, phase: TransferPhase): String = when (
     )
     TransferPhase.Verifying -> context.getString(R.string.voice_transfer_verifying)
     TransferPhase.Unpacking -> context.getString(R.string.voice_transfer_unpacking)
+}
+
+@Composable
+private fun QuickLanguagesPickerDialog(
+    voiceConfig: VoiceConfig,
+    installedModels: List<InstalledVoiceModel>,
+    onUpdateQuickLanguages: (List<String>) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    var search by remember { mutableStateOf("") }
+    val selected = remember(voiceConfig.quickLanguages) {
+        VoiceLanguageSwitcher.effectiveQuickLanguages(voiceConfig)
+    }
+    val installedCoveredLangs = remember(installedModels) {
+        installedModels.flatMap { it.languages }.toSet()
+    }
+    val orderedCodes = remember(search, selected, installedCoveredLangs) {
+        val q = search.trim().lowercase()
+        val matching = if (q.isEmpty()) {
+            LanguagePlan.allCodes
+        } else {
+            LanguagePlan.allCodes.filter {
+                it.lowercase().contains(q) ||
+                    LanguagePlan.shortLabel(it).lowercase().contains(q) ||
+                    LanguagePlan.displayName(context, it).lowercase().contains(q)
+            }
+        }
+        matching.sortedWith(
+            compareByDescending<String> { c -> selected.any { it.equals(c, ignoreCase = true) } }
+                .thenByDescending { c ->
+                    VoiceLanguageSwitcher.supportsLanguage(installedCoveredLangs.toList(), c)
+                }
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.voice_quick_langs_dialog_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    label = { Text(stringResource(R.string.voice_lang_picker_search)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                LazyColumn(modifier = Modifier.height(300.dp)) {
+                    items(orderedCodes) { code ->
+                        val isChecked = selected.any { it.equals(code, ignoreCase = true) }
+                        val isInstalled = VoiceLanguageSwitcher.supportsLanguage(
+                            installedCoveredLangs.toList(),
+                            code
+                        )
+                        val toggle = {
+                            val next = if (isChecked) {
+                                selected.filterNot { it.equals(code, ignoreCase = true) }
+                            } else {
+                                selected + code
+                            }
+                            onUpdateQuickLanguages(next)
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { toggle() }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = isChecked,
+                                onCheckedChange = { toggle() }
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = LanguagePlan.displayName(context, code),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                Text(
+                                    text = LanguagePlan.shortLabel(code),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (isInstalled) {
+                                Text(
+                                    text = stringResource(R.string.voice_badge_installed),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss) {
+                Text(stringResource(R.string.voice_quick_langs_done))
+            }
+        },
+        dismissButton = {
+            if (selected.isNotEmpty()) {
+                TextButton(onClick = { onUpdateQuickLanguages(emptyList()) }) {
+                    Text(stringResource(R.string.voice_quick_langs_clear))
+                }
+            }
+        }
+    )
 }
