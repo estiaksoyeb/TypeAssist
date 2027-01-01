@@ -26,6 +26,8 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -35,6 +37,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -45,6 +48,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -68,6 +75,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -366,78 +374,6 @@ fun VoiceStudioScreen(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                VoiceHeaderCard(
-                    voiceConfig = voiceConfig,
-                    installedModels = installedModels,
-                    vadInstalled = vadInstalled,
-                    isMasterEnabled = config.isAppEnabled,
-                    isAccessibilityOn = isAccessibilityOn,
-                    hasMicPermission = hasMicPermission,
-                    showTestBox = showTestBox,
-                    testText = testText,
-                    testStatus = testStatus,
-                    onToggleFloating = { enabled ->
-                        updateVoiceConfig { it.copy(enabled = enabled) }
-                    },
-                    onSelectEngineMode = { mode ->
-                        updateVoiceConfig { it.copy(engineMode = mode) }
-                    },
-                    onOpenQuickLangPicker = { showQuickLangPicker = true },
-                    onSelectQuickLanguage = { code ->
-                        val resolvedModel = if (voiceConfig.engineMode == VOICE_MODE_ON_DEVICE) {
-                            VoiceLanguageSwitcher.resolveModelIdForLanguage(
-                                code,
-                                voiceConfig.selectedModelId,
-                                installedModels
-                            ) ?: voiceConfig.selectedModelId
-                        } else {
-                            voiceConfig.selectedModelId
-                        }
-                        updateVoiceConfig {
-                            it.copy(language = code, selectedModelId = resolvedModel)
-                        }
-                    },
-                    onEnableMaster = {
-                        if (checkAccessibility()) {
-                            isAccessibilityOn = true
-                            onSave(config.copy(isAppEnabled = true, voiceConfig = voiceConfig))
-                        } else {
-                            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                        }
-                    },
-                    onOpenAccessibility = {
-                        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                    },
-                    onRequestMic = {
-                        startTestAfterPermission = false
-                        permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                    },
-                    onToggleTestBox = { showTestBox = !showTestBox },
-                    onTestTextChanged = { testText = it },
-                    onStartOrStopTest = {
-                        when (testStatus) {
-                            LiveDictationStatus.Idle -> {
-                                errorMessage = null
-                                if (checkMicPermission()) {
-                                    val mode = if (voiceConfig.engineMode == VOICE_MODE_SERVER) {
-                                        DictationMode.ServerRecord
-                                    } else {
-                                        DictationMode.Live
-                                    }
-                                    if (!controller.start(testText, mode, voiceConfig)) {
-                                        errorMessage = context.getString(R.string.voice_session_already_running)
-                                    }
-                                } else {
-                                    startTestAfterPermission = true
-                                    permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                }
-                            }
-                            LiveDictationStatus.Loading, LiveDictationStatus.Listening -> controller.stop("ui_test")
-                            else -> Unit
-                        }
-                    }
-                )
-
                 errorMessage?.let { msg ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -586,10 +522,83 @@ fun VoiceStudioScreen(
                         onUpdateVoiceConfig = { mutator -> updateVoiceConfig(mutator) }
                     )
 
-                    2 -> VoiceOptionsTab(
-                        voiceConfig = voiceConfig,
-                        onUpdateVoiceConfig = { mutator -> updateVoiceConfig(mutator) }
-                    )
+                    2 -> {
+                        VoiceHeaderCard(
+                            voiceConfig = voiceConfig,
+                            installedModels = installedModels,
+                            vadInstalled = vadInstalled,
+                            isMasterEnabled = config.isAppEnabled,
+                            isAccessibilityOn = isAccessibilityOn,
+                            hasMicPermission = hasMicPermission,
+                            showTestBox = showTestBox,
+                            testText = testText,
+                            testStatus = testStatus,
+                            onToggleFloating = { enabled ->
+                                updateVoiceConfig { it.copy(enabled = enabled) }
+                            },
+                            onSelectEngineMode = { mode ->
+                                updateVoiceConfig { it.copy(engineMode = mode) }
+                            },
+                            onOpenQuickLangPicker = { showQuickLangPicker = true },
+                            onSelectQuickLanguage = { code ->
+                                val resolvedModel = if (voiceConfig.engineMode == VOICE_MODE_ON_DEVICE) {
+                                    VoiceLanguageSwitcher.resolveModelIdForLanguage(
+                                        code,
+                                        voiceConfig.selectedModelId,
+                                        installedModels
+                                    ) ?: voiceConfig.selectedModelId
+                                } else {
+                                    voiceConfig.selectedModelId
+                                }
+                                updateVoiceConfig {
+                                    it.copy(language = code, selectedModelId = resolvedModel)
+                                }
+                            },
+                            onEnableMaster = {
+                                if (checkAccessibility()) {
+                                    isAccessibilityOn = true
+                                    onSave(config.copy(isAppEnabled = true, voiceConfig = voiceConfig))
+                                } else {
+                                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                                }
+                            },
+                            onOpenAccessibility = {
+                                context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                            },
+                            onRequestMic = {
+                                startTestAfterPermission = false
+                                permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            },
+                            onToggleTestBox = { showTestBox = !showTestBox },
+                            onTestTextChanged = { testText = it },
+                            onStartOrStopTest = {
+                                when (testStatus) {
+                                    LiveDictationStatus.Idle -> {
+                                        errorMessage = null
+                                        if (checkMicPermission()) {
+                                            val mode = if (voiceConfig.engineMode == VOICE_MODE_SERVER) {
+                                                DictationMode.ServerRecord
+                                            } else {
+                                                DictationMode.Live
+                                            }
+                                            if (!controller.start(testText, mode, voiceConfig)) {
+                                                errorMessage = context.getString(R.string.voice_session_already_running)
+                                            }
+                                        } else {
+                                            startTestAfterPermission = true
+                                            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                        }
+                                    }
+                                    LiveDictationStatus.Loading, LiveDictationStatus.Listening -> controller.stop("ui_test")
+                                    else -> Unit
+                                }
+                            }
+                        )
+                        VoiceOptionsTab(
+                            voiceConfig = voiceConfig,
+                            onUpdateVoiceConfig = { mutator -> updateVoiceConfig(mutator) }
+                        )
+                    }
                 }
             }
         }
@@ -950,7 +959,6 @@ private fun VoiceModelsTab(
     var browseLanguage by remember(voiceConfig.language) {
         mutableStateOf(voiceConfig.language.ifBlank { "en" })
     }
-    var searchQuery by remember { mutableStateOf("") }
     var showLangPicker by remember { mutableStateOf(false) }
     var deleteConfirmPack by remember { mutableStateOf<InstalledVoiceModel?>(null) }
 
@@ -1030,16 +1038,18 @@ private fun VoiceModelsTab(
         it.id in installedIds || VoiceModelStore.partialBytes(context, it) > 0L
     } + installedModels.count { it.catalogPack == null }
 
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        SegmentedButton(
+            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
             selected = !showDownloadedOnly,
             onClick = { showDownloadedOnly = false },
-            label = { Text(stringResource(R.string.voice_tab_by_language)) }
+            label = { Text(stringResource(R.string.voice_tab_by_language), maxLines = 1) }
         )
-        FilterChip(
+        SegmentedButton(
+            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
             selected = showDownloadedOnly,
             onClick = { showDownloadedOnly = true },
-            label = { Text(stringResource(R.string.voice_tab_downloaded, savedCount)) }
+            label = { Text(stringResource(R.string.voice_tab_downloaded, savedCount), maxLines = 1) }
         )
     }
 
@@ -1049,43 +1059,53 @@ private fun VoiceModelsTab(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            OutlinedButton(
+            FilledTonalButton(
                 onClick = { showLangPicker = true },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
+                shape = MaterialTheme.shapes.small
             ) {
+                Icon(
+                    imageVector = Icons.Default.Language,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
                 Text(
-                    stringResource(
+                    text = stringResource(
                         R.string.voice_language_button,
                         LanguagePlan.displayName(context, browseLanguage),
                         browseLanguage
-                    )
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            TextButton(
+            OutlinedButton(
                 enabled = activeTransferId == null,
-                onClick = { onImportPack(null) }
+                onClick = { onImportPack(null) },
+                shape = MaterialTheme.shapes.small
             ) {
-                Text(stringResource(R.string.voice_action_import_file))
+                Icon(
+                    imageVector = Icons.Default.FolderOpen,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.voice_action_import_file),
+                    maxLines = 1
+                )
             }
         }
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
-            label = { Text(stringResource(R.string.voice_filter_packs_label)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
     }
 
-    val packsToShow: List<TinyModelPack> = remember(showDownloadedOnly, browseLanguage, searchQuery, installedIds, activeTransferId) {
+    val packsToShow: List<TinyModelPack> = remember(showDownloadedOnly, browseLanguage, installedIds, activeTransferId) {
         if (showDownloadedOnly) {
             TinyCatalog.packs.filter {
                 it.id in installedIds ||
                     VoiceModelStore.partialBytes(context, it) > 0L ||
                     it.id == activeTransferId
             }
-        } else if (searchQuery.isNotBlank()) {
-            TinyCatalog.search(searchQuery)
         } else {
             LanguagePlan.packsForLanguage(browseLanguage)
         }
@@ -1119,7 +1139,7 @@ private fun VoiceModelsTab(
     packsToShow.forEachIndexed { idx, pack ->
         val installed = installedModels.firstOrNull { it.id == pack.id }
         val partialBytes = if (installed == null) VoiceModelStore.partialBytes(context, pack) else 0L
-        val isRecommended = !showDownloadedOnly && searchQuery.isBlank() && idx == 0
+        val isRecommended = !showDownloadedOnly && idx == 0
         val isTransferring = activeTransferId == pack.id
         val isChosen = installed != null && voiceConfig.selectedModelId == pack.id && voiceConfig.engineMode == VOICE_MODE_ON_DEVICE
         val savedBench: VoiceBenchmarkResult? = remember(pack.id, benchmarkBusyId) {
@@ -1128,11 +1148,12 @@ private fun VoiceModelsTab(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
             colors = CardDefaults.cardColors(
                 containerColor = if (isChosen) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
                 } else {
-                    MaterialTheme.colorScheme.surfaceContainer
+                    MaterialTheme.colorScheme.surfaceContainerLow
                 }
             )
         ) {
@@ -1145,14 +1166,22 @@ private fun VoiceModelsTab(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         if (isRecommended) {
-                            Text(
-                                text = stringResource(R.string.voice_badge_recommended),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Surface(
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                shape = MaterialTheme.shapes.extraSmall
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.voice_badge_recommended),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
                         }
                         Text(
                             text = stringResource(R.string.voice_pack_title_size, pack.title, pack.approxSizeMb),

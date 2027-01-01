@@ -1468,12 +1468,6 @@
     <string name="home_menu_guide">Guide</string>
     <!-- Compact count subtitle shown on Commands and Snippets tiles on Home screen. -->
     <string name="home_count_saved">%1$d saved</string>
-    <!-- Compact status chip on Home hero card showing the active AI provider. -->
-    <string name="home_provider_active">AI: %1$s</string>
-    <!-- Compact status chip on Home hero card when the selected AI provider still needs credentials. -->
-    <string name="home_provider_setup_needed">AI: Setup needed</string>
-    <!-- Compact status chip on Home hero card when Accessibility permission is granted. -->
-    <string name="home_accessibility_ok">Accessibility ready</string>
     <!-- Compact footer button opening the troubleshooting dialog. -->
     <string name="home_footer_troubleshoot">Troubleshoot</string>
     <!-- Compact footer button opening the About & Support bottom sheet. -->
@@ -1486,4 +1480,10 @@
     <string name="home_backup_desc">Export &amp; JSON</string>
     <!-- Compact subtitle on the Guide tile on Home screen. -->
     <string name="home_guide_desc">Syntax &amp; tips</string>
+    <!-- Card title for Community & Developer section on Home screen. -->
+    <string name="home_community_title">Community &amp; Developer</string>
+    <!-- Highlighted action button inviting users to join the Telegram group. -->
+    <string name="home_join_telegram">Join Telegram Group</string>
+    <!-- Short button label for GitHub repository link. -->
+    <string name="home_social_github_short">GitHub</string>
 </resources>

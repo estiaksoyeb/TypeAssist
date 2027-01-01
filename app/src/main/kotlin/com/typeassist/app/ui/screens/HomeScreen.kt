@@ -16,7 +16,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,11 +50,11 @@ import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.PauseCircle
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -64,16 +63,14 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -119,7 +116,6 @@ fun HomeScreen(
     var hasPermission by remember { mutableStateOf(activity.isAccessibilityEnabled()) }
     var showApiKeyDialog by remember { mutableStateOf(false) }
     var showTroubleshootDialog by remember { mutableStateOf(false) }
-    var showAboutSheet by remember { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val reducedMotion = rememberReducedMotion()
 
@@ -184,25 +180,6 @@ fun HomeScreen(
         )
     }
 
-    if (showAboutSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showAboutSheet = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                DonationSection()
-                DeveloperCreditSection()
-            }
-        }
-    }
-
     val handleMasterToggle: (Boolean) -> Unit = { newState ->
         if (newState) {
             if (!activity.isAccessibilityEnabled()) {
@@ -224,31 +201,6 @@ fun HomeScreen(
             }
         } else {
             onToggle(false)
-        }
-    }
-
-    val isProviderConfigured = remember(config) {
-        when (config.provider) {
-            "gemini" -> config.apiKey.isNotBlank()
-            "cloudflare" -> config.cloudflareConfig.apiToken.isNotBlank() && config.cloudflareConfig.accountId.isNotBlank()
-            "custom" -> config.customApiConfig.baseUrl.isNotBlank() && config.customApiConfig.model.isNotBlank()
-            "local" -> config.localLlmConfig.modelPath.isNotBlank()
-            else -> false
-        }
-    }
-
-    val providerDisplayLabel = remember(config, isProviderConfigured) {
-        if (!isProviderConfigured) {
-            context.getString(R.string.home_provider_setup_needed)
-        } else {
-            val name = when (config.provider) {
-                "gemini" -> context.getString(R.string.settings_provider_gemini)
-                "cloudflare" -> context.getString(R.string.settings_provider_cloudflare)
-                "custom" -> context.getString(R.string.settings_provider_custom)
-                "local" -> context.getString(R.string.settings_tab_local_llm)
-                else -> config.provider.replaceFirstChar { it.uppercase() }
-            }
-            context.getString(R.string.home_provider_active, name)
         }
     }
 
@@ -305,16 +257,7 @@ fun HomeScreen(
                 MasterStatusHeroCard(
                     isEnabled = config.isAppEnabled,
                     hasPermission = hasPermission,
-                    providerLabel = providerDisplayLabel,
-                    isProviderConfigured = isProviderConfigured,
-                    onCheckedChange = handleMasterToggle,
-                    onProviderClick = {
-                        onNavigate(if (config.provider == "local") "settings:2" else "settings:1")
-                    },
-                    onPermissionClick = {
-                        if (hasPermission) showTroubleshootDialog = true
-                        else context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                    }
+                    onCheckedChange = handleMasterToggle
                 )
 
                 // Contextual Accessibility Alert (only shown when permission is missing)
@@ -431,7 +374,7 @@ fun HomeScreen(
                     }
                 }
 
-                // 3. Clean 2x3 Workspace Grid (no duplicated Settings tile)
+                // 3. Clean 2x3 Workspace Grid
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         MenuCard(
@@ -483,7 +426,7 @@ fun HomeScreen(
                     }
                 }
 
-                // 4. Unseen Discovery Highlight (only promoted as a card when new tips exist)
+                // 4. Unseen Discovery Highlight (promoted when new tips exist)
                 if (!hasSeenDidYouKnow) {
                     DidYouKnowButton(
                         onClick = { onNavigate("did_you_know") },
@@ -492,11 +435,9 @@ fun HomeScreen(
                     )
                 }
 
-                // 5. Compact Utility Footer
+                // 5. Quick Utility Chips (Tips & Troubleshoot)
                 FlowRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 2.dp, bottom = 12.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -524,18 +465,15 @@ fun HomeScreen(
                             )
                         }
                     )
-                    AssistChip(
-                        onClick = { showAboutSheet = true },
-                        label = { Text(stringResource(R.string.home_footer_about_support)) },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Info,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    )
                 }
+
+                // 6. Visible Community & Developer Card (Telegram highlighted directly on Home)
+                DeveloperCreditSection()
+
+                // 7. Visible Support Development Card
+                DonationSection()
+
+                Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }
@@ -545,11 +483,7 @@ fun HomeScreen(
 private fun MasterStatusHeroCard(
     isEnabled: Boolean,
     hasPermission: Boolean,
-    providerLabel: String,
-    isProviderConfigured: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    onProviderClick: () -> Unit,
-    onPermissionClick: () -> Unit
+    onCheckedChange: (Boolean) -> Unit
 ) {
     val active = isEnabled && hasPermission
     val containerColor by animateColorAsState(
@@ -576,125 +510,52 @@ private fun MasterStatusHeroCard(
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = containerColor)
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(MaterialTheme.shapes.small)
-                        .background(MaterialTheme.colorScheme.surface.copy(alpha = if (active) 0.55f else 0.7f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (active) Icons.Default.CheckCircle else Icons.Default.PauseCircle,
-                        contentDescription = null,
-                        tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.home_master_switch),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = contentColor
-                    )
-                    Text(
-                        text = when {
-                            isEnabled && hasPermission -> stringResource(R.string.home_service_active)
-                            isEnabled && !hasPermission -> stringResource(R.string.home_accessibility_needed_title)
-                            else -> stringResource(R.string.home_service_paused)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondaryColor
-                    )
-                }
-                Switch(
-                    checked = isEnabled,
-                    onCheckedChange = onCheckedChange,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                        checkedTrackColor = MaterialTheme.colorScheme.primary,
-                        uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                    )
-                )
-            }
-
-            Row(
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .size(44.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = if (active) 0.55f else 0.7f)),
+                contentAlignment = Alignment.Center
             ) {
-                StatusPill(
-                    icon = Icons.Default.SmartToy,
-                    label = providerLabel,
-                    isWarning = !isProviderConfigured,
-                    onClick = onProviderClick
+                Icon(
+                    imageVector = if (active) Icons.Default.CheckCircle else Icons.Default.PauseCircle,
+                    contentDescription = null,
+                    tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp)
                 )
-                if (hasPermission) {
-                    StatusPill(
-                        icon = Icons.Default.CheckCircle,
-                        label = stringResource(R.string.home_accessibility_ok),
-                        isWarning = false,
-                        onClick = onPermissionClick
-                    )
-                }
             }
-        }
-    }
-}
-
-@Composable
-private fun StatusPill(
-    icon: ImageVector,
-    label: String,
-    isWarning: Boolean,
-    onClick: () -> Unit
-) {
-    val bgColor = if (isWarning) {
-        MaterialTheme.colorScheme.tertiaryContainer
-    } else {
-        MaterialTheme.colorScheme.surface.copy(alpha = 0.65f)
-    }
-    val fgColor = if (isWarning) {
-        MaterialTheme.colorScheme.onTertiaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-
-    Surface(
-        color = bgColor,
-        shape = MaterialTheme.shapes.small,
-        modifier = Modifier
-            .clip(MaterialTheme.shapes.small)
-            .clickable(role = Role.Button, onClick = onClick)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = fgColor,
-                modifier = Modifier.size(14.dp)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = fgColor,
-                maxLines = 1
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.home_master_switch),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = contentColor
+                )
+                Text(
+                    text = when {
+                        isEnabled && hasPermission -> stringResource(R.string.home_service_active)
+                        isEnabled && !hasPermission -> stringResource(R.string.home_accessibility_needed_title)
+                        else -> stringResource(R.string.home_service_paused)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = secondaryColor
+                )
+            }
+            Switch(
+                checked = isEnabled,
+                onCheckedChange = onCheckedChange,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                )
             )
         }
     }
@@ -764,88 +625,97 @@ fun MenuCard(
 
 @Composable
 fun DeveloperCreditSection() {
+    val uriHandler = LocalUriHandler.current
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
     ) {
-        Column(modifier = Modifier.padding(18.dp)) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             SectionHeader(
                 icon = Icons.Default.Info,
-                title = stringResource(R.string.home_developer_title),
+                title = stringResource(R.string.home_community_title),
                 subtitle = stringResource(R.string.home_developer_subtitle)
             )
-            Spacer(modifier = Modifier.height(12.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Spacer(modifier = Modifier.height(12.dp))
+
             Text(
                 text = stringResource(R.string.home_developer_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            SocialLink(
-                icon = R.drawable.ic_fab_twitter,
-                text = stringResource(R.string.home_social_twitter),
-                url = "https://twitter.com/estiaksoyeb"
-            )
-            SocialLink(
-                icon = R.drawable.ic_fab_github,
-                text = stringResource(R.string.home_social_github),
-                url = "https://github.com/estiaksoyeb/TypeAssist"
-            )
-            SocialLink(
-                icon = R.drawable.ic_fab_telegram,
-                text = stringResource(R.string.home_social_telegram),
-                url = "https://t.me/TypeAssist"
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.home_developer_footer),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        }
-    }
-}
 
-@Composable
-fun SocialLink(icon: Int, text: String, url: String) {
-    val uriHandler = LocalUriHandler.current
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.small)
-            .clickable(role = Role.Button) { uriHandler.openUri(url) }
-            .padding(horizontal = 8.dp, vertical = 8.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(MaterialTheme.shapes.small)
-                .background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                painter = painterResource(id = icon),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-        Spacer(modifier = Modifier.width(12.dp))
-        Column {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = stringResource(R.string.home_social_open_link),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            // Prominent Telegram Group CTA
+            Button(
+                onClick = { uriHandler.openUri("https://t.me/TypeAssist") },
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_fab_telegram),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.home_join_telegram),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+
+            // Secondary Social Links Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { uriHandler.openUri("https://github.com/estiaksoyeb/TypeAssist") },
+                    modifier = Modifier.weight(1f),
+                    shape = MaterialTheme.shapes.small
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_fab_github),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.home_social_github_short),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                OutlinedButton(
+                    onClick = { uriHandler.openUri("https://twitter.com/estiaksoyeb") },
+                    modifier = Modifier.weight(1f),
+                    shape = MaterialTheme.shapes.small
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_fab_twitter),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.home_social_twitter),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
         }
     }
 }
@@ -867,12 +737,10 @@ fun DonationSection() {
                 containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                 contentColor = MaterialTheme.colorScheme.onTertiaryContainer
             )
-            Spacer(modifier = Modifier.height(12.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = stringResource(R.string.home_support_body),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(10.dp))
@@ -883,7 +751,7 @@ fun DonationSection() {
             )
             HorizontalDivider(
                 color = MaterialTheme.colorScheme.outlineVariant,
-                modifier = Modifier.padding(vertical = 8.dp)
+                modifier = Modifier.padding(vertical = 6.dp)
             )
             DonationItem(
                 label = stringResource(R.string.home_donation_usdt),
@@ -913,7 +781,7 @@ fun DonationItem(
             )
             Text(
                 text = value,
-                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                 color = MaterialTheme.colorScheme.onSurface
             )
         }

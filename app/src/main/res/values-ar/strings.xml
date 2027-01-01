@@ -704,13 +704,13 @@
     <string name="test_lab_clear">مسح</string>
     <string name="home_menu_guide">الدليل</string>
     <string name="home_count_saved">%1$d محفوظ</string>
-    <string name="home_provider_active">الذكاء: %1$s</string>
-    <string name="home_provider_setup_needed">الذكاء: يلزم الإعداد</string>
-    <string name="home_accessibility_ok">إمكانية الوصول جاهزة</string>
     <string name="home_footer_troubleshoot">استكشاف الأخطاء</string>
     <string name="home_footer_about_support">حول التطبيق والدعم</string>
     <string name="home_history_desc">النتائج المحفوظة</string>
     <string name="home_test_lab_desc">جرّب الأوامر</string>
     <string name="home_backup_desc">نسخ احتياطي</string>
     <string name="home_guide_desc">الصيغ والنصائح</string>
+    <string name="home_community_title">المجتمع والمطور</string>
+    <string name="home_join_telegram">انضم إلى مجموعة تيليجرام</string>
+    <string name="home_social_github_short">GitHub</string>
 </resources>
