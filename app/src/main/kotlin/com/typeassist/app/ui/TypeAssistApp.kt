@@ -29,6 +29,8 @@ import com.typeassist.app.ui.components.rememberReducedMotion
 import com.typeassist.app.ui.screens.*
 import okhttp3.OkHttpClient
 
+private const val CURRENT_ONBOARDING_VERSION = 2
+
 @Composable
 fun TypeAssistApp(client: OkHttpClient, updateInfo: GitHubRelease?) {
     val context = LocalContext.current
@@ -36,8 +38,8 @@ fun TypeAssistApp(client: OkHttpClient, updateInfo: GitHubRelease?) {
     val prefs = context.getSharedPreferences("GeminiConfig", Context.MODE_PRIVATE)
     val reducedMotion = rememberReducedMotion()
 
-    // Determine initial screen
-    val hasSeenOnboarding = prefs.getBoolean("has_seen_onboarding", false)
+    // Bump CURRENT_ONBOARDING_VERSION when onboarding updates so existing users see it once on upgrade.
+    val hasSeenOnboarding = prefs.getInt("onboarding_version", 0) >= CURRENT_ONBOARDING_VERSION
     var currentScreen by rememberSaveable { mutableStateOf(if (hasSeenOnboarding) "home" else "welcome") }
     var previousScreen by rememberSaveable { mutableStateOf("home") } // Track previous screen for animation
 
@@ -101,7 +103,10 @@ fun TypeAssistApp(client: OkHttpClient, updateInfo: GitHubRelease?) {
             when (route) {
                 "welcome" -> WelcomeScreen(
                     onFinished = {
-                        prefs.edit().putBoolean("has_seen_onboarding", true).apply()
+                        prefs.edit()
+                            .putBoolean("has_seen_onboarding", true)
+                            .putInt("onboarding_version", CURRENT_ONBOARDING_VERSION)
+                            .apply()
                         navigateTo("home")
                     }
                 )
