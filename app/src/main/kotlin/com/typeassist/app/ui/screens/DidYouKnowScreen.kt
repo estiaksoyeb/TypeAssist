@@ -1,6 +1,10 @@
 package com.typeassist.app.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -55,6 +59,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.typeassist.app.R
 import com.typeassist.app.ui.components.AdaptiveContentContainer
+import com.typeassist.app.ui.components.FloatingVoicePillPreview
+import com.typeassist.app.ui.components.VoicePillPreviewMode
 import com.typeassist.app.ui.components.rememberReducedMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -65,6 +71,18 @@ fun DidYouKnowScreen(onFinished: () -> Unit) {
     val reducedMotion = rememberReducedMotion()
     val features = listOf(
         DiscoveryFeature(
+            title = stringResource(R.string.dyk_voice_title),
+            subtitle = stringResource(R.string.dyk_voice_subtitle),
+            description = stringResource(R.string.dyk_voice_desc),
+            examples = listOf(
+                stringResource(R.string.dyk_demo_voice_1) to "",
+                stringResource(R.string.dyk_demo_voice_2) to ""
+            ),
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            previewKind = DiscoveryPreviewKind.VOICE
+        ),
+        DiscoveryFeature(
             title = stringResource(R.string.dyk_prompt_anywhere_title),
             subtitle = stringResource(R.string.dyk_prompt_anywhere_subtitle),
             description = stringResource(R.string.dyk_prompt_anywhere_desc),
@@ -73,8 +91,8 @@ fun DidYouKnowScreen(onFinished: () -> Unit) {
                 stringResource(R.string.dyk_demo_translate_in) to stringResource(R.string.dyk_demo_translate_out),
                 stringResource(R.string.dyk_demo_calendar_in) to stringResource(R.string.dyk_demo_calendar_out)
             ),
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
         ),
         DiscoveryFeature(
             title = stringResource(R.string.dyk_instant_math_title),
@@ -85,8 +103,8 @@ fun DidYouKnowScreen(onFinished: () -> Unit) {
                 stringResource(R.string.dyk_demo_math_share_in) to stringResource(R.string.dyk_demo_math_share_out),
                 stringResource(R.string.dyk_demo_math_area_in) to stringResource(R.string.dyk_demo_math_area_out)
             ),
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
         ),
         DiscoveryFeature(
             title = stringResource(R.string.dyk_snippets_title),
@@ -97,8 +115,8 @@ fun DidYouKnowScreen(onFinished: () -> Unit) {
                 stringResource(R.string.dyk_demo_addr_in) to stringResource(R.string.dyk_demo_addr_out),
                 stringResource(R.string.dyk_demo_save_in) to stringResource(R.string.dyk_demo_save_out)
             ),
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            contentColor = MaterialTheme.colorScheme.onSurface
         ),
         DiscoveryFeature(
             title = stringResource(R.string.dyk_language_title),
@@ -107,7 +125,7 @@ fun DidYouKnowScreen(onFinished: () -> Unit) {
             examples = emptyList(),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             contentColor = MaterialTheme.colorScheme.onSurface,
-            showLivePreview = false
+            previewKind = DiscoveryPreviewKind.STATIC
         )
     )
 
@@ -210,6 +228,12 @@ fun DidYouKnowScreen(onFinished: () -> Unit) {
     }
 }
 
+enum class DiscoveryPreviewKind {
+    TYPING,
+    VOICE,
+    STATIC
+}
+
 data class DiscoveryFeature(
     val title: String,
     val subtitle: String,
@@ -217,7 +241,7 @@ data class DiscoveryFeature(
     val examples: List<Pair<String, String>>,
     val containerColor: Color,
     val contentColor: Color,
-    val showLivePreview: Boolean = true
+    val previewKind: DiscoveryPreviewKind = DiscoveryPreviewKind.TYPING
 )
 
 @Composable
@@ -247,10 +271,13 @@ fun FeatureDiscoveryCard(feature: DiscoveryFeature, reducedMotion: Boolean = fal
 
             if (feature.examples.isNotEmpty()) {
                 Spacer(Modifier.height(4.dp))
-                if (feature.showLivePreview) {
-                    LivePreviewBox(feature.examples, reducedMotion = reducedMotion)
-                } else {
-                    StaticExamplesBox(feature.examples)
+                when (feature.previewKind) {
+                    DiscoveryPreviewKind.TYPING -> LivePreviewBox(feature.examples, reducedMotion = reducedMotion)
+                    DiscoveryPreviewKind.VOICE -> VoiceDiscoveryPreviewBox(
+                        samples = feature.examples.map { it.first },
+                        reducedMotion = reducedMotion
+                    )
+                    DiscoveryPreviewKind.STATIC -> StaticExamplesBox(feature.examples)
                 }
             }
 
@@ -387,6 +414,96 @@ fun LivePreviewBox(examples: List<Pair<String, String>>, reducedMotion: Boolean 
                 style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
                 color = MaterialTheme.colorScheme.onSurface
             )
+        }
+    }
+}
+
+private enum class VoicePreviewPhase {
+    IDLE,
+    LISTENING,
+    PROCESSING,
+    DONE
+}
+
+@Composable
+fun VoiceDiscoveryPreviewBox(samples: List<String>, reducedMotion: Boolean = false) {
+    var phase by remember(reducedMotion) {
+        mutableStateOf(if (reducedMotion) VoicePreviewPhase.DONE else VoicePreviewPhase.IDLE)
+    }
+    var sampleIndex by remember { mutableIntStateOf(0) }
+
+    if (!reducedMotion && samples.isNotEmpty()) {
+        LaunchedEffect(samples) {
+            while (true) {
+                phase = VoicePreviewPhase.IDLE
+                delay(650)
+                phase = VoicePreviewPhase.LISTENING
+                delay(1250)
+                phase = VoicePreviewPhase.PROCESSING
+                delay(700)
+                phase = VoicePreviewPhase.DONE
+                delay(2200)
+                sampleIndex = (sampleIndex + 1) % samples.size
+            }
+        }
+    }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 140.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 140.dp)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val pillMode = when (phase) {
+                    VoicePreviewPhase.IDLE, VoicePreviewPhase.DONE -> VoicePillPreviewMode.Idle
+                    VoicePreviewPhase.LISTENING -> VoicePillPreviewMode.Recording
+                    VoicePreviewPhase.PROCESSING -> VoicePillPreviewMode.Processing
+                }
+                FloatingVoicePillPreview(mode = pillMode)
+
+                when (phase) {
+                    VoicePreviewPhase.LISTENING -> Text(
+                        text = stringResource(R.string.voice_status_listening),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Medium
+                    )
+                    VoicePreviewPhase.PROCESSING -> Text(
+                        text = stringResource(R.string.voice_status_processing),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontStyle = FontStyle.Italic
+                    )
+                    else -> Unit
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            AnimatedContent(
+                targetState = if (phase == VoicePreviewPhase.DONE) samples.getOrElse(sampleIndex) { "" } else "",
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                label = "VoicePreviewText"
+            ) { text ->
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
         }
     }
 }

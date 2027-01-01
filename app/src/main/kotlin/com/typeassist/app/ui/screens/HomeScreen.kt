@@ -121,7 +121,7 @@ fun HomeScreen(
 
     val prefs = context.getSharedPreferences("GeminiConfig", Context.MODE_PRIVATE)
     val lastSeenVersion = prefs.getInt("did_you_know_version", 0)
-    val currentContentVersion = 2
+    val currentContentVersion = 3
     val hasSeenDidYouKnow = lastSeenVersion >= currentContentVersion
 
     DisposableEffect(lifecycleOwner) {

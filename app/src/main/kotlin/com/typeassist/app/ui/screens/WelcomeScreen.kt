@@ -73,6 +73,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.typeassist.app.R
 import com.typeassist.app.ui.components.AdaptiveContentContainer
+import com.typeassist.app.ui.components.FloatingVoicePillPreview
+import com.typeassist.app.ui.components.VoicePillPreviewMode
 import com.typeassist.app.ui.components.rememberReducedMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -156,12 +158,6 @@ fun WelcomeScreen(onFinished: () -> Unit) {
             }
         }
     }
-}
-
-private enum class DemoPillMode {
-    Idle,
-    Recording,
-    Processing
 }
 
 @Composable
@@ -249,7 +245,7 @@ private fun OnboardingPhoneShowcase(
     }
     var showCursor by remember { mutableStateOf(false) }
     var showLoadingOverlay by remember { mutableStateOf(false) }
-    var pillMode by remember { mutableStateOf(DemoPillMode.Idle) }
+    var pillMode by remember { mutableStateOf(VoicePillPreviewMode.Idle) }
     var isInputFocused by remember { mutableStateOf(!reducedMotion) }
     var isSendReady by remember { mutableStateOf(!reducedMotion) }
     var isSendPressed by remember { mutableStateOf(false) }
@@ -273,7 +269,7 @@ private fun OnboardingPhoneShowcase(
     LaunchedEffect(isActive, reducedMotion, s1RawMarked, s1Fixed, s2Prompt, s2Expanded, s3Spoken) {
         if (reducedMotion) {
             showLoadingOverlay = false
-            pillMode = DemoPillMode.Idle
+            pillMode = VoicePillPreviewMode.Idle
             isInputFocused = false
             isSendReady = false
             composeDisplay = AnnotatedString("")
@@ -290,7 +286,7 @@ private fun OnboardingPhoneShowcase(
             isSendReady = true
             isSendPressed = false
             isInputFocused = true
-            pillMode = DemoPillMode.Idle
+            pillMode = VoicePillPreviewMode.Idle
             showCursor = true
             composeDisplay = buildMistypedDraftText(s1RawMarked, "", showCursor = true, tokenHighlight = null, primaryColor = primaryColor, errorColor = errorColor)
             delay(3400L)
@@ -335,13 +331,13 @@ private fun OnboardingPhoneShowcase(
             delay(420L)
 
             // Part 3: Realistic Rec flow (recording -> processing spinner -> idle -> insert text)
-            pillMode = DemoPillMode.Recording
+            pillMode = VoicePillPreviewMode.Recording
             delay(1400L)
 
-            pillMode = DemoPillMode.Processing
+            pillMode = VoicePillPreviewMode.Processing
             delay(950L)
 
-            pillMode = DemoPillMode.Idle
+            pillMode = VoicePillPreviewMode.Idle
             val finalMsg = "$baseWithNewline$s3Spoken"
             showCursor = false
             composeDisplay = buildAnnotatedComposeText(finalMsg, showCursor = false, tokenHighlight = null, primaryColor = primaryColor)
@@ -554,7 +550,7 @@ private fun OnboardingPhoneShowcase(
                                     modifier = Modifier.fillMaxWidth(),
                                     contentAlignment = Alignment.CenterEnd
                                 ) {
-                                    MockFloatingVoicePill(mode = pillMode)
+                                    FloatingVoicePillPreview(mode = pillMode)
                                 }
 
                                 Row(
@@ -665,119 +661,6 @@ private fun OnboardingPhoneShowcase(
                                 )
                             )
                     )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MockFloatingVoicePill(mode: DemoPillMode) {
-    val isGlowing = mode == DemoPillMode.Recording
-    val containerBg = if (isGlowing) Color(0xF02E3342) else Color(0xE62B2930)
-    val borderColor = if (isGlowing) Color(0xFFAAC7FF) else Color(0x8C79747E)
-    val borderWidth = if (isGlowing) 2.dp else 1.5.dp
-
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = containerBg,
-        border = BorderStroke(borderWidth, borderColor),
-        shadowElevation = if (isGlowing) 8.dp else 4.dp
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            Text(
-                text = "⋮",
-                color = if (isGlowing) Color(0xFFAAC7FF) else Color(0xFFCAC4D0),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 2.dp)
-            )
-
-            when (mode) {
-                DemoPillMode.Idle -> {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color(0xEB4A4458)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.voice_pill_live),
-                            color = Color(0xFFE8DEF8),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color(0xF2AAC7FF)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.voice_pill_rec),
-                            color = Color(0xFF0A305F),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                }
-                DemoPillMode.Recording -> {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color(0xEB93000A)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.voice_pill_cancel),
-                            color = Color(0xFFFFDAD6),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color(0xF2AAC7FF)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.voice_pill_confirm),
-                            color = Color(0xFF0A305F),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                        )
-                    }
-                }
-                DemoPillMode.Processing -> {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color(0xEB93000A)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.voice_pill_cancel),
-                            color = Color(0xFFFFDAD6),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color(0xEB4A4458)
-                    ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(12.dp),
-                                strokeWidth = 2.dp,
-                                color = Color(0xFFE8DEF8)
-                            )
-                        }
-                    }
                 }
             }
         }

@@ -528,6 +528,9 @@
     <string name="did_you_know_next_desc">التالي</string>
     <string name="did_you_know_done_desc">فهمت</string>
     <string name="did_you_know_processing">جارٍ التنفيذ...</string>
+    <string name="dyk_voice_title">الإملاء الصوتي</string>
+    <string name="dyk_voice_subtitle">تحدّث بطبيعية في أي تطبيق</string>
+    <string name="dyk_voice_desc">اضغط على تسجيل في الشريط العائم لتسجيل الكلام وإدراج نص منقّح، أو مباشر لبث الكلمات أثناء حديثك.\n\nيعمل دون اتصال على الجهاز عبر TinyASR أو من خلال خادم الكلام المتوافق مع Whisper الخاص بك، مع تنقيح اختياري بالذكاء الاصطناعي.\n\nاسحب الشريط إلى منطقة الإخفاء بالأسفل لإسكاته مؤقتاً متى شئت.</string>
     <string name="dyk_prompt_anywhere_title">مطالبة في أي مكان</string>
     <string name="dyk_prompt_anywhere_subtitle">إعادة تشكيل النص بمطالبات مخصصة</string>
     <string name="dyk_prompt_anywhere_desc">بدلاً من أوامر المشغّل الثابتة، يتيح لك هذا الأمر الفائق إضافة أوامر مشغّل مخصصة لإعادة تشكيل نصوصك.\n\nاكتب مطالباتك بين ...هنا... وسيتم المعالجة وفقاً لمطالباتك.\n\nتخيل أنك تكتب بريداً إلكترونياً وتريد جعله رسمياً. لا تحتاج إلى الحذف وإعادة الكتابة. فقط أضف ...اجعله رسمياً... وشاهد السحر يحدث.</string>
@@ -648,6 +651,8 @@
     <string name="dyk_demo_addr_out">123 Main St, نيويورك، نيويورك</string>
     <string name="dyk_demo_save_in">(.save:ph:+15550199)</string>
     <string name="dyk_demo_save_out">(تم حفظ المقتطف ph!)</string>
+    <string name="dyk_demo_voice_1">مرحباً جميعاً، سأرسل الجدول المحدّث بعد الغداء مباشرة.</string>
+    <string name="dyk_demo_voice_2">تذكير سريع بمراجعة المسودة قبل مكالمة الغد.</string>
     <string name="service_notification_paused_title">TypeAssist متوقف مؤقتاً</string>
     <string name="service_notification_paused_text">المفتاح الرئيسي متوقف. فعّله في TypeAssist للاستئناف.</string>
     <string name="voice_master_switch_off">المفتاح الرئيسي متوقف — أزرار الصوت العائمة متوقفة مؤقتاً</string>

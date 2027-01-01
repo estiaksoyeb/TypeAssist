@@ -1104,7 +1104,13 @@
     <string name="did_you_know_done_desc">Got it</string>
     <!-- Status text inside the animated discovery box while simulating AI processing. -->
     <string name="did_you_know_processing">Processing…</string>
-    <!-- Discovery card 1 title introducing the inline global rewrite pattern. -->
+    <!-- Discovery card 1 title introducing floating voice dictation. -->
+    <string name="dyk_voice_title">Voice Dictation</string>
+    <!-- Discovery card 1 subtitle highlighting hands-free speech input. -->
+    <string name="dyk_voice_subtitle">Speak naturally in any app</string>
+    <!-- Discovery card 1 body explaining Rec, Live, offline/server engines, and snooze. -->
+    <string name="dyk_voice_desc">Tap Rec on the floating pill to record and insert clean speech, or Live to stream words as you talk.\n\nRuns offline on-device with TinyASR or through your own Whisper-compatible speech server, with optional AI cleanup.\n\nDrag the pill to the bottom dismiss zone to snooze it whenever you want.</string>
+    <!-- Discovery card 2 title introducing the inline global rewrite pattern. -->
     <string name="dyk_prompt_anywhere_title">Prompt Anywhere</string>
     <!-- Discovery card 1 subtitle explaining custom inline prompts. -->
     <string name="dyk_prompt_anywhere_subtitle">Reshape text with custom prompts</string>
@@ -1352,6 +1358,10 @@
     <string name="dyk_demo_save_in">(.save:ph:+15550199)</string>
     <!-- Did You Know snippet demo 3 confirmation example. -->
     <string name="dyk_demo_save_out">(Snippet \'ph\' saved!)</string>
+    <!-- Did You Know voice dictation demo sample 1. -->
+    <string name="dyk_demo_voice_1">Hey team, I\'ll send the updated schedule right after lunch.</string>
+    <!-- Did You Know voice dictation demo sample 2. -->
+    <string name="dyk_demo_voice_2">Quick reminder to review the draft before tomorrow\'s call.</string>
 
     <!-- Master switch & paused service state strings -->
     <!-- Persistent notification title when Master Switch is turned off. -->
