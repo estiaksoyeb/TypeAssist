@@ -353,7 +353,7 @@ fun VoiceStudioScreen(
                     Tab(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
-                        text = { Text(stringResource(R.string.voice_tab_models)) }
+                        text = { Text(stringResource(R.string.voice_tab_options)) }
                     )
                     Tab(
                         selected = selectedTab == 1,
@@ -363,7 +363,7 @@ fun VoiceStudioScreen(
                     Tab(
                         selected = selectedTab == 2,
                         onClick = { selectedTab = 2 },
-                        text = { Text(stringResource(R.string.voice_tab_options)) }
+                        text = { Text(stringResource(R.string.voice_tab_models)) }
                     )
                 }
 
@@ -401,7 +401,90 @@ fun VoiceStudioScreen(
                 }
 
                 when (selectedTab) {
-                    0 -> VoiceModelsTab(
+                    0 -> {
+                        VoiceHeaderCard(
+                            voiceConfig = voiceConfig,
+                            installedModels = installedModels,
+                            vadInstalled = vadInstalled,
+                            isMasterEnabled = config.isAppEnabled,
+                            isAccessibilityOn = isAccessibilityOn,
+                            hasMicPermission = hasMicPermission,
+                            showTestBox = showTestBox,
+                            testText = testText,
+                            testStatus = testStatus,
+                            onToggleFloating = { enabled ->
+                                updateVoiceConfig { it.copy(enabled = enabled) }
+                            },
+                            onSelectEngineMode = { mode ->
+                                updateVoiceConfig { it.copy(engineMode = mode) }
+                            },
+                            onOpenQuickLangPicker = { showQuickLangPicker = true },
+                            onSelectQuickLanguage = { code ->
+                                val resolvedModel = if (voiceConfig.engineMode == VOICE_MODE_ON_DEVICE) {
+                                    VoiceLanguageSwitcher.resolveModelIdForLanguage(
+                                        code,
+                                        voiceConfig.selectedModelId,
+                                        installedModels
+                                    ) ?: voiceConfig.selectedModelId
+                                } else {
+                                    voiceConfig.selectedModelId
+                                }
+                                updateVoiceConfig {
+                                    it.copy(language = code, selectedModelId = resolvedModel)
+                                }
+                            },
+                            onEnableMaster = {
+                                if (checkAccessibility()) {
+                                    isAccessibilityOn = true
+                                    onSave(config.copy(isAppEnabled = true, voiceConfig = voiceConfig))
+                                } else {
+                                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                                }
+                            },
+                            onOpenAccessibility = {
+                                context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                            },
+                            onRequestMic = {
+                                startTestAfterPermission = false
+                                permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            },
+                            onToggleTestBox = { showTestBox = !showTestBox },
+                            onTestTextChanged = { testText = it },
+                            onStartOrStopTest = {
+                                when (testStatus) {
+                                    LiveDictationStatus.Idle -> {
+                                        errorMessage = null
+                                        if (checkMicPermission()) {
+                                            val mode = if (voiceConfig.engineMode == VOICE_MODE_SERVER) {
+                                                DictationMode.ServerRecord
+                                            } else {
+                                                DictationMode.Live
+                                            }
+                                            if (!controller.start(testText, mode, voiceConfig)) {
+                                                errorMessage = context.getString(R.string.voice_session_already_running)
+                                            }
+                                        } else {
+                                            startTestAfterPermission = true
+                                            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                        }
+                                    }
+                                    LiveDictationStatus.Loading, LiveDictationStatus.Listening -> controller.stop("ui_test")
+                                    else -> Unit
+                                }
+                            }
+                        )
+                        VoiceOptionsTab(
+                            voiceConfig = voiceConfig,
+                            onUpdateVoiceConfig = { mutator -> updateVoiceConfig(mutator) }
+                        )
+                    }
+
+                    1 -> VoiceServerTab(
+                        voiceConfig = voiceConfig,
+                        onUpdateVoiceConfig = { mutator -> updateVoiceConfig(mutator) }
+                    )
+
+                    2 -> VoiceModelsTab(
                         voiceConfig = voiceConfig,
                         installedModels = installedModels,
                         vadInstalled = vadInstalled,
@@ -516,89 +599,6 @@ fun VoiceStudioScreen(
                         },
                         onShowNotices = { showNoticesDialog = true }
                     )
-
-                    1 -> VoiceServerTab(
-                        voiceConfig = voiceConfig,
-                        onUpdateVoiceConfig = { mutator -> updateVoiceConfig(mutator) }
-                    )
-
-                    2 -> {
-                        VoiceHeaderCard(
-                            voiceConfig = voiceConfig,
-                            installedModels = installedModels,
-                            vadInstalled = vadInstalled,
-                            isMasterEnabled = config.isAppEnabled,
-                            isAccessibilityOn = isAccessibilityOn,
-                            hasMicPermission = hasMicPermission,
-                            showTestBox = showTestBox,
-                            testText = testText,
-                            testStatus = testStatus,
-                            onToggleFloating = { enabled ->
-                                updateVoiceConfig { it.copy(enabled = enabled) }
-                            },
-                            onSelectEngineMode = { mode ->
-                                updateVoiceConfig { it.copy(engineMode = mode) }
-                            },
-                            onOpenQuickLangPicker = { showQuickLangPicker = true },
-                            onSelectQuickLanguage = { code ->
-                                val resolvedModel = if (voiceConfig.engineMode == VOICE_MODE_ON_DEVICE) {
-                                    VoiceLanguageSwitcher.resolveModelIdForLanguage(
-                                        code,
-                                        voiceConfig.selectedModelId,
-                                        installedModels
-                                    ) ?: voiceConfig.selectedModelId
-                                } else {
-                                    voiceConfig.selectedModelId
-                                }
-                                updateVoiceConfig {
-                                    it.copy(language = code, selectedModelId = resolvedModel)
-                                }
-                            },
-                            onEnableMaster = {
-                                if (checkAccessibility()) {
-                                    isAccessibilityOn = true
-                                    onSave(config.copy(isAppEnabled = true, voiceConfig = voiceConfig))
-                                } else {
-                                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                                }
-                            },
-                            onOpenAccessibility = {
-                                context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                            },
-                            onRequestMic = {
-                                startTestAfterPermission = false
-                                permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                            },
-                            onToggleTestBox = { showTestBox = !showTestBox },
-                            onTestTextChanged = { testText = it },
-                            onStartOrStopTest = {
-                                when (testStatus) {
-                                    LiveDictationStatus.Idle -> {
-                                        errorMessage = null
-                                        if (checkMicPermission()) {
-                                            val mode = if (voiceConfig.engineMode == VOICE_MODE_SERVER) {
-                                                DictationMode.ServerRecord
-                                            } else {
-                                                DictationMode.Live
-                                            }
-                                            if (!controller.start(testText, mode, voiceConfig)) {
-                                                errorMessage = context.getString(R.string.voice_session_already_running)
-                                            }
-                                        } else {
-                                            startTestAfterPermission = true
-                                            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                        }
-                                    }
-                                    LiveDictationStatus.Loading, LiveDictationStatus.Listening -> controller.stop("ui_test")
-                                    else -> Unit
-                                }
-                            }
-                        )
-                        VoiceOptionsTab(
-                            voiceConfig = voiceConfig,
-                            onUpdateVoiceConfig = { mutator -> updateVoiceConfig(mutator) }
-                        )
-                    }
                 }
             }
         }

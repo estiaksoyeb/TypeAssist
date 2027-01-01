@@ -40,8 +40,8 @@
     <string name="voice_tab_models">Models</string>
     <!-- Tab title for configuring OpenAI-compatible or Gemini cloud speech transcription servers. -->
     <string name="voice_tab_server">Server</string>
-    <!-- Tab title for recognition threads, recording duration caps, history/undo, and AI cleanup options. -->
-    <string name="voice_tab_options">Options</string>
+    <!-- Tab title for floating button controls, language switcher, mic test, and behavior preferences. -->
+    <string name="voice_tab_options">General</string>
     <!-- Master switch label enabling or disabling the floating accessibility overlay voice buttons. -->
     <string name="voice_floating_buttons_title">Floating Voice Buttons</string>
     <!-- Active status summary when cloud server dictation mode is active and ready. -->
@@ -1478,8 +1478,8 @@
     <string name="home_test_lab_desc">Try triggers</string>
     <!-- Compact subtitle on the Backup tile on Home screen. -->
     <string name="home_backup_desc">Export &amp; JSON</string>
-    <!-- Compact subtitle on the Guide tile on Home screen. -->
-    <string name="home_guide_desc">Syntax &amp; tips</string>
+    <!-- Compact subtitle on the Settings tile on Home screen. -->
+    <string name="home_settings_desc">AI &amp; preferences</string>
     <!-- Card title for Community & Developer section on Home screen. -->
     <string name="home_community_title">Community &amp; Developer</string>
     <!-- Highlighted action button inviting users to join the Telegram group. -->

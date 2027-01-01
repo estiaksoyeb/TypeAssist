@@ -37,7 +37,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Code
@@ -386,13 +385,20 @@ fun HomeScreen(
                         )
                         MenuCard(
                             modifier = Modifier.weight(1f),
+                            title = stringResource(R.string.home_menu_settings),
+                            subtitle = stringResource(R.string.home_settings_desc),
+                            icon = Icons.Default.Settings,
+                            onClick = { onNavigate("settings") }
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        MenuCard(
+                            modifier = Modifier.weight(1f),
                             title = stringResource(R.string.home_menu_snippets),
                             subtitle = stringResource(R.string.home_count_saved, snippetCount),
                             icon = Icons.Default.Favorite,
                             onClick = { onNavigate("snippets") }
                         )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         MenuCard(
                             modifier = Modifier.weight(1f),
                             title = stringResource(R.string.home_menu_history),
@@ -400,6 +406,8 @@ fun HomeScreen(
                             icon = Icons.AutoMirrored.Filled.List,
                             onClick = { onNavigate("history") }
                         )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         MenuCard(
                             modifier = Modifier.weight(1f),
                             title = stringResource(R.string.home_menu_test_lab),
@@ -407,21 +415,12 @@ fun HomeScreen(
                             icon = Icons.Default.Science,
                             onClick = { onNavigate("test") }
                         )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         MenuCard(
                             modifier = Modifier.weight(1f),
                             title = stringResource(R.string.home_menu_backup),
                             subtitle = stringResource(R.string.home_backup_desc),
                             icon = Icons.Default.Code,
                             onClick = { onNavigate("json") }
-                        )
-                        MenuCard(
-                            modifier = Modifier.weight(1f),
-                            title = stringResource(R.string.home_menu_guide),
-                            subtitle = stringResource(R.string.home_guide_desc),
-                            icon = Icons.AutoMirrored.Filled.MenuBook,
-                            onClick = { onNavigate("guide") }
                         )
                     }
                 }

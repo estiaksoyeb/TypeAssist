@@ -17,7 +17,7 @@
     <string name="voice_studio_title">الإملاء الصوتي</string>
     <string name="voice_tab_models">النماذج</string>
     <string name="voice_tab_server">الخادم</string>
-    <string name="voice_tab_options">الخيارات</string>
+    <string name="voice_tab_options">عام</string>
     <string name="voice_floating_buttons_title">أزرار الصوت العائمة</string>
     <string name="voice_status_server_ready">خادم سحابي • %1$s</string>
     <string name="voice_status_server_unconfigured">خادم سحابي • غير مُعدّ بعد</string>
@@ -709,7 +709,7 @@
     <string name="home_history_desc">النتائج المحفوظة</string>
     <string name="home_test_lab_desc">جرّب الأوامر</string>
     <string name="home_backup_desc">نسخ احتياطي</string>
-    <string name="home_guide_desc">الصيغ والنصائح</string>
+    <string name="home_settings_desc">الذكاء والتفضيلات</string>
     <string name="home_community_title">المجتمع والمطور</string>
     <string name="home_join_telegram">انضم إلى مجموعة تيليجرام</string>
     <string name="home_social_github_short">GitHub</string>
