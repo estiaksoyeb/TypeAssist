@@ -6,7 +6,9 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -23,15 +25,16 @@ import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.createDefaultConfig
 import com.typeassist.app.data.model.GitHubRelease
 import com.typeassist.app.data.normalizeAppConfig
+import com.typeassist.app.ui.components.rememberReducedMotion
 import com.typeassist.app.ui.screens.*
 import okhttp3.OkHttpClient
 
-@OptIn(ExperimentalAnimationApi::class)
 @Composable
 fun TypeAssistApp(client: OkHttpClient, updateInfo: GitHubRelease?) {
     val context = LocalContext.current
     val gson = GsonBuilder().setPrettyPrinting().create()
     val prefs = context.getSharedPreferences("GeminiConfig", Context.MODE_PRIVATE)
+    val reducedMotion = rememberReducedMotion()
 
     // Determine initial screen
     val hasSeenOnboarding = prefs.getBoolean("has_seen_onboarding", false)
@@ -83,12 +86,14 @@ fun TypeAssistApp(client: OkHttpClient, updateInfo: GitHubRelease?) {
                                        (targetRoute == "settings" && previousRoute == "permissions") ||
                                        (targetRoute == "permissions" && previousRoute == "settings")
 
-                if (isBackTransition) {
-                    slideInHorizontally { fullWidth -> -fullWidth } togetherWith // New screen from left
-                    slideOutHorizontally { fullWidth -> fullWidth } // Old screen to right
-                } else { // Navigating forward
-                    slideInHorizontally { fullWidth -> fullWidth } togetherWith // New screen from right
-                    slideOutHorizontally { fullWidth -> -fullWidth } // Old screen to left
+                if (reducedMotion) {
+                    fadeIn(tween(120)) togetherWith fadeOut(tween(90))
+                } else if (isBackTransition) {
+                    (slideInHorizontally(tween(240)) { fullWidth -> -fullWidth / 4 } + fadeIn(tween(240))) togetherWith
+                    (slideOutHorizontally(tween(200)) { fullWidth -> fullWidth / 4 } + fadeOut(tween(180)))
+                } else {
+                    (slideInHorizontally(tween(240)) { fullWidth -> fullWidth / 4 } + fadeIn(tween(240))) togetherWith
+                    (slideOutHorizontally(tween(200)) { fullWidth -> -fullWidth / 4 } + fadeOut(tween(180)))
                 }
             }
         ) { screen ->

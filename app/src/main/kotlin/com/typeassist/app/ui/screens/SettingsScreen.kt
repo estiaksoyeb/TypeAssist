@@ -1,110 +1,270 @@
 package com.typeassist.app.ui.screens
 
-import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.core.view.WindowCompat
+import com.typeassist.app.BuildConfig
 import com.typeassist.app.R
+import com.typeassist.app.api.CloudflareApiClient
+import com.typeassist.app.api.CustomApiClient
 import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.CloudflareConfig
 import com.typeassist.app.data.CustomApiConfig
 import com.typeassist.app.data.isReasoningModel
-import com.typeassist.app.api.CloudflareApiClient
-import com.typeassist.app.api.CustomApiClient
-import com.typeassist.app.BuildConfig
+import com.typeassist.app.ui.components.AdaptiveContentContainer
+import com.typeassist.app.ui.components.SettingsGroupCard
 import kotlinx.coroutines.launch
-import okhttp3.*
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
 import java.io.IOException
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(config: AppConfig, client: OkHttpClient, onSave: (AppConfig) -> Unit, onBack: () -> Unit, onNavigate: (String) -> Unit, initialTab: Int = 0) {
-    var selectedTab by remember { mutableStateOf(initialTab) }
+fun SettingsScreen(
+    config: AppConfig,
+    client: OkHttpClient,
+    onSave: (AppConfig) -> Unit,
+    onBack: () -> Unit,
+    onNavigate: (String) -> Unit,
+    initialTab: Int = 0
+) {
+    var selectedTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 2)) }
     val context = LocalContext.current
-    
-    val view = LocalView.current
-    val primaryColor = MaterialTheme.colorScheme.primary
 
-    Scaffold(topBar = { 
-        TopAppBar(
-            title = { Text(stringResource(R.string.settings_title)) }, 
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } }, 
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-                titleContentColor = MaterialTheme.colorScheme.primary,
-                navigationIconContentColor = MaterialTheme.colorScheme.primary
-            ) 
-        ) 
-    }) { innerPadding ->
-        Column(modifier = Modifier.padding(innerPadding)) {
-            TabRow(
-                selectedTabIndex = selectedTab,
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.primary
-            ) {
-                Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text(stringResource(R.string.settings_tab_general)) })
-                Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text(stringResource(R.string.settings_tab_ai_provider)) })
-                Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text(stringResource(R.string.settings_tab_local_llm)) })
-            }
-            
-            Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
-                when (selectedTab) {
-                    0 -> GeneralSettingsTab(config, onSave, onNavigate)
-                    1 -> AiProviderSettingsTab(config, client, onSave)
-                    2 -> {
-                        LocalLlmSetup(config, onSave)
-                        Spacer(Modifier.height(24.dp))
-                        Button(
-                            onClick = {
-                                val updatedConfig = config.copy(provider = "local")
-                                onSave(updatedConfig)
-                                Toast.makeText(
-                                    context,
-                                    context.getString(R.string.settings_toast_local_activated),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            },
-                            modifier = Modifier.fillMaxWidth().height(50.dp)
-                        ) {
-                            Text(stringResource(R.string.settings_set_local_active))
-                        }
-                        Spacer(Modifier.height(24.dp))
-                        LocalLlmHelp(MaterialTheme.colorScheme.primary, context)
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.settings_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
                     }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface
+                )
+            )
+        }
+    ) { innerPadding ->
+        AdaptiveContentContainer(modifier = Modifier.padding(innerPadding)) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                PrimaryTabRow(
+                    selectedTabIndex = selectedTab,
+                    containerColor = MaterialTheme.colorScheme.background
+                ) {
+                    Tab(
+                        selected = selectedTab == 0,
+                        onClick = { selectedTab = 0 },
+                        text = { Text(stringResource(R.string.settings_tab_general)) }
+                    )
+                    Tab(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 },
+                        text = { Text(stringResource(R.string.settings_tab_ai_provider)) }
+                    )
+                    Tab(
+                        selected = selectedTab == 2,
+                        onClick = { selectedTab = 2 },
+                        text = { Text(stringResource(R.string.settings_tab_local_llm)) }
+                    )
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    when (selectedTab) {
+                        0 -> GeneralSettingsTab(config, onSave, onNavigate)
+                        1 -> AiProviderSettingsTab(config, client, onSave)
+                        2 -> {
+                            LocalLlmSetup(config, onSave)
+                            Button(
+                                onClick = {
+                                    val updatedConfig = config.copy(provider = "local")
+                                    onSave(updatedConfig)
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.settings_toast_local_activated),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp)
+                            ) {
+                                Text(stringResource(R.string.settings_set_local_active))
+                            }
+                            LocalLlmHelp(MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(horizontal = 4.dp)
+    )
+}
+
+@Composable
+private fun SettingsSwitchRow(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun SettingsNavigationRow(
+    title: String,
+    description: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    trailing: @Composable (() -> Unit)? = null
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
+            .clip(MaterialTheme.shapes.small)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (trailing != null) {
+            trailing()
+        } else {
+            Icon(
+                Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -114,242 +274,195 @@ fun GeneralSettingsTab(config: AppConfig, onSave: (AppConfig) -> Unit, onNavigat
     val context = LocalContext.current
     var enableUndoOverlay by remember { mutableStateOf(config.enableUndoOverlay) }
     var enableLoadingOverlay by remember { mutableStateOf(config.enableLoadingOverlay) }
-    
-    Text(stringResource(R.string.settings_overlay_section), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.primary)
-    Spacer(Modifier.height(16.dp))
-    
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.settings_show_undo_title), fontWeight = FontWeight.Bold)
-            Text(stringResource(R.string.settings_show_undo_desc), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Switch(checked = enableUndoOverlay, onCheckedChange = { 
-            enableUndoOverlay = it
-            onSave(config.copy(enableUndoOverlay = it))
-        })
-    }
-    
-    Spacer(Modifier.height(16.dp))
-    HorizontalDivider()
-    Spacer(Modifier.height(16.dp))
-    
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.settings_show_loading_title), fontWeight = FontWeight.Bold)
-            Text(stringResource(R.string.settings_show_loading_desc), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Switch(checked = enableLoadingOverlay, onCheckedChange = { 
-            enableLoadingOverlay = it
-            onSave(config.copy(enableLoadingOverlay = it))
-        })
-    }
-
-    Spacer(Modifier.height(16.dp))
-    HorizontalDivider()
-    Spacer(Modifier.height(16.dp))
-
-    Text(stringResource(R.string.settings_voice_section_title), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.primary)
-    Spacer(Modifier.height(12.dp))
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onNavigate("voice") },
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.settings_voice_item_title), fontWeight = FontWeight.Bold)
-            Text(stringResource(R.string.settings_voice_item_desc), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
-    }
-
-    Spacer(Modifier.height(16.dp))
-    HorizontalDivider()
-    Spacer(Modifier.height(16.dp))
-    
-    // Permission & Troubleshooting
-    Text(stringResource(R.string.settings_troubleshooting_section), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.primary)
-    Spacer(Modifier.height(16.dp))
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onNavigate("permissions") },
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.settings_check_permissions_title), fontWeight = FontWeight.Bold)
-            Text(stringResource(R.string.settings_check_permissions_desc), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
-    }
-
-    Spacer(Modifier.height(16.dp))
-    HorizontalDivider()
-    Spacer(Modifier.height(16.dp))
-
-    Text(stringResource(R.string.settings_triggers_history_section), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.primary)
-    Spacer(Modifier.height(16.dp))
+    var enablePreviewDialog by remember { mutableStateOf(config.enablePreviewDialog) }
 
     var allowTriggerAnywhere by remember { mutableStateOf(config.allowTriggerAnywhere) }
     var ignorePrecedingWhitespace by remember { mutableStateOf(config.ignorePrecedingWhitespace) }
     var globalTriggerPattern by remember { mutableStateOf(config.globalTriggerPattern) }
-    
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.settings_trigger_anywhere_title), fontWeight = FontWeight.Bold)
-            Text(stringResource(R.string.settings_trigger_anywhere_desc), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Switch(checked = allowTriggerAnywhere, onCheckedChange = { 
-            allowTriggerAnywhere = it
-            onSave(config.copy(allowTriggerAnywhere = it))
-        })
-    }
-
-    Spacer(Modifier.height(16.dp))
-    HorizontalDivider()
-    Spacer(Modifier.height(16.dp))
-
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.settings_ignore_space_title), fontWeight = FontWeight.Bold)
-            Text(stringResource(R.string.settings_ignore_space_desc), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Switch(checked = ignorePrecedingWhitespace, onCheckedChange = { 
-            ignorePrecedingWhitespace = it
-            onSave(config.copy(ignorePrecedingWhitespace = it))
-        })
-    }
-
-    Spacer(Modifier.height(16.dp))
-    HorizontalDivider()
-    Spacer(Modifier.height(16.dp))
-    
     var dateFormatPattern by remember { mutableStateOf(config.dateFormatPattern) }
-    Text(stringResource(R.string.settings_date_format_title), fontWeight = FontWeight.Bold)
-    Text(stringResource(R.string.settings_date_format_desc), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Spacer(Modifier.height(8.dp))
-    OutlinedTextField(
-        value = dateFormatPattern,
-        onValueChange = { v ->
-            dateFormatPattern = v
-            onSave(config.copy(dateFormatPattern = v))
-        },
-        label = { Text(stringResource(R.string.settings_date_format_label)) },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth()
-    )
-
-    Spacer(Modifier.height(16.dp))
-    HorizontalDivider()
-    Spacer(Modifier.height(16.dp))
-
     var snippetTriggerPrefix by remember { mutableStateOf(config.snippetTriggerPrefix) }
-    Text(stringResource(R.string.settings_snippet_prefix_title), fontWeight = FontWeight.Bold)
-    Text(stringResource(R.string.settings_snippet_prefix_desc), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Spacer(Modifier.height(8.dp))
-    OutlinedTextField(
-        value = snippetTriggerPrefix,
-        onValueChange = { newValue ->
-            val capped = newValue.take(4)
-            snippetTriggerPrefix = capped
-            onSave(config.copy(snippetTriggerPrefix = capped))
-        },
-        label = { Text(stringResource(R.string.settings_snippet_prefix_label)) },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth()
-    )
-
-    Spacer(Modifier.height(16.dp))
-    HorizontalDivider()
-    Spacer(Modifier.height(16.dp))
-
-    Text(stringResource(R.string.settings_global_pattern_title), fontWeight = FontWeight.Bold)
-    Text(stringResource(R.string.settings_global_pattern_desc), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Spacer(Modifier.height(8.dp))
-    OutlinedTextField(
-        value = globalTriggerPattern, 
-        onValueChange = { 
-            globalTriggerPattern = it
-            onSave(config.copy(globalTriggerPattern = it))
-        },
-        label = { Text(stringResource(R.string.settings_global_pattern_label)) },
-        modifier = Modifier.fillMaxWidth()
-    )
-
-    Spacer(Modifier.height(16.dp))
-    HorizontalDivider()
-    Spacer(Modifier.height(16.dp))
-
     var isHistoryEnabled by remember { mutableStateOf(config.isHistoryEnabled) }
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.settings_enable_history_title), fontWeight = FontWeight.Bold)
-            Text(stringResource(R.string.settings_enable_history_desc), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Switch(checked = isHistoryEnabled, onCheckedChange = { 
-            isHistoryEnabled = it
-            onSave(config.copy(isHistoryEnabled = it))
-        })
-    }
+    var apiTimeoutSeconds by remember { mutableFloatStateOf(config.apiTimeoutSeconds.toFloat()) }
 
-    Spacer(Modifier.height(16.dp))
-    HorizontalDivider()
-    Spacer(Modifier.height(16.dp))
-
-    var enablePreviewDialog by remember { mutableStateOf(config.enablePreviewDialog) }
-
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.settings_enable_preview_title), fontWeight = FontWeight.Bold)
-            Text(stringResource(R.string.settings_enable_preview_desc), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Switch(
-            checked = enablePreviewDialog, 
-            onCheckedChange = { 
+    // Group 1: Overlays & Preview
+    SettingsSectionTitle(stringResource(R.string.settings_overlay_section))
+    SettingsGroupCard {
+        SettingsSwitchRow(
+            title = stringResource(R.string.settings_show_undo_title),
+            description = stringResource(R.string.settings_show_undo_desc),
+            checked = enableUndoOverlay,
+            onCheckedChange = {
+                enableUndoOverlay = it
+                onSave(config.copy(enableUndoOverlay = it))
+            }
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        SettingsSwitchRow(
+            title = stringResource(R.string.settings_show_loading_title),
+            description = stringResource(R.string.settings_show_loading_desc),
+            checked = enableLoadingOverlay,
+            onCheckedChange = {
+                enableLoadingOverlay = it
+                onSave(config.copy(enableLoadingOverlay = it))
+            }
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        SettingsSwitchRow(
+            title = stringResource(R.string.settings_enable_preview_title),
+            description = stringResource(R.string.settings_enable_preview_desc),
+            checked = enablePreviewDialog,
+            onCheckedChange = {
                 enablePreviewDialog = it
                 onSave(config.copy(enablePreviewDialog = it))
             }
         )
     }
 
-    Spacer(Modifier.height(16.dp))
-    HorizontalDivider()
-    Spacer(Modifier.height(16.dp))
+    // Group 2: Voice & Troubleshooting
+    SettingsSectionTitle(stringResource(R.string.settings_voice_section_title))
+    SettingsGroupCard {
+        SettingsNavigationRow(
+            title = stringResource(R.string.settings_voice_item_title),
+            description = stringResource(R.string.settings_voice_item_desc),
+            onClick = { onNavigate("voice") }
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        SettingsNavigationRow(
+            title = stringResource(R.string.settings_check_permissions_title),
+            description = stringResource(R.string.settings_check_permissions_desc),
+            onClick = { onNavigate("permissions") }
+        )
+    }
 
-    var apiTimeoutSeconds by remember { mutableStateOf(config.apiTimeoutSeconds.toFloat()) }
+    // Group 3: Triggers & Formatting
+    SettingsSectionTitle(stringResource(R.string.settings_triggers_history_section))
+    SettingsGroupCard {
+        SettingsSwitchRow(
+            title = stringResource(R.string.settings_trigger_anywhere_title),
+            description = stringResource(R.string.settings_trigger_anywhere_desc),
+            checked = allowTriggerAnywhere,
+            onCheckedChange = {
+                allowTriggerAnywhere = it
+                onSave(config.copy(allowTriggerAnywhere = it))
+            }
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        SettingsSwitchRow(
+            title = stringResource(R.string.settings_ignore_space_title),
+            description = stringResource(R.string.settings_ignore_space_desc),
+            checked = ignorePrecedingWhitespace,
+            onCheckedChange = {
+                ignorePrecedingWhitespace = it
+                onSave(config.copy(ignorePrecedingWhitespace = it))
+            }
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(stringResource(R.string.settings_date_format_title), style = MaterialTheme.typography.titleSmall)
+            Text(
+                stringResource(R.string.settings_date_format_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            OutlinedTextField(
+                value = dateFormatPattern,
+                onValueChange = { v ->
+                    dateFormatPattern = v
+                    onSave(config.copy(dateFormatPattern = v))
+                },
+                label = { Text(stringResource(R.string.settings_date_format_label)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(stringResource(R.string.settings_snippet_prefix_title), style = MaterialTheme.typography.titleSmall)
+            Text(
+                stringResource(R.string.settings_snippet_prefix_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            OutlinedTextField(
+                value = snippetTriggerPrefix,
+                onValueChange = { newValue ->
+                    val capped = newValue.take(4)
+                    snippetTriggerPrefix = capped
+                    onSave(config.copy(snippetTriggerPrefix = capped))
+                },
+                label = { Text(stringResource(R.string.settings_snippet_prefix_label)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(stringResource(R.string.settings_global_pattern_title), style = MaterialTheme.typography.titleSmall)
+            Text(
+                stringResource(R.string.settings_global_pattern_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            OutlinedTextField(
+                value = globalTriggerPattern,
+                onValueChange = {
+                    globalTriggerPattern = it
+                    onSave(config.copy(globalTriggerPattern = it))
+                },
+                label = { Text(stringResource(R.string.settings_global_pattern_label)) },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
 
-    Text(stringResource(R.string.settings_api_timeout_title), fontWeight = FontWeight.Bold)
-    Text(stringResource(R.string.settings_api_timeout_desc, apiTimeoutSeconds.toInt()), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Spacer(Modifier.height(8.dp))
-    Slider(
-        value = apiTimeoutSeconds,
-        onValueChange = { apiTimeoutSeconds = it },
-        onValueChangeFinished = {
-            onSave(config.copy(apiTimeoutSeconds = apiTimeoutSeconds.toLong()))
-        },
-        valueRange = 10f..120f,
-        steps = 22 // (120-10)/5 = 22 intervals for 5s steps (10, 15, ..., 120)
-    )
-
-    Spacer(Modifier.height(16.dp))
-    HorizontalDivider()
-    Spacer(Modifier.height(16.dp))
+    // Group 4: History & Timeout
+    SettingsGroupCard {
+        SettingsSwitchRow(
+            title = stringResource(R.string.settings_enable_history_title),
+            description = stringResource(R.string.settings_enable_history_desc),
+            checked = isHistoryEnabled,
+            onCheckedChange = {
+                isHistoryEnabled = it
+                onSave(config.copy(isHistoryEnabled = it))
+            }
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Column {
+            Text(stringResource(R.string.settings_api_timeout_title), style = MaterialTheme.typography.titleSmall)
+            Text(
+                stringResource(R.string.settings_api_timeout_desc, apiTimeoutSeconds.toInt()),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(4.dp))
+            Slider(
+                value = apiTimeoutSeconds,
+                onValueChange = { apiTimeoutSeconds = it },
+                onValueChangeFinished = {
+                    onSave(config.copy(apiTimeoutSeconds = apiTimeoutSeconds.toLong()))
+                },
+                valueRange = 10f..120f,
+                steps = 22
+            )
+        }
+    }
 
     if (BuildConfig.SHOW_UPDATES) {
-        Text(stringResource(R.string.settings_updates_section), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.height(16.dp))
-
+        SettingsSectionTitle(stringResource(R.string.settings_updates_section))
         val updateRepository = remember { com.typeassist.app.data.repository.UpdateRepository(context) }
         val scope = rememberCoroutineScope()
         var isCheckingForUpdate by remember { mutableStateOf(false) }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(enabled = !isCheckingForUpdate) {
+        SettingsGroupCard {
+            SettingsNavigationRow(
+                title = stringResource(R.string.settings_check_updates_title),
+                description = if (isCheckingForUpdate) {
+                    stringResource(R.string.settings_checking_updates)
+                } else {
+                    stringResource(R.string.settings_current_version, BuildConfig.VERSION_NAME)
+                },
+                enabled = !isCheckingForUpdate,
+                onClick = {
                     isCheckingForUpdate = true
                     scope.launch {
                         val result = updateRepository.checkForUpdate("estiaksoyeb", "TypeAssist")
@@ -361,8 +474,6 @@ fun GeneralSettingsTab(config: AppConfig, onSave: (AppConfig) -> Unit, onNavigat
                                     context.getString(R.string.settings_toast_update_available, release.tagName),
                                     Toast.LENGTH_LONG
                                 ).show()
-                                // We could trigger the dialog here, but for now a toast is fine since 
-                                // MainActivity will show it on next restart or we can just open the link.
                                 val intent = Intent(Intent.ACTION_VIEW, Uri.parse(release.htmlUrl))
                                 context.startActivity(intent)
                             } else {
@@ -381,26 +492,18 @@ fun GeneralSettingsTab(config: AppConfig, onSave: (AppConfig) -> Unit, onNavigat
                         }
                     }
                 },
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.settings_check_updates_title), fontWeight = FontWeight.Bold)
-                Text(
-                    text = if (isCheckingForUpdate) {
-                        stringResource(R.string.settings_checking_updates)
+                trailing = {
+                    if (isCheckingForUpdate) {
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
                     } else {
-                        stringResource(R.string.settings_current_version, BuildConfig.VERSION_NAME)
-                    },
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (isCheckingForUpdate) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-            } else {
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
-            }
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            )
         }
     }
 }
@@ -409,26 +512,29 @@ fun GeneralSettingsTab(config: AppConfig, onSave: (AppConfig) -> Unit, onNavigat
 @Composable
 fun AiProviderSettingsTab(config: AppConfig, client: OkHttpClient, onSave: (AppConfig) -> Unit) {
     var selectedProvider by remember { mutableStateOf(config.provider) }
-    
-    // Gemini States
+
     var geminiKey by remember { mutableStateOf(config.apiKey) }
     var geminiModel by remember { mutableStateOf(config.model) }
-    
-    // Cloudflare States
+
     var cfAccountId by remember { mutableStateOf(config.cloudflareConfig.accountId) }
     var cfApiToken by remember { mutableStateOf(config.cloudflareConfig.apiToken) }
     var cfModel by remember { mutableStateOf(config.cloudflareConfig.model) }
 
-    // Custom API States
     var customBaseUrl by remember { mutableStateOf(config.customApiConfig.baseUrl) }
     var customApiKey by remember { mutableStateOf(config.customApiConfig.apiKey) }
     var customModel by remember { mutableStateOf(config.customApiConfig.model) }
 
     var isKeyVisible by remember { mutableStateOf(false) }
-    var providerExpanded by remember { mutableStateOf(false) }
     var modelExpanded by remember { mutableStateOf(false) }
-    
+    var isVerifying by remember { mutableStateOf(false) }
+    var verificationResult by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+
     val providers = listOf("gemini", "cloudflare", "custom")
+    val providerLabels = listOf(
+        stringResource(R.string.settings_provider_gemini),
+        stringResource(R.string.settings_provider_cloudflare),
+        stringResource(R.string.settings_provider_custom)
+    )
     val geminiModels = listOf(
         "gemini-3.5-flash-lite",
         "gemini-3.5-flash",
@@ -440,23 +546,31 @@ fun AiProviderSettingsTab(config: AppConfig, client: OkHttpClient, onSave: (AppC
     val context = LocalContext.current
 
     fun verifyGemini(k: String) {
+        isVerifying = true
+        verificationResult = null
         val req = Request.Builder().url("https://generativelanguage.googleapis.com/v1beta/models?key=$k").build()
         client.newCall(req).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
                 (context as ComponentActivity).runOnUiThread {
-                    Toast.makeText(context, context.getString(R.string.settings_toast_network_error), Toast.LENGTH_SHORT).show()
+                    isVerifying = false
+                    val msg = context.getString(R.string.settings_toast_network_error)
+                    verificationResult = false to msg
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 }
             }
+
             override fun onResponse(call: Call, response: Response) {
                 response.use {
-                    if (it.isSuccessful) {
-                        (context as ComponentActivity).runOnUiThread {
-                            Toast.makeText(context, context.getString(R.string.settings_toast_gemini_verified), Toast.LENGTH_SHORT).show()
+                    val ok = it.isSuccessful
+                    (context as ComponentActivity).runOnUiThread {
+                        isVerifying = false
+                        val msg = if (ok) {
+                            context.getString(R.string.settings_toast_gemini_verified)
+                        } else {
+                            context.getString(R.string.settings_toast_gemini_invalid)
                         }
-                    } else {
-                        (context as ComponentActivity).runOnUiThread {
-                            Toast.makeText(context, context.getString(R.string.settings_toast_gemini_invalid), Toast.LENGTH_SHORT).show()
-                        }
+                        verificationResult = ok to msg
+                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -464,253 +578,389 @@ fun AiProviderSettingsTab(config: AppConfig, client: OkHttpClient, onSave: (AppC
     }
 
     fun verifyCloudflare(acc: String, tok: String, mod: String) {
+        isVerifying = true
+        verificationResult = null
         val cloudflareClient = CloudflareApiClient(client)
         cloudflareClient.callCloudflare(acc, tok, mod, "You are a helpful assistant.", "hi", config.apiTimeoutSeconds) { result ->
             (context as ComponentActivity).runOnUiThread {
+                isVerifying = false
                 result.onSuccess {
-                    Toast.makeText(context, context.getString(R.string.settings_toast_cloudflare_verified), Toast.LENGTH_SHORT).show()
+                    val msg = context.getString(R.string.settings_toast_cloudflare_verified)
+                    verificationResult = true to msg
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 }.onFailure {
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.settings_toast_cloudflare_failed, it.message.orEmpty()),
-                        Toast.LENGTH_LONG
-                    ).show()
+                    val msg = context.getString(R.string.settings_toast_cloudflare_failed, it.message.orEmpty())
+                    verificationResult = false to msg
+                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                 }
             }
         }
     }
 
     fun verifyCustomApi(baseUrl: String, apiKey: String, model: String) {
+        isVerifying = true
+        verificationResult = null
         val customClient = CustomApiClient(client)
         customClient.callCustomApi(baseUrl, apiKey, model, "You are a helpful assistant.", "hi", config.apiTimeoutSeconds) { result ->
             (context as ComponentActivity).runOnUiThread {
+                isVerifying = false
                 result.onSuccess {
-                    Toast.makeText(context, context.getString(R.string.settings_toast_custom_verified), Toast.LENGTH_SHORT).show()
+                    val msg = context.getString(R.string.settings_toast_custom_verified)
+                    verificationResult = true to msg
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 }.onFailure {
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.settings_toast_custom_failed, it.message.orEmpty()),
-                        Toast.LENGTH_LONG
-                    ).show()
+                    val msg = context.getString(R.string.settings_toast_custom_failed, it.message.orEmpty())
+                    verificationResult = false to msg
+                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                 }
             }
         }
     }
-    
+
     val primaryColor = MaterialTheme.colorScheme.primary
 
-    // Provider Selection
-    Text(stringResource(R.string.settings_ai_provider_label), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.primary)
-    Spacer(Modifier.height(8.dp))
-    ExposedDropdownMenuBox(expanded = providerExpanded, onExpandedChange = { providerExpanded = !providerExpanded }, modifier = Modifier.fillMaxWidth()) {
-        OutlinedTextField(value = selectedProvider.uppercase(), onValueChange = {}, readOnly = true, label = { Text(stringResource(R.string.settings_select_provider_label)) }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = providerExpanded) }, colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(), modifier = Modifier.menuAnchor().fillMaxWidth())
-        ExposedDropdownMenu(expanded = providerExpanded, onDismissRequest = { providerExpanded = false }) { providers.forEach { item -> DropdownMenuItem(text = { Text(text = item.uppercase()) }, onClick = { selectedProvider = item; providerExpanded = false }) } }
+    SettingsSectionTitle(stringResource(R.string.settings_ai_provider_label))
+
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        providers.forEachIndexed { index, provider ->
+            SegmentedButton(
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = providers.size),
+                selected = selectedProvider == provider,
+                onClick = {
+                    selectedProvider = provider
+                    verificationResult = null
+                },
+                label = {
+                    Text(
+                        text = providerLabels[index],
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            )
+        }
     }
-    
-    Spacer(Modifier.height(24.dp))
-    HorizontalDivider()
-    Spacer(Modifier.height(24.dp))
 
     if (selectedProvider == "gemini") {
-        // Gemini Setup
         if (config.savedGeminiConfigs.isNotEmpty()) {
-            Text(stringResource(R.string.settings_saved_gemini_configs), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = primaryColor)
-            Spacer(Modifier.height(8.dp))
-            config.savedGeminiConfigs.forEach { savedConfig ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .clickable {
-                             geminiKey = savedConfig.apiKey
-                             geminiModel = savedConfig.model
-                        },
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = savedConfig.model.ifBlank { stringResource(R.string.settings_unknown_model) },
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                        )
-                        Text(text = stringResource(R.string.settings_saved_key_prefix, savedConfig.apiKey.take(4)), style = MaterialTheme.typography.bodySmall)
-                    }
-                    IconButton(onClick = {
-                        val newSavedList = config.savedGeminiConfigs.toMutableList()
-                        newSavedList.remove(savedConfig)
-                        onSave(config.copy(savedGeminiConfigs = newSavedList))
-                    }) {
-                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error)
+            SettingsGroupCard {
+                Text(
+                    stringResource(R.string.settings_saved_gemini_configs),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = primaryColor
+                )
+                config.savedGeminiConfigs.forEachIndexed { idx, savedConfig ->
+                    if (idx > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable(role = Role.Button) {
+                                geminiKey = savedConfig.apiKey
+                                geminiModel = savedConfig.model
+                            }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = savedConfig.model.ifBlank { stringResource(R.string.settings_unknown_model) },
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_saved_key_prefix, savedConfig.apiKey.take(4)),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(onClick = {
+                            val newSavedList = config.savedGeminiConfigs.toMutableList()
+                            newSavedList.remove(savedConfig)
+                            onSave(config.copy(savedGeminiConfigs = newSavedList))
+                        }) {
+                            Icon(
+                                Icons.Filled.Delete,
+                                contentDescription = stringResource(R.string.action_delete),
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
                     }
                 }
-                HorizontalDivider()
             }
-            Spacer(Modifier.height(16.dp))
         }
 
-        OutlinedTextField(value = geminiKey, onValueChange = { geminiKey = it }, label = { Text(stringResource(R.string.settings_gemini_key_label)) }, modifier = Modifier.fillMaxWidth(), visualTransformation = if (isKeyVisible) VisualTransformation.None else PasswordVisualTransformation(), trailingIcon = { IconButton(onClick = { isKeyVisible = !isKeyVisible }) { Icon(if (isKeyVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff, null) } })
-        Spacer(Modifier.height(16.dp))
-        ExposedDropdownMenuBox(expanded = modelExpanded, onExpandedChange = { modelExpanded = !modelExpanded }, modifier = Modifier.fillMaxWidth()) {
+        SettingsGroupCard {
             OutlinedTextField(
-                value = geminiModel,
-                onValueChange = { geminiModel = it },
-                readOnly = false,
-                label = { Text(stringResource(R.string.settings_gemini_model_label)) },
-                placeholder = { Text(stringResource(R.string.settings_gemini_model_hint)) },
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = modelExpanded) },
-                colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                modifier = Modifier.menuAnchor().fillMaxWidth()
+                value = geminiKey,
+                onValueChange = { geminiKey = it },
+                label = { Text(stringResource(R.string.settings_gemini_key_label)) },
+                modifier = Modifier.fillMaxWidth(),
+                visualTransformation = if (isKeyVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { isKeyVisible = !isKeyVisible }) {
+                        Icon(if (isKeyVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff, null)
+                    }
+                }
             )
-            ExposedDropdownMenu(expanded = modelExpanded, onDismissRequest = { modelExpanded = false }) {
-                geminiModels.forEach { item ->
-                    DropdownMenuItem(text = { Text(text = item) }, onClick = { geminiModel = item; modelExpanded = false })
+            ExposedDropdownMenuBox(
+                expanded = modelExpanded,
+                onExpandedChange = { modelExpanded = !modelExpanded },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                OutlinedTextField(
+                    value = geminiModel,
+                    onValueChange = { geminiModel = it },
+                    readOnly = false,
+                    label = { Text(stringResource(R.string.settings_gemini_model_label)) },
+                    placeholder = { Text(stringResource(R.string.settings_gemini_model_hint)) },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = modelExpanded) },
+                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                    modifier = Modifier
+                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
+                        .fillMaxWidth()
+                )
+                ExposedDropdownMenu(
+                    expanded = modelExpanded,
+                    onDismissRequest = { modelExpanded = false }
+                ) {
+                    geminiModels.forEach { item ->
+                        DropdownMenuItem(
+                            text = { Text(text = item) },
+                            onClick = {
+                                geminiModel = item
+                                modelExpanded = false
+                            }
+                        )
+                    }
                 }
             }
         }
     } else if (selectedProvider == "cloudflare") {
-        // Cloudflare Setup
         if (config.savedCloudflareConfigs.isNotEmpty()) {
-            Text(stringResource(R.string.settings_saved_cloudflare_configs), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = primaryColor)
-            Spacer(Modifier.height(8.dp))
-            config.savedCloudflareConfigs.forEach { savedConfig ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .clickable {
-                             cfAccountId = savedConfig.accountId
-                             cfApiToken = savedConfig.apiToken
-                             cfModel = savedConfig.model
-                        },
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = savedConfig.model.ifBlank { stringResource(R.string.settings_unknown_model) },
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                        )
-                        Text(text = stringResource(R.string.settings_saved_account_prefix, savedConfig.accountId.take(4)), style = MaterialTheme.typography.bodySmall)
-                    }
-                    IconButton(onClick = {
-                        val newSavedList = config.savedCloudflareConfigs.toMutableList()
-                        newSavedList.remove(savedConfig)
-                        onSave(config.copy(savedCloudflareConfigs = newSavedList))
-                    }) {
-                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error)
+            SettingsGroupCard {
+                Text(
+                    stringResource(R.string.settings_saved_cloudflare_configs),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = primaryColor
+                )
+                config.savedCloudflareConfigs.forEachIndexed { idx, savedConfig ->
+                    if (idx > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable(role = Role.Button) {
+                                cfAccountId = savedConfig.accountId
+                                cfApiToken = savedConfig.apiToken
+                                cfModel = savedConfig.model
+                            }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = savedConfig.model.ifBlank { stringResource(R.string.settings_unknown_model) },
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_saved_account_prefix, savedConfig.accountId.take(4)),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(onClick = {
+                            val newSavedList = config.savedCloudflareConfigs.toMutableList()
+                            newSavedList.remove(savedConfig)
+                            onSave(config.copy(savedCloudflareConfigs = newSavedList))
+                        }) {
+                            Icon(
+                                Icons.Filled.Delete,
+                                contentDescription = stringResource(R.string.action_delete),
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
                     }
                 }
-                HorizontalDivider()
             }
-            Spacer(Modifier.height(16.dp))
         }
 
-        OutlinedTextField(value = cfAccountId, onValueChange = { cfAccountId = it }, label = { Text(stringResource(R.string.settings_cf_account_label)) }, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(16.dp))
-        OutlinedTextField(value = cfApiToken, onValueChange = { cfApiToken = it }, label = { Text(stringResource(R.string.settings_cf_token_label)) }, modifier = Modifier.fillMaxWidth(), visualTransformation = if (isKeyVisible) VisualTransformation.None else PasswordVisualTransformation(), trailingIcon = { IconButton(onClick = { isKeyVisible = !isKeyVisible }) { Icon(if (isKeyVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff, null) } })
-        Spacer(Modifier.height(16.dp))
-        OutlinedTextField(value = cfModel, onValueChange = { cfModel = it }, label = { Text(stringResource(R.string.settings_cf_model_label)) }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("@cf/meta/llama-3-8b-instruct") })
+        SettingsGroupCard {
+            OutlinedTextField(
+                value = cfAccountId,
+                onValueChange = { cfAccountId = it },
+                label = { Text(stringResource(R.string.settings_cf_account_label)) },
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = cfApiToken,
+                onValueChange = { cfApiToken = it },
+                label = { Text(stringResource(R.string.settings_cf_token_label)) },
+                modifier = Modifier.fillMaxWidth(),
+                visualTransformation = if (isKeyVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { isKeyVisible = !isKeyVisible }) {
+                        Icon(if (isKeyVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff, null)
+                    }
+                }
+            )
+            OutlinedTextField(
+                value = cfModel,
+                onValueChange = { cfModel = it },
+                label = { Text(stringResource(R.string.settings_cf_model_label)) },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("@cf/meta/llama-3-8b-instruct") }
+            )
+        }
     } else if (selectedProvider == "custom") {
-        // Custom API Setup
         if (config.savedCustomConfigs.isNotEmpty()) {
-            Text(stringResource(R.string.settings_saved_custom_configs), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = primaryColor)
-            Spacer(Modifier.height(8.dp))
-            config.savedCustomConfigs.forEach { savedConfig ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .clickable {
-                             customBaseUrl = savedConfig.baseUrl
-                             customApiKey = savedConfig.apiKey
-                             customModel = savedConfig.model
-                        },
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = savedConfig.model.ifBlank { stringResource(R.string.settings_unknown_model) },
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                        )
-                        Text(text = savedConfig.baseUrl, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    }
-                    IconButton(onClick = {
-                        val newSavedList = config.savedCustomConfigs.toMutableList()
-                        newSavedList.remove(savedConfig)
-                        onSave(config.copy(savedCustomConfigs = newSavedList))
-                    }) {
-                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error)
+            SettingsGroupCard {
+                Text(
+                    stringResource(R.string.settings_saved_custom_configs),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = primaryColor
+                )
+                config.savedCustomConfigs.forEachIndexed { idx, savedConfig ->
+                    if (idx > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable(role = Role.Button) {
+                                customBaseUrl = savedConfig.baseUrl
+                                customApiKey = savedConfig.apiKey
+                                customModel = savedConfig.model
+                            }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = savedConfig.model.ifBlank { stringResource(R.string.settings_unknown_model) },
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = savedConfig.baseUrl,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        IconButton(onClick = {
+                            val newSavedList = config.savedCustomConfigs.toMutableList()
+                            newSavedList.remove(savedConfig)
+                            onSave(config.copy(savedCustomConfigs = newSavedList))
+                        }) {
+                            Icon(
+                                Icons.Filled.Delete,
+                                contentDescription = stringResource(R.string.action_delete),
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
                     }
                 }
-                HorizontalDivider()
             }
-            Spacer(Modifier.height(16.dp))
         }
 
-        OutlinedTextField(value = customBaseUrl, onValueChange = { customBaseUrl = it }, label = { Text(stringResource(R.string.settings_custom_base_url_label)) }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("https://api.openai.com/v1") })
-        Spacer(Modifier.height(16.dp))
-        OutlinedTextField(value = customApiKey, onValueChange = { customApiKey = it }, label = { Text(stringResource(R.string.settings_custom_api_key_label)) }, modifier = Modifier.fillMaxWidth(), visualTransformation = if (isKeyVisible) VisualTransformation.None else PasswordVisualTransformation(), trailingIcon = { IconButton(onClick = { isKeyVisible = !isKeyVisible }) { Icon(if (isKeyVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff, null) } })
-        Spacer(Modifier.height(16.dp))
-        OutlinedTextField(value = customModel, onValueChange = { customModel = it }, label = { Text(stringResource(R.string.settings_custom_model_label)) }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("gpt-3.5-turbo") })
+        SettingsGroupCard {
+            OutlinedTextField(
+                value = customBaseUrl,
+                onValueChange = { customBaseUrl = it },
+                label = { Text(stringResource(R.string.settings_custom_base_url_label)) },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("https://api.openai.com/v1") }
+            )
+            OutlinedTextField(
+                value = customApiKey,
+                onValueChange = { customApiKey = it },
+                label = { Text(stringResource(R.string.settings_custom_api_key_label)) },
+                modifier = Modifier.fillMaxWidth(),
+                visualTransformation = if (isKeyVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { isKeyVisible = !isKeyVisible }) {
+                        Icon(if (isKeyVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff, null)
+                    }
+                }
+            )
+            OutlinedTextField(
+                value = customModel,
+                onValueChange = { customModel = it },
+                label = { Text(stringResource(R.string.settings_custom_model_label)) },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("gpt-3.5-turbo") }
+            )
+        }
     } else if (selectedProvider == "local") {
-        // Local LLM Saved Models List
         if (config.savedLocalModels.isNotEmpty()) {
-            Text(stringResource(R.string.settings_saved_local_models), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = primaryColor)
-            Spacer(Modifier.height(8.dp))
-            config.savedLocalModels.forEach { savedPath ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .clickable {
-                             // Update the config with selected model
-                             onSave(config.copy(localLlmConfig = config.localLlmConfig.copy(modelPath = savedPath)))
-                             Toast.makeText(
-                                 context,
-                                 context.getString(R.string.settings_toast_model_selected, getFileName(context, savedPath)),
-                                 Toast.LENGTH_SHORT
-                             ).show()
-                        },
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    val isCurrent = config.localLlmConfig.modelPath == savedPath
-                    Column(modifier = Modifier.weight(1f)) {
+            SettingsGroupCard {
+                Text(
+                    stringResource(R.string.settings_saved_local_models),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = primaryColor
+                )
+                config.savedLocalModels.forEachIndexed { idx, savedPath ->
+                    if (idx > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable(role = Role.Button) {
+                                onSave(config.copy(localLlmConfig = config.localLlmConfig.copy(modelPath = savedPath)))
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.settings_toast_model_selected, getFileName(context, savedPath)),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        val isCurrent = config.localLlmConfig.modelPath == savedPath
                         Text(
                             text = getFileName(context, savedPath),
-                            fontWeight = if (isCurrent) FontWeight.ExtraBold else FontWeight.Bold,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                             color = if (isCurrent) primaryColor else MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
-                    }
-                    IconButton(onClick = {
-                        val newSavedList = config.savedLocalModels.toMutableList()
-                        newSavedList.remove(savedPath)
-                        onSave(config.copy(savedLocalModels = newSavedList))
-                    }) {
-                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error)
+                        IconButton(onClick = {
+                            val newSavedList = config.savedLocalModels.toMutableList()
+                            newSavedList.remove(savedPath)
+                            onSave(config.copy(savedLocalModels = newSavedList))
+                        }) {
+                            Icon(
+                                Icons.Filled.Delete,
+                                contentDescription = stringResource(R.string.action_delete),
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
                     }
                 }
-                HorizontalDivider()
             }
-            Spacer(Modifier.height(16.dp))
         }
-        
-        Text(stringResource(R.string.settings_local_tab_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+        Text(
+            stringResource(R.string.settings_local_tab_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 
-    Spacer(Modifier.height(24.dp))
-    
     Button(
-        onClick = { 
+        enabled = !isVerifying,
+        onClick = {
             val newCustomConfig = CustomApiConfig(
                 baseUrl = customBaseUrl.trim(),
                 apiKey = customApiKey.trim(),
@@ -728,17 +978,17 @@ fun AiProviderSettingsTab(config: AppConfig, client: OkHttpClient, onSave: (AppC
 
             val updatedSavedCustom = config.savedCustomConfigs.toMutableList()
             if (selectedProvider == "custom" && customBaseUrl.isNotBlank() && customModel.isNotBlank()) {
-                 if (updatedSavedCustom.none { it == newCustomConfig }) updatedSavedCustom.add(newCustomConfig)
+                if (updatedSavedCustom.none { it == newCustomConfig }) updatedSavedCustom.add(newCustomConfig)
             }
 
             val updatedSavedGemini = config.savedGeminiConfigs.toMutableList()
             if (selectedProvider == "gemini" && geminiKey.isNotBlank()) {
-                 if (updatedSavedGemini.none { it == newGeminiConfig }) updatedSavedGemini.add(newGeminiConfig)
+                if (updatedSavedGemini.none { it == newGeminiConfig }) updatedSavedGemini.add(newGeminiConfig)
             }
 
             val updatedSavedCloudflare = config.savedCloudflareConfigs.toMutableList()
             if (selectedProvider == "cloudflare" && cfApiToken.isNotBlank()) {
-                 if (updatedSavedCloudflare.none { it == newCloudflareConfig }) updatedSavedCloudflare.add(newCloudflareConfig)
+                if (updatedSavedCloudflare.none { it == newCloudflareConfig }) updatedSavedCloudflare.add(newCloudflareConfig)
             }
 
             val updatedSavedLocal = config.savedLocalModels.toMutableList()
@@ -754,14 +1004,13 @@ fun AiProviderSettingsTab(config: AppConfig, client: OkHttpClient, onSave: (AppC
                 model = geminiModel.trim(),
                 cloudflareConfig = newCloudflareConfig,
                 customApiConfig = newCustomConfig,
-                localLlmConfig = config.localLlmConfig, // This is updated via the sliders in LocalLlmSetup
+                localLlmConfig = config.localLlmConfig,
                 savedCustomConfigs = updatedSavedCustom,
                 savedGeminiConfigs = updatedSavedGemini,
                 savedCloudflareConfigs = updatedSavedCloudflare,
                 savedLocalModels = updatedSavedLocal
             )
-            
-            // Auto-enable logic
+
             val hasValidKey = when (selectedProvider) {
                 "gemini" -> geminiKey.isNotBlank()
                 "cloudflare" -> cfApiToken.isNotBlank()
@@ -769,33 +1018,69 @@ fun AiProviderSettingsTab(config: AppConfig, client: OkHttpClient, onSave: (AppC
                 "local" -> config.localLlmConfig.modelPath.isNotBlank()
                 else -> false
             }
-            
+
             if (!config.isAppEnabled && hasValidKey) {
-                 newConfig = newConfig.copy(isAppEnabled = true)
+                newConfig = newConfig.copy(isAppEnabled = true)
             }
-            
+
             onSave(newConfig)
             Toast.makeText(context, context.getString(R.string.settings_toast_config_saved), Toast.LENGTH_SHORT).show()
-            
+
             when (selectedProvider) {
                 "gemini" -> if (geminiKey.isNotBlank()) verifyGemini(geminiKey.trim())
                 "cloudflare" -> if (cfApiToken.isNotBlank()) verifyCloudflare(cfAccountId.trim(), cfApiToken.trim(), cfModel.trim())
                 "custom" -> if (customBaseUrl.isNotBlank()) verifyCustomApi(customBaseUrl.trim(), customApiKey.trim(), customModel.trim())
             }
-        }, 
-        modifier = Modifier.fillMaxWidth().height(50.dp), 
-        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-    ) { 
-        Text(stringResource(R.string.settings_test_and_save)) 
-    } 
-    
-    Spacer(Modifier.height(32.dp))
-    
-    when (selectedProvider) {
-        "gemini" -> GeminiHelp(primaryColor, context)
-        "cloudflare" -> CloudflareHelp(primaryColor, context)
-        "custom" -> CustomApiHelp(primaryColor, context)
-        "local" -> LocalLlmHelp(primaryColor, context)
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+    ) {
+        if (isVerifying) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                strokeWidth = 2.dp,
+                color = MaterialTheme.colorScheme.onPrimary
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.settings_verifying))
+        } else {
+            Text(stringResource(R.string.settings_test_and_save))
+        }
+    }
+
+    verificationResult?.let { (ok, msg) ->
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+            colors = CardDefaults.cardColors(
+                containerColor = if (ok) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.errorContainer
+                }
+            )
+        ) {
+            Text(
+                text = msg,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (ok) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onErrorContainer
+                },
+                modifier = Modifier.padding(14.dp)
+            )
+        }
+    }
+
+    SettingsGroupCard {
+        when (selectedProvider) {
+            "gemini" -> GeminiHelp(primaryColor)
+            "cloudflare" -> CloudflareHelp(primaryColor)
+            "custom" -> CustomApiHelp()
+            "local" -> LocalLlmHelp(primaryColor)
+        }
     }
 }
 
@@ -803,10 +1088,10 @@ fun AiProviderSettingsTab(config: AppConfig, client: OkHttpClient, onSave: (AppC
 fun LocalLlmSetup(config: AppConfig, onSave: (AppConfig) -> Unit) {
     val context = LocalContext.current
     var modelPath by remember { mutableStateOf(config.localLlmConfig.modelPath) }
-    var temperature by remember { mutableStateOf(config.localLlmConfig.temperature) }
-    var topP by remember { mutableStateOf(config.localLlmConfig.topP) }
-    var maxTokens by remember { mutableStateOf(config.localLlmConfig.maxTokens.toFloat()) }
-    var threads by remember { mutableStateOf(config.localLlmConfig.numThreads.toFloat()) }
+    var temperature by remember { mutableFloatStateOf(config.localLlmConfig.temperature) }
+    var topP by remember { mutableFloatStateOf(config.localLlmConfig.topP) }
+    var maxTokens by remember { mutableFloatStateOf(config.localLlmConfig.maxTokens.toFloat()) }
+    var threads by remember { mutableFloatStateOf(config.localLlmConfig.numThreads.toFloat()) }
     var useGpu by remember { mutableStateOf(config.localLlmConfig.useGpu) }
     var disableReasoning by remember { mutableStateOf(config.localLlmConfig.disableReasoning) }
 
@@ -854,78 +1139,85 @@ fun LocalLlmSetup(config: AppConfig, onSave: (AppConfig) -> Unit) {
         }
     }
 
-    Text(stringResource(R.string.settings_local_model_section), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.primary)
-    Spacer(Modifier.height(8.dp))
-    
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-        shape = MaterialTheme.shapes.medium
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Icon(Icons.Default.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.settings_selected_model_label), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        text = getFileName(context, modelPath),
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 16.sp,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
-            
-            if (cachedSize > 0L) {
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text(stringResource(R.string.settings_internal_cache_label), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
-                    Text(formatFileSize(cachedSize), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                }
-            }
-            
-            Spacer(Modifier.height(16.dp))
-            
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                Button(
-                    onClick = { launcher.launch(arrayOf("*/*")) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.small
-                ) {
-                    Icon(Icons.Default.FolderOpen, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (modelPath.isBlank()) stringResource(R.string.settings_select_model) else stringResource(R.string.settings_change_model))
-                }
+    SettingsSectionTitle(stringResource(R.string.settings_local_model_section))
 
-                if (modelPath.isNotBlank() || cachedSize > 0L) {
-                    OutlinedButton(
-                        onClick = { clearLocalModelStorage() },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.small,
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f))
-                    ) {
-                        Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.settings_clear_storage_desc), modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.settings_clear_model_cache))
-                    }
+    SettingsGroupCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.settings_selected_model_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = getFileName(context, modelPath),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+
+        if (cachedSize > 0L) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.settings_internal_cache_label),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    formatFileSize(cachedSize),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = { launcher.launch(arrayOf("*/*")) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.small
+            ) {
+                Icon(Icons.Default.FolderOpen, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (modelPath.isBlank()) stringResource(R.string.settings_select_model)
+                    else stringResource(R.string.settings_change_model)
+                )
+            }
+
+            if (modelPath.isNotBlank() || cachedSize > 0L) {
+                OutlinedButton(
+                    onClick = { clearLocalModelStorage() },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.small,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = stringResource(R.string.settings_clear_storage_desc),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.settings_clear_model_cache))
                 }
             }
         }
     }
 
-    Spacer(Modifier.height(12.dp))
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f)
+            containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f)
         ),
         shape = MaterialTheme.shapes.medium
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Icon(
                 Icons.Default.Warning,
@@ -933,194 +1225,209 @@ fun LocalLlmSetup(config: AppConfig, onSave: (AppConfig) -> Unit) {
                 tint = MaterialTheme.colorScheme.onTertiaryContainer,
                 modifier = Modifier.size(18.dp)
             )
-            Spacer(Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    stringResource(R.string.settings_small_model_warning),
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f),
-                    lineHeight = 14.sp
-                )
-            }
-        }
-    }
-
-    Spacer(Modifier.height(24.dp))
-
-    Row(
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.settings_gpu_title), fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Text(
-                stringResource(R.string.settings_gpu_desc), 
-                fontSize = 11.sp, 
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                stringResource(R.string.settings_small_model_warning),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onTertiaryContainer
             )
         }
-        Switch(
-            checked = useGpu,
-            onCheckedChange = { 
-                useGpu = it
-                onSave(config.copy(localLlmConfig = config.localLlmConfig.copy(useGpu = it)))
-            }
-        )
     }
 
-    Spacer(Modifier.height(16.dp))
-
-    // --- Reasoning Model Detection ---
     val looksLikeReasoningModel = isReasoningModel(modelPath)
     if (looksLikeReasoningModel) {
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+                containerColor = MaterialTheme.colorScheme.secondaryContainer
             ),
             shape = MaterialTheme.shapes.medium
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text("🧠", fontSize = 18.sp)
-                Spacer(Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        stringResource(R.string.settings_reasoning_detected_title),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                    Text(
-                        stringResource(R.string.settings_reasoning_detected_desc),
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
-                        lineHeight = 14.sp
-                    )
-                }
+                Text(
+                    stringResource(R.string.settings_reasoning_detected_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+                Text(
+                    stringResource(R.string.settings_reasoning_detected_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                )
             }
         }
-        Spacer(Modifier.height(12.dp))
     }
 
-    // --- Disable Reasoning Toggle ---
-    Row(
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.settings_disable_reasoning_title), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Text(
-                if (looksLikeReasoningModel)
-                    stringResource(R.string.settings_disable_reasoning_desc_active)
-                else
-                    stringResource(R.string.settings_disable_reasoning_desc_default),
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                lineHeight = 14.sp
-            )
-        }
-        Switch(
+    SettingsGroupCard {
+        SettingsSwitchRow(
+            title = stringResource(R.string.settings_gpu_title),
+            description = stringResource(R.string.settings_gpu_desc),
+            checked = useGpu,
+            onCheckedChange = {
+                useGpu = it
+                onSave(config.copy(localLlmConfig = config.localLlmConfig.copy(useGpu = it)))
+            }
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        SettingsSwitchRow(
+            title = stringResource(R.string.settings_disable_reasoning_title),
+            description = if (looksLikeReasoningModel) {
+                stringResource(R.string.settings_disable_reasoning_desc_active)
+            } else {
+                stringResource(R.string.settings_disable_reasoning_desc_default)
+            },
             checked = disableReasoning,
             onCheckedChange = {
                 disableReasoning = it
                 onSave(config.copy(localLlmConfig = config.localLlmConfig.copy(disableReasoning = it)))
             }
         )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Column {
+            Text(stringResource(R.string.settings_temperature_label, temperature), style = MaterialTheme.typography.bodyMedium)
+            Slider(
+                value = temperature,
+                onValueChange = {
+                    temperature = it
+                    onSave(config.copy(localLlmConfig = config.localLlmConfig.copy(temperature = it)))
+                },
+                valueRange = 0f..2f
+            )
+        }
+        Column {
+            Text(stringResource(R.string.settings_top_p_label, topP), style = MaterialTheme.typography.bodyMedium)
+            Slider(
+                value = topP,
+                onValueChange = {
+                    topP = it
+                    onSave(config.copy(localLlmConfig = config.localLlmConfig.copy(topP = it)))
+                },
+                valueRange = 0f..1f
+            )
+        }
+        Column {
+            Text(stringResource(R.string.settings_max_tokens_label, maxTokens.toInt()), style = MaterialTheme.typography.bodyMedium)
+            Slider(
+                value = maxTokens,
+                onValueChange = {
+                    maxTokens = it
+                    onSave(config.copy(localLlmConfig = config.localLlmConfig.copy(maxTokens = it.toInt())))
+                },
+                valueRange = 64f..2048f,
+                steps = 31
+            )
+        }
+        Column {
+            Text(stringResource(R.string.settings_threads_label, threads.toInt()), style = MaterialTheme.typography.bodyMedium)
+            Slider(
+                value = threads,
+                onValueChange = {
+                    threads = it
+                    onSave(config.copy(localLlmConfig = config.localLlmConfig.copy(numThreads = it.toInt())))
+                },
+                valueRange = 1f..8f,
+                steps = 7
+            )
+        }
     }
-
-    Spacer(Modifier.height(16.dp))
-    
-    Text(stringResource(R.string.settings_temperature_label, temperature), fontSize = 14.sp)
-    Slider(value = temperature, onValueChange = { 
-        temperature = it
-        onSave(config.copy(localLlmConfig = config.localLlmConfig.copy(temperature = it)))
-    }, valueRange = 0f..2f)
-
-    Spacer(Modifier.height(8.dp))
-
-    Text(stringResource(R.string.settings_top_p_label, topP), fontSize = 14.sp)
-    Slider(value = topP, onValueChange = { 
-        topP = it
-        onSave(config.copy(localLlmConfig = config.localLlmConfig.copy(topP = it)))
-    }, valueRange = 0f..1f)
-
-    Spacer(Modifier.height(8.dp))
-
-    Text(stringResource(R.string.settings_max_tokens_label, maxTokens.toInt()), fontSize = 14.sp)
-    Slider(value = maxTokens, onValueChange = { 
-        maxTokens = it
-        onSave(config.copy(localLlmConfig = config.localLlmConfig.copy(maxTokens = it.toInt())))
-    }, valueRange = 64f..2048f, steps = 31)
-
-    Spacer(Modifier.height(8.dp))
-
-    Text(stringResource(R.string.settings_threads_label, threads.toInt()), fontSize = 14.sp)
-    Slider(value = threads, onValueChange = { 
-        threads = it
-        onSave(config.copy(localLlmConfig = config.localLlmConfig.copy(numThreads = it.toInt())))
-    }, valueRange = 1f..8f, steps = 7)
 }
 
 @Composable
-fun LocalLlmHelp(primaryColor: Color, context: android.content.Context) {
-    Text(stringResource(R.string.settings_help_local_title), fontWeight = FontWeight.Bold, fontSize = 18.sp)
-    Spacer(Modifier.height(16.dp))
-    Text(stringResource(R.string.settings_help_local_subtitle), fontSize = 14.sp)
-    Spacer(Modifier.height(8.dp))
-    Text(stringResource(R.string.settings_help_local_step1), fontSize = 14.sp)
-    Text(stringResource(R.string.settings_help_local_step2), fontSize = 14.sp)
-    Text(stringResource(R.string.settings_help_local_step3), fontSize = 14.sp)
-    Text(stringResource(R.string.settings_help_local_step4), fontSize = 14.sp)
-    Spacer(Modifier.height(8.dp))
-    Text(stringResource(R.string.settings_help_local_warning), fontSize = 14.sp, color = MaterialTheme.colorScheme.error)
-}
-
-@Composable
-fun GeminiHelp(primaryColor: Color, context: android.content.Context) {
-    Text(stringResource(R.string.settings_help_gemini_title), fontWeight = FontWeight.Bold, fontSize = 18.sp); Spacer(Modifier.height(16.dp))
-    val step1Prefix = stringResource(R.string.settings_help_gemini_step1_prefix)
-    val linkText = stringResource(R.string.settings_help_gemini_link_text)
-    val restSteps = stringResource(R.string.settings_help_gemini_rest)
-    val annotatedString = buildAnnotatedString {
-        append(step1Prefix)
-        pushStringAnnotation(tag = "URL", annotation = "https://aistudio.google.com/")
-        withStyle(style = SpanStyle(color = primaryColor, fontWeight = FontWeight.Bold)) { append(linkText) }
-        pop()
-        append(restSteps)
+fun LocalLlmHelp(primaryColor: Color) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.settings_help_local_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.settings_help_local_subtitle), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.settings_help_local_step1), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.settings_help_local_step2), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.settings_help_local_step3), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.settings_help_local_step4), style = MaterialTheme.typography.bodySmall)
+        Text(
+            stringResource(R.string.settings_help_local_warning),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error
+        )
     }
-    ClickableText(text = annotatedString, style = LocalTextStyle.current.copy(fontSize = 14.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurface), onClick = { offset -> annotatedString.getStringAnnotations(tag = "URL", start = offset, end = offset).firstOrNull()?.let { annotation -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(annotation.item))) } })
 }
 
 @Composable
-fun CloudflareHelp(primaryColor: Color, context: android.content.Context) {
-    Text(stringResource(R.string.settings_help_cf_title), fontWeight = FontWeight.Bold, fontSize = 18.sp); Spacer(Modifier.height(16.dp))
-    val step1Prefix = stringResource(R.string.settings_help_cf_step1_prefix)
-    val linkText = stringResource(R.string.settings_help_cf_link_text)
-    val restSteps = stringResource(R.string.settings_help_cf_rest)
-    val annotatedString = buildAnnotatedString {
-        append(step1Prefix)
-        pushStringAnnotation(tag = "URL", annotation = "https://dash.cloudflare.com/?to=/:account/ai/workers-ai")
-        withStyle(style = SpanStyle(color = primaryColor, fontWeight = FontWeight.Bold)) { append(linkText) }
-        pop()
-        append(restSteps)
+fun GeminiHelp(primaryColor: Color) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.settings_help_gemini_title), style = MaterialTheme.typography.titleMedium)
+        val step1Prefix = stringResource(R.string.settings_help_gemini_step1_prefix)
+        val linkText = stringResource(R.string.settings_help_gemini_link_text)
+        val restSteps = stringResource(R.string.settings_help_gemini_rest)
+        val annotatedString = buildAnnotatedString {
+            append(step1Prefix)
+            if (!step1Prefix.endsWith(" ")) append(" ")
+            withLink(
+                LinkAnnotation.Url(
+                    url = "https://aistudio.google.com/",
+                    styles = TextLinkStyles(
+                        style = SpanStyle(
+                            color = primaryColor,
+                            fontWeight = FontWeight.Bold,
+                            textDecoration = TextDecoration.Underline
+                        )
+                    )
+                )
+            ) {
+                append(linkText)
+            }
+            append(restSteps)
+        }
+        Text(
+            text = annotatedString,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
-    ClickableText(text = annotatedString, style = LocalTextStyle.current.copy(fontSize = 14.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurface), onClick = { offset -> annotatedString.getStringAnnotations(tag = "URL", start = offset, end = offset).firstOrNull()?.let { annotation -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(annotation.item))) } })
 }
 
 @Composable
-fun CustomApiHelp(primaryColor: Color, context: android.content.Context) {
-    Text(stringResource(R.string.settings_help_custom_title), fontWeight = FontWeight.Bold, fontSize = 18.sp)
-    Spacer(Modifier.height(16.dp))
-    Text(stringResource(R.string.settings_help_custom_subtitle), fontSize = 14.sp)
-    Spacer(Modifier.height(8.dp))
-    Text(stringResource(R.string.settings_help_custom_step1), fontSize = 14.sp)
-    Text(stringResource(R.string.settings_help_custom_step2), fontSize = 14.sp)
-    Text(stringResource(R.string.settings_help_custom_step3), fontSize = 14.sp)
+fun CloudflareHelp(primaryColor: Color) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.settings_help_cf_title), style = MaterialTheme.typography.titleMedium)
+        val step1Prefix = stringResource(R.string.settings_help_cf_step1_prefix)
+        val linkText = stringResource(R.string.settings_help_cf_link_text)
+        val restSteps = stringResource(R.string.settings_help_cf_rest)
+        val annotatedString = buildAnnotatedString {
+            append(step1Prefix)
+            if (!step1Prefix.endsWith(" ")) append(" ")
+            withLink(
+                LinkAnnotation.Url(
+                    url = "https://dash.cloudflare.com/?to=/:account/ai/workers-ai",
+                    styles = TextLinkStyles(
+                        style = SpanStyle(
+                            color = primaryColor,
+                            fontWeight = FontWeight.Bold,
+                            textDecoration = TextDecoration.Underline
+                        )
+                    )
+                )
+            ) {
+                append(linkText)
+            }
+            append(restSteps)
+        }
+        Text(
+            text = annotatedString,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+@Composable
+fun CustomApiHelp() {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.settings_help_custom_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.settings_help_custom_subtitle), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.settings_help_custom_step1), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.settings_help_custom_step2), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.settings_help_custom_step3), style = MaterialTheme.typography.bodySmall)
+    }
 }
 
 private fun getFileName(context: android.content.Context, uriOrPath: String): String {
@@ -1131,7 +1438,7 @@ private fun getFileName(context: android.content.Context, uriOrPath: String): St
     return try {
         val uri = Uri.parse(uriOrPath)
         var name: String? = null
-        
+
         context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
             if (cursor.moveToFirst()) {
                 val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)

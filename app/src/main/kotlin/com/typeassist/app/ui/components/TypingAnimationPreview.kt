@@ -1,22 +1,36 @@
 package com.typeassist.app.ui.components
 
-import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.typeassist.app.R
 import kotlinx.coroutines.delay
 
@@ -27,107 +41,113 @@ fun TypingAnimationPreview() {
         Pair(stringResource(R.string.preview_grammar_query), stringResource(R.string.preview_grammar_answer)),
         Pair(stringResource(R.string.preview_translate_query), stringResource(R.string.preview_translate_answer))
     )
-    
-    var currentScenarioIndex by remember { mutableStateOf(0) }
-    var displayedText by remember { mutableStateOf("") }
+    val reducedMotion = rememberReducedMotion()
+
+    var currentScenarioIndex by remember { mutableIntStateOf(0) }
+    var displayedText by remember(reducedMotion, scenarios) {
+        mutableStateOf(if (reducedMotion) "${scenarios[0].first}  →  ${scenarios[0].second}" else "")
+    }
     var isThinking by remember { mutableStateOf(false) }
-    var cursorVisible by remember { mutableStateOf(true) }
+    var cursorVisible by remember { mutableStateOf(!reducedMotion) }
 
-    // Cursor Blinking
-    LaunchedEffect(Unit) {
-        while (true) {
-            cursorVisible = !cursorVisible
-            delay(500)
-        }
-    }
-
-    // Typing Loop
-    LaunchedEffect(Unit) {
-        while (true) {
-            val (query, answer) = scenarios[currentScenarioIndex]
-
-            // 1. Reset
-            displayedText = ""
-            isThinking = false
-            delay(1000)
-
-            // 2. Type Query
-            for (i in 1..query.length) {
-                displayedText = query.take(i)
-                delay(80) // Typing speed
+    if (!reducedMotion) {
+        LaunchedEffect(Unit) {
+            while (true) {
+                cursorVisible = !cursorVisible
+                delay(500)
             }
-            delay(500)
+        }
 
-            // 3. Thinking (Trigger activated)
-            isThinking = true
-            delay(1500) // Simulated network delay
+        LaunchedEffect(Unit) {
+            while (true) {
+                val (query, answer) = scenarios[currentScenarioIndex]
 
-            // 4. Show Answer
-            isThinking = false
-            displayedText = answer
-            delay(3000) // Hold result
+                displayedText = ""
+                isThinking = false
+                delay(900)
 
-            // 5. Next Scenario
-            currentScenarioIndex = (currentScenarioIndex + 1) % scenarios.size
+                for (i in 1..query.length) {
+                    displayedText = query.take(i)
+                    delay(70)
+                }
+                delay(450)
+
+                isThinking = true
+                delay(1400)
+
+                isThinking = false
+                displayedText = answer
+                delay(2800)
+
+                currentScenarioIndex = (currentScenarioIndex + 1) % scenarios.size
+            }
         }
     }
 
-    // UI Representation
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        elevation = CardDefaults.cardElevation(1.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(140.dp)
-                .padding(16.dp),
-            contentAlignment = Alignment.CenterStart
+                .defaultMinSize(minHeight = 136.dp)
+                .padding(18.dp)
         ) {
-            if (isThinking) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(bottom = 22.dp)
+            ) {
+                if (isThinking) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = stringResource(R.string.preview_ai_thinking),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                } else {
                     Text(
-                        text = stringResource(R.string.preview_ai_thinking),
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
+                        text = buildAnnotatedString {
+                            append(displayedText)
+                            if (cursorVisible && !reducedMotion) {
+                                withStyle(
+                                    SpanStyle(
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                ) {
+                                    append("|")
+                                }
+                            }
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
-            } else {
-                Text(
-                    buildAnnotatedString {
-                        append(displayedText)
-                        if (cursorVisible) {
-                            withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) {
-                                append("|")
-                            }
-                        }
-                    },
-                    fontSize = 18.sp,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
             }
 
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
-                Box(
-                    modifier = Modifier
-                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f), RoundedCornerShape(10.dp))
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.preview_live_badge),
-                        fontSize = 10.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .clip(MaterialTheme.shapes.extraSmall)
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.8f))
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.preview_live_badge),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

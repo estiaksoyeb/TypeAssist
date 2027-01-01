@@ -1412,4 +1412,78 @@
     <string name="voice_show_on_keyboard_title">Show When Keyboard Is Open</string>
     <!-- Options tab toggle subtitle explaining on-screen keyboard pill trigger behavior. -->
     <string name="voice_show_on_keyboard_desc">Appear whenever the on-screen keyboard is visible</string>
+
+    <!-- Material 3 Expressive UI status badges, empty states, and labels -->
+    <!-- Banner title on Home screen when Android Accessibility Service is not yet enabled. -->
+    <string name="home_accessibility_needed_title">Accessibility permission needed</string>
+    <!-- Banner description on Home screen explaining why Accessibility permission is required. -->
+    <string name="home_accessibility_needed_desc">Enable TypeAssist in Accessibility settings to detect triggers and voice commands.</string>
+    <!-- Action button on Home screen permission banner opening Accessibility settings. -->
+    <string name="home_action_enable_service">Enable</string>
+    <!-- Status chip label on Permissions screen when a permission is granted. -->
+    <string name="permissions_status_granted">Granted</string>
+    <!-- Status chip label on Permissions screen when a required permission is missing. -->
+    <string name="permissions_status_required">Required</string>
+    <!-- Status chip label on Permissions screen when an optional or recommended permission is missing. -->
+    <string name="permissions_status_optional">Optional</string>
+    <!-- Empty state title on Commands screen when the current tab has no items. -->
+    <string name="commands_empty_title">No commands yet</string>
+    <!-- Empty state description for Standard Triggers tab on Commands screen. -->
+    <string name="commands_empty_standard_desc">Create a suffix trigger like @ or .ta, or browse ready-made templates in the gallery.</string>
+    <!-- Empty state description for Inline Commands tab on Commands screen. -->
+    <string name="commands_empty_inline_desc">Create an inline command like (.ta:%), or browse ready-made templates in the gallery.</string>
+    <!-- Primary action button in Commands empty state opening the template gallery. -->
+    <string name="commands_browse_gallery">Browse Gallery</string>
+    <!-- Extended FAB label on Commands screen to create a new command. -->
+    <string name="commands_add_fab">New Command</string>
+    <!-- Badge on Command Library cards when the template trigger is already installed. -->
+    <string name="library_added_badge">Added</string>
+    <!-- Empty state title on Snippets screen when no snippets exist. -->
+    <string name="snippets_empty_title">No snippets yet</string>
+    <!-- Empty state description on Snippets screen when no snippets exist. -->
+    <string name="snippets_empty_desc">Save emails, addresses, or reusable templates for instant expansion anywhere.</string>
+    <!-- Empty state title on Snippets screen when search yields no matches. -->
+    <string name="snippets_search_empty_title">No matching snippets</string>
+    <!-- Empty state description on Snippets screen when search yields no matches. -->
+    <string name="snippets_search_empty_desc">Try a different trigger name or phrase.</string>
+    <!-- Extended FAB label on Snippets screen to create a new snippet. -->
+    <string name="snippets_add_fab">New Snippet</string>
+    <!-- Empty state description on History screen explaining when entries appear. -->
+    <string name="history_empty_desc">AI outputs and voice transcriptions you trigger will appear here while history is enabled.</string>
+    <!-- Confirmation dialog title before clearing saved transformation history. -->
+    <string name="history_clear_confirm_title">Clear history?</string>
+    <!-- Confirmation dialog body before clearing saved transformation history. -->
+    <string name="history_clear_confirm_message">This removes all saved transformation history entries and cannot be undone.</string>
+    <!-- Short segmented label for Google Gemini provider in Settings. -->
+    <string name="settings_provider_gemini">Gemini</string>
+    <!-- Short segmented label for Cloudflare Workers AI provider in Settings. -->
+    <string name="settings_provider_cloudflare">Cloudflare</string>
+    <!-- Short segmented label for OpenAI-compatible Custom API provider in Settings. -->
+    <string name="settings_provider_custom">Custom API</string>
+    <!-- Inline verification status shown while testing an AI provider connection. -->
+    <string name="settings_verifying">Verifying…</string>
+    <!-- Clear button label on Test Lab screen. -->
+    <string name="test_lab_clear">Clear</string>
+    <!-- Grid tile title on Home screen opening the User Guide. -->
+    <string name="home_menu_guide">Guide</string>
+    <!-- Compact count subtitle shown on Commands and Snippets tiles on Home screen. -->
+    <string name="home_count_saved">%1$d saved</string>
+    <!-- Compact status chip on Home hero card showing the active AI provider. -->
+    <string name="home_provider_active">AI: %1$s</string>
+    <!-- Compact status chip on Home hero card when the selected AI provider still needs credentials. -->
+    <string name="home_provider_setup_needed">AI: Setup needed</string>
+    <!-- Compact status chip on Home hero card when Accessibility permission is granted. -->
+    <string name="home_accessibility_ok">Accessibility ready</string>
+    <!-- Compact footer button opening the troubleshooting dialog. -->
+    <string name="home_footer_troubleshoot">Troubleshoot</string>
+    <!-- Compact footer button opening the About & Support bottom sheet. -->
+    <string name="home_footer_about_support">About &amp; Support</string>
+    <!-- Compact subtitle on the History tile on Home screen. -->
+    <string name="home_history_desc">Saved outputs</string>
+    <!-- Compact subtitle on the Test Lab tile on Home screen. -->
+    <string name="home_test_lab_desc">Try triggers</string>
+    <!-- Compact subtitle on the Backup tile on Home screen. -->
+    <string name="home_backup_desc">Export &amp; JSON</string>
+    <!-- Compact subtitle on the Guide tile on Home screen. -->
+    <string name="home_guide_desc">Syntax &amp; tips</string>
 </resources>
