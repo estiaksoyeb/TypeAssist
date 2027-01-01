@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -23,6 +24,8 @@ import com.typeassist.app.api.GeminiApiClient
 import com.typeassist.app.api.LocalLlmClient
 import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.HistoryManager
+import com.typeassist.app.utils.SnippetMacroEngine
+import com.typeassist.app.voice.AccessibilityNodeTextReader
 import com.typeassist.app.voice.VoiceAccessibilityBridge
 import okhttp3.*
 import java.util.regex.Matcher
@@ -184,12 +187,112 @@ class MyAccessibilityService : AccessibilityService() {
         drawable.draw(canvas)
         bitmap
     }.getOrNull()
-
     private fun suppressEventsFor(durationMs: Long) {
         val until = System.currentTimeMillis() + durationMs
         if (until > suppressEventsUntilMs) {
             suppressEventsUntilMs = until
         }
+    }
+    private fun tryReadClipboardDirect(): String? {
+        return try {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return null
+            if (!cm.hasPrimaryClip()) return null
+            val clip = cm.primaryClip ?: return null
+            if (clip.itemCount <= 0) return null
+            val coerced = clip.getItemAt(0)?.coerceToText(this)?.toString()
+            if (coerced != null && coerced.isNotEmpty()) coerced else null
+        } catch (e: Exception) {
+            Log.w(TAG, "Direct clipboard read unavailable: ${e.message}")
+            null
+        }
+    }
+
+    private fun setSelection(node: AccessibilityNodeInfo, pos: Int) {
+        try {
+            val len = AccessibilityNodeTextReader.readActualText(node).length
+            val clamped = pos.coerceIn(0, len)
+            val args = Bundle()
+            args.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, clamped)
+            args.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, clamped)
+            node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, args)
+        } catch (e: Exception) {
+            Log.w(TAG, "setSelection failed: ${e.message}")
+        }
+    }
+
+    private fun applySnippetWithMacros(
+        config: AppConfig,
+        inputNode: AccessibilityNodeInfo,
+        currentText: String,
+        prefix: String,
+        rawTemplate: String,
+        suffix: String
+    ) {
+        if (!inputNode.refresh()) {
+            Log.e(TAG, "Could not refresh input node for snippet insertion")
+            return
+        }
+
+        if (!SnippetMacroEngine.containsMacros(rawTemplate)) {
+            suppressEventsFor(400L)
+            pasteText(inputNode, prefix + rawTemplate + suffix)
+            return
+        }
+
+        originalTextCache = currentText
+        lastNode = inputNode
+        undoCacheTimestamp = System.currentTimeMillis()
+        if (config.isHistoryEnabled) HistoryManager.add(originalTextCache)
+
+        val directClip = if (rawTemplate.contains(SnippetMacroEngine.CLIPBOARD_TOKEN)) {
+            tryReadClipboardDirect()
+        } else {
+            null
+        }
+        val plan = SnippetMacroEngine.plan(
+            prefix = prefix,
+            template = rawTemplate,
+            suffix = suffix,
+            directClipboard = directClip,
+            dateFormatPattern = config.dateFormatPattern,
+            timeFormatPattern = config.timeFormatPattern
+        )
+
+        if (!plan.needsActionPaste) {
+            suppressEventsFor(600L)
+            pasteText(inputNode, plan.text)
+            if (plan.hasCursor) {
+                debounceHandler.postDelayed({
+                    if (inputNode.refresh()) {
+                        setSelection(inputNode, plan.cursorIndex)
+                    }
+                }, 50L)
+            }
+            overlayManager.showUndoButton(config)
+            return
+        }
+
+        val baseLen = plan.text.length
+        suppressEventsFor(1200L)
+        pasteText(inputNode, plan.text)
+        debounceHandler.postDelayed({
+            if (!inputNode.refresh()) return@postDelayed
+            setSelection(inputNode, plan.clipInsertIndex)
+            debounceHandler.postDelayed({
+                if (!inputNode.refresh()) return@postDelayed
+                inputNode.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+                if (plan.hasCursor) {
+                    debounceHandler.postDelayed({
+                        if (!inputNode.refresh()) return@postDelayed
+                        val updatedText = AccessibilityNodeTextReader.readActualText(inputNode)
+                        val pastedDelta = (updatedText.length - baseLen).coerceAtLeast(0)
+                        val targetCursor = SnippetMacroEngine.computeFinalCursor(plan, pastedDelta, updatedText.length)
+                        setSelection(inputNode, targetCursor)
+                    }, 120L)
+                }
+            }, 50L)
+        }, 50L)
+        overlayManager.showUndoButton(config)
     }
     private fun isDarkMode(): Boolean {
         return (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
@@ -323,25 +426,18 @@ class MyAccessibilityService : AccessibilityService() {
                                 pendingTriggerRunnable?.let { debounceHandler.removeCallbacks(it) }
                                 overlayManager.showSnippetSelection(s.trigger, variations, isDarkMode()) { selected ->
                                     Log.d(TAG, "Variation selected: '$selected'")
-                                    if (!inputNode.refresh()) {
-                                        Log.e(TAG, "Could not refresh input node for insertion")
-                                        return@showSnippetSelection
-                                    }
                                     val prefix = currentText.substring(0, idx)
                                     val suffix = currentText.substring(idx + fullTrigger.length)
-                                    val newText = prefix + selected + suffix
-                                    pasteText(inputNode, newText)
+                                    applySnippetWithMacros(config, inputNode, currentText, prefix, selected, suffix)
                                 }
                                 return
                             } else if (variations.isNotEmpty() || s.content.isNotEmpty()) {
                                 val replacement = if (variations.isNotEmpty()) variations[0] else s.content
                                 Log.d(TAG, "Single variation match. Scheduling auto-replacement for '${s.trigger}'")
                                 val runnable = Runnable {
-                                    if (!inputNode.refresh()) return@Runnable
                                     val prefix = currentText.substring(0, idx)
                                     val suffix = currentText.substring(idx + fullTrigger.length)
-                                    val newText = prefix + replacement + suffix
-                                    pasteText(inputNode, newText)
+                                    applySnippetWithMacros(config, inputNode, currentText, prefix, replacement, suffix)
                                 }
                                 pendingTriggerRunnable = runnable
                                 debounceHandler.postDelayed(runnable, config.triggerDebounceMs)
