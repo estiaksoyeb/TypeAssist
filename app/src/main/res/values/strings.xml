@@ -1092,12 +1092,10 @@
     <string name="test_lab_presets_heading">Quick Test Triggers:</string>
 
     <!-- Onboarding Welcome & Discovery (Did You Know) screens -->
-    <!-- Greeting prefix above TypeAssist logo on the first onboarding welcome page. -->
-    <string name="welcome_to">Welcome to</string>
-    <!-- Onboarding tagline explaining how TypeAssist triggers work in any app. -->
-    <string name="welcome_tagline">Type anywhere, add a trigger, and let AI handle the rest.</string>
-    <!-- Primary button advancing from the welcome overview to the permissions page. -->
-    <string name="welcome_next">Next</string>
+    <!-- Primary CTA button advancing from the welcome overview to permissions setup. -->
+    <string name="welcome_next">Set up permissions</string>
+    <!-- Concise headline below the TypeAssist title on the welcome screen. -->
+    <string name="welcome_headline">Write faster in any app</string>
     <!-- Title above the feature discovery card pager on Did You Know screen. -->
     <string name="did_you_know_screen_title">Did You Know?</string>
     <!-- Floating button description advancing to the next discovery tip card. -->

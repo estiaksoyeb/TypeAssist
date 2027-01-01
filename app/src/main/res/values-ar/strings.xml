@@ -522,9 +522,8 @@
     <string name="test_lab_active_hint">خدمة إمكانية الوصول نشطة هنا.</string>
     <string name="test_lab_input_label">اكتب أو اضغط على إعداد مسبق...</string>
     <string name="test_lab_presets_heading">اختبار سريع للمشغّلات:</string>
-    <string name="welcome_to">مرحباً بك في</string>
-    <string name="welcome_tagline">اكتب في أي مكان، أضف مشغّلاً، ودع الذكاء الاصطناعي يتولى الباقي.</string>
-    <string name="welcome_next">التالي</string>
+    <string name="welcome_next">إعداد الأذونات</string>
+    <string name="welcome_headline">اكتب أسرع في أي تطبيق</string>
     <string name="did_you_know_screen_title">هل تعلم؟</string>
     <string name="did_you_know_next_desc">التالي</string>
     <string name="did_you_know_done_desc">فهمت</string>
