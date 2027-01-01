@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -24,6 +25,7 @@ import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.HistoryManager
 import com.typeassist.app.voice.VoiceAccessibilityBridge
 import okhttp3.*
+import java.util.regex.Matcher
 import java.util.regex.Pattern
 import android.util.Log
 
@@ -31,6 +33,7 @@ class MyAccessibilityService : AccessibilityService() {
 
     private val TAG = "TypeAssistService"
     @Volatile private var isSnippetSelectionVisible = false
+    @Volatile private var suppressEventsUntilMs: Long = 0L
 
     companion object {
         init {
@@ -129,7 +132,12 @@ class MyAccessibilityService : AccessibilityService() {
                 manager.createNotificationChannel(channel)
             }
 
-            startForeground(101, buildPersistentNotification(cachedMasterEnabled))
+            val notification = buildPersistentNotification(cachedMasterEnabled)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(101, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else {
+                startForeground(101, notification)
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Error starting notification", e)
         }
@@ -177,6 +185,12 @@ class MyAccessibilityService : AccessibilityService() {
         bitmap
     }.getOrNull()
 
+    private fun suppressEventsFor(durationMs: Long) {
+        val until = System.currentTimeMillis() + durationMs
+        if (until > suppressEventsUntilMs) {
+            suppressEventsUntilMs = until
+        }
+    }
     private fun isDarkMode(): Boolean {
         return (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
     }
@@ -206,6 +220,7 @@ class MyAccessibilityService : AccessibilityService() {
         }
 
         if (event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) {
+            if (System.currentTimeMillis() < suppressEventsUntilMs) return
             // Skip processing for internal events with no actual changes
             if (event.addedCount == 0 && event.removedCount == 0) return
 
@@ -420,6 +435,7 @@ class MyAccessibilityService : AccessibilityService() {
                 val undoCommandPattern = config.undoCommandPattern.trim()
                 val timeSinceCache = System.currentTimeMillis() - undoCacheTimestamp
                 if (currentText.endsWith(undoCommandPattern) && originalTextCache.isNotEmpty() && timeSinceCache < 300000) {
+                    suppressEventsFor(1200L)
                     pasteText(inputNode, originalTextCache)
                     return
                 }
@@ -451,7 +467,7 @@ class MyAccessibilityService : AccessibilityService() {
                                 overlayManager.hideLoading()
                                 result.onSuccess { aiText ->
                                     Log.d(TAG, "AI Success: ${aiText.take(50)}...")
-                                    val newText = currentText.replaceFirst(Pattern.quote(fullMatchedString).toRegex(), aiText)
+                                    val newText = currentText.replaceFirst(Pattern.quote(fullMatchedString).toRegex(), Matcher.quoteReplacement(aiText))
                                     processAiResult(config, inputNode, currentText, newText, replaceWhole = true)
                                 }.onFailure {
                                     Log.e(TAG, "AI Failure: ${it.message}")
@@ -561,7 +577,9 @@ class MyAccessibilityService : AccessibilityService() {
             "local" -> localLlmClient
             else -> geminiApiClient
         }
-        provider.generateResponse(prompt, userText, config, callback)
+        provider.generateResponse(prompt, userText, config) { result ->
+            debounceHandler.post { callback(result) }
+        }
     }
 
     private fun findTriggerIndex(text: String, trigger: String, allowAnywhere: Boolean, ignoreWhitespace: Boolean): Int {
@@ -590,6 +608,7 @@ class MyAccessibilityService : AccessibilityService() {
         val hasRestorableText = originalTextCache.isNotEmpty() || allowEmptyUndoCache
         if (lastNode != null && hasRestorableText && timeSinceCache < 300000) {
             if (lastNode!!.refresh()) {
+                suppressEventsFor(1200L)
                 pasteText(lastNode!!, originalTextCache)
                 overlayManager.showToast(getString(R.string.service_toast_undone))
             }
@@ -644,6 +663,7 @@ class MyAccessibilityService : AccessibilityService() {
     }
 
     private fun pasteText(node: AccessibilityNodeInfo, text: String) {
+        suppressEventsFor(350L)
         val arguments = Bundle()
         arguments.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
         node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments)
