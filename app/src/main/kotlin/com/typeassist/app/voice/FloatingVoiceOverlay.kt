@@ -1,20 +1,30 @@
 package com.typeassist.app.voice
 
+import android.animation.ValueAnimator
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import com.typeassist.app.R
+import com.typeassist.app.ui.theme.OverlayColors
 import kotlin.math.abs
 import kotlin.math.hypot
 
@@ -48,20 +58,54 @@ internal class FloatingVoiceOverlay(
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     private var rootView: DraggablePillLayout? = null
+    private var gripView: TextView? = null
     private var dismissTargetView: TextView? = null
     private var dismissTargetHighlighted = false
-    private var primaryBtn: TextView? = null
+    private var primaryBtn: PillButtonView? = null
     private var spacerView: View? = null
-    private var secondaryBtn: TextView? = null
+    private var secondaryBtn: PillButtonView? = null
     private var langSpacerView: View? = null
-    private var languageBtn: TextView? = null
+    private var languageBtn: PillButtonView? = null
     private var layoutParams: WindowManager.LayoutParams? = null
+    private var edgeSnapAnimator: ValueAnimator? = null
     private var anchoredRight = true
     private var currentState = FloatingPillState.Idle
     private var currentMode = FloatingPillMode.OnDevice
     private var currentLanguageLabel: String? = null
 
     private fun dp(v: Int): Int = (v * context.resources.displayMetrics.density).toInt()
+
+    private fun withAlpha(color: Int, alphaFraction: Float): Int {
+        val alpha = (alphaFraction.coerceIn(0f, 1f) * 255).toInt()
+        return Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
+    }
+
+    private fun animationsEnabled(): Boolean {
+        val sysEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            ValueAnimator.areAnimatorsEnabled()
+        } else {
+            true
+        }
+        val scale = runCatching {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            )
+        }.getOrDefault(1f)
+        return sysEnabled && scale > 0f
+    }
+
+    private fun overlayColors(): OverlayColors = OverlayColors.resolve(context, dark = true)
+
+    private fun applyContainerColors(colors: OverlayColors) {
+        rootView?.background = GradientDrawable().apply {
+            setColor(withAlpha(colors.surfaceContainerHigh, 0.88f))
+            cornerRadius = dp(22).toFloat()
+            setStroke(dp(1), withAlpha(colors.outlineVariant, 0.55f))
+        }
+        gripView?.setTextColor(colors.onSurfaceVariant)
+    }
 
     fun show() {
         mainHandler.post {
@@ -70,24 +114,20 @@ internal class FloatingVoiceOverlay(
                 return@post
             }
 
+            val colors = overlayColors()
             val container = DraggablePillLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(8), dp(6), dp(8), dp(6))
-                background = GradientDrawable().apply {
-                    setColor(0xEE1F2430.toInt())
-                    cornerRadius = dp(24).toFloat()
-                    setStroke(dp(1), 0x66FFFFFF)
-                }
+                setPaddingRelative(dp(6), dp(5), dp(6), dp(5))
                 elevation = dp(8).toFloat()
             }
 
             val grip = TextView(context).apply {
                 text = "⋮"
                 contentDescription = context.getString(R.string.voice_grip_description)
-                setTextColor(0xAAFFFFFF.toInt())
+                setTextColor(colors.onSurfaceVariant)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-                setPadding(dp(4), dp(4), dp(6), dp(4))
+                setPaddingRelative(dp(4), dp(4), dp(6), dp(4))
             }
 
             val btn1 = createPillButton()
@@ -98,21 +138,23 @@ internal class FloatingVoiceOverlay(
             val langSpacer = View(context).apply {
                 layoutParams = LinearLayout.LayoutParams(dp(6), 1)
             }
-            val btn3 = createPillButton(minWidthDp = 36, horizontalPadDp = 10)
+            val btn3 = createPillButton(minWidthDp = 34, horizontalPadDp = 10)
 
             container.addView(grip)
-            container.addView(btn3)
+            container.addView(btn3.container)
             container.addView(langSpacer)
-            container.addView(btn1)
+            container.addView(btn1.container)
             container.addView(spacer)
-            container.addView(btn2)
+            container.addView(btn2.container)
 
             rootView = container
+            gripView = grip
             primaryBtn = btn1
             spacerView = spacer
             secondaryBtn = btn2
             langSpacerView = langSpacer
             languageBtn = btn3
+            applyContainerColors(colors)
             renderState(currentState, currentMode, currentLanguageLabel)
 
             // Measure before attaching so we know exact width for right-edge anchoring
@@ -164,6 +206,8 @@ internal class FloatingVoiceOverlay(
             }
 
             container.onDragStarted = {
+                edgeSnapAnimator?.cancel()
+                container.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                 showDismissTarget()
             }
             container.onDragBy = { dx, dy ->
@@ -193,6 +237,7 @@ internal class FloatingVoiceOverlay(
                 val droppedToDismiss = view != null && p != null && isViewInDismissTarget(view, p)
                 hideDismissTarget()
                 if (droppedToDismiss) {
+                    container.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                     hide()
                     onSwipeDismiss()
                 } else if (view != null && p != null) {
@@ -213,7 +258,9 @@ internal class FloatingVoiceOverlay(
                         viewWidthPx = view.width,
                         screenWidthPx = m.widthPixels
                     )
-                    if (newAnchorRight != anchoredRight || newEdgeX != p.x) {
+                    val snappedEdgeX = dp(12).coerceIn(0, (m.widthPixels - view.width).coerceAtLeast(0))
+                    val targetEdgeX = if (newEdgeX < dp(48)) snappedEdgeX else newEdgeX
+                    if (newAnchorRight != anchoredRight) {
                         anchoredRight = newAnchorRight
                         p.gravity = Gravity.TOP or if (newAnchorRight) Gravity.RIGHT else Gravity.LEFT
                         p.x = newEdgeX
@@ -222,10 +269,39 @@ internal class FloatingVoiceOverlay(
                         } catch (_: Exception) {
                         }
                     }
+                    if (targetEdgeX != p.x && animationsEnabled()) {
+                        edgeSnapAnimator?.cancel()
+                        edgeSnapAnimator = ValueAnimator.ofInt(p.x, targetEdgeX).apply {
+                            duration = 180L
+                            interpolator = DecelerateInterpolator()
+                            addUpdateListener { anim ->
+                                val v = rootView ?: return@addUpdateListener
+                                val lp = layoutParams ?: return@addUpdateListener
+                                lp.x = anim.animatedValue as Int
+                                try {
+                                    windowManager.updateViewLayout(v, lp)
+                                } catch (_: Exception) {
+                                }
+                            }
+                            start()
+                        }
+                    } else if (targetEdgeX != p.x) {
+                        p.x = targetEdgeX
+                        try {
+                            windowManager.updateViewLayout(view, p)
+                        } catch (_: Exception) {
+                        }
+                    }
+                    val savedLeftX = VoiceOverlayAnchor.leftEdgeFromParams(
+                        anchoredRight = newAnchorRight,
+                        paramX = targetEdgeX,
+                        viewWidthPx = view.width,
+                        screenWidthPx = m.widthPixels
+                    )
                     prefs.edit()
                         .putBoolean(KEY_OVERLAY_ANCHOR_RIGHT, newAnchorRight)
-                        .putInt(KEY_OVERLAY_EDGE_X, newEdgeX)
-                        .putInt(KEY_OVERLAY_X, leftX)
+                        .putInt(KEY_OVERLAY_EDGE_X, targetEdgeX)
+                        .putInt(KEY_OVERLAY_X, savedLeftX)
                         .putInt(KEY_OVERLAY_Y, p.y)
                         .apply()
                 }
@@ -237,6 +313,7 @@ internal class FloatingVoiceOverlay(
                 windowManager.addView(container, params)
             } catch (_: Exception) {
                 rootView = null
+                gripView = null
                 primaryBtn = null
                 spacerView = null
                 secondaryBtn = null
@@ -249,6 +326,8 @@ internal class FloatingVoiceOverlay(
 
     fun hide() {
         mainHandler.post {
+            edgeSnapAnimator?.cancel()
+            edgeSnapAnimator = null
             hideDismissTarget()
             rootView?.let { view ->
                 try {
@@ -257,6 +336,7 @@ internal class FloatingVoiceOverlay(
                 }
             }
             rootView = null
+            gripView = null
             primaryBtn = null
             spacerView = null
             secondaryBtn = null
@@ -272,16 +352,15 @@ internal class FloatingVoiceOverlay(
         val target = TextView(context).apply {
             text = context.getString(R.string.voice_pill_cancel)
             contentDescription = context.getString(R.string.voice_dismiss_target_desc)
-            setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
-            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
             width = sizePx
             height = sizePx
-            elevation = dp(10).toFloat()
+            elevation = dp(12).toFloat()
         }
         dismissTargetHighlighted = false
-        styleDismissTarget(target, highlighted = false)
+        styleDismissTarget(target, highlighted = false, animate = false)
 
         val params = WindowManager.LayoutParams(
             sizePx,
@@ -305,6 +384,7 @@ internal class FloatingVoiceOverlay(
 
     private fun hideDismissTarget() {
         dismissTargetView?.let { target ->
+            target.animate().cancel()
             try {
                 windowManager.removeView(target)
             } catch (_: Exception) {
@@ -314,15 +394,28 @@ internal class FloatingVoiceOverlay(
         dismissTargetHighlighted = false
     }
 
-    private fun styleDismissTarget(target: TextView, highlighted: Boolean) {
+    private fun styleDismissTarget(target: TextView, highlighted: Boolean, animate: Boolean = true) {
+        val colors = overlayColors()
+        target.setTextColor(if (highlighted) colors.onError else colors.onSurface)
         target.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
-            setColor(if (highlighted) 0xEEEF4444.toInt() else 0xDD1F2430.toInt())
-            setStroke(dp(2), if (highlighted) 0xFFFFFFFF.toInt() else 0x99FFFFFF.toInt())
+            setColor(if (highlighted) colors.error else colors.surfaceContainerHighest)
+            setStroke(
+                dp(if (highlighted) 2 else 1),
+                if (highlighted) colors.onError else withAlpha(colors.outlineVariant, 0.8f)
+            )
         }
-        val scale = if (highlighted) 1.18f else 1.0f
-        target.scaleX = scale
-        target.scaleY = scale
+        val targetScale = if (highlighted) 1.15f else 1.0f
+        if (animate && animationsEnabled()) {
+            target.animate()
+                .scaleX(targetScale)
+                .scaleY(targetScale)
+                .setDuration(140L)
+                .start()
+        } else {
+            target.scaleX = targetScale
+            target.scaleY = targetScale
+        }
     }
 
     private fun updateDismissTargetHighlight(pillView: View, params: WindowManager.LayoutParams) {
@@ -330,7 +423,10 @@ internal class FloatingVoiceOverlay(
         val hit = isViewInDismissTarget(pillView, params)
         if (hit != dismissTargetHighlighted) {
             dismissTargetHighlighted = hit
-            styleDismissTarget(target, hit)
+            if (hit) {
+                pillView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            }
+            styleDismissTarget(target, hit, animate = true)
         }
     }
 
@@ -375,12 +471,21 @@ internal class FloatingVoiceOverlay(
         val langSpacer = langSpacerView ?: return
         val btn3 = languageBtn ?: return
 
-        val showLang = state == FloatingPillState.Idle && !languageLabel.isNullOrBlank()
-        if (showLang) {
+        val colors = overlayColors()
+        applyContainerColors(colors)
+
+        if (state == FloatingPillState.Idle && !languageLabel.isNullOrBlank()) {
             langSpacer.visibility = View.VISIBLE
             btn3.visibility = View.VISIBLE
             btn3.contentDescription = context.getString(R.string.voice_pill_switch_lang_desc, languageLabel)
-            styleButton(btn3, languageLabel!!, 0xFF4F46E5.toInt(), true) { onLanguageClick() }
+            styleButton(
+                btn = btn3,
+                label = languageLabel,
+                bgColor = colors.tertiaryContainer,
+                textColor = colors.onTertiaryContainer,
+                enabled = true,
+                showSpinner = false
+            ) { onLanguageClick() }
         } else {
             langSpacer.visibility = View.GONE
             btn3.visibility = View.GONE
@@ -392,88 +497,253 @@ internal class FloatingVoiceOverlay(
                 if (mode == FloatingPillMode.Server) {
                     spacer.visibility = View.GONE
                     btn2.visibility = View.GONE
-                    styleButton(btn1, context.getString(R.string.voice_pill_voice), 0xFF2563EB.toInt(), true) { onRecordClick() }
+                    styleButton(
+                        btn = btn1,
+                        label = context.getString(R.string.voice_pill_voice),
+                        bgColor = colors.primary,
+                        textColor = colors.onPrimary,
+                        enabled = true,
+                        showSpinner = false
+                    ) { onRecordClick() }
                 } else {
                     spacer.visibility = View.VISIBLE
                     btn2.visibility = View.VISIBLE
-                    styleButton(btn1, context.getString(R.string.voice_pill_live), 0xFF3B82F6.toInt(), true) { onLiveClick() }
-                    styleButton(btn2, context.getString(R.string.voice_pill_rec), 0xFF475569.toInt(), true) { onRecordClick() }
+                    styleButton(
+                        btn = btn1,
+                        label = context.getString(R.string.voice_pill_live),
+                        bgColor = colors.primary,
+                        textColor = colors.onPrimary,
+                        enabled = true,
+                        showSpinner = false
+                    ) { onLiveClick() }
+                    styleButton(
+                        btn = btn2,
+                        label = context.getString(R.string.voice_pill_rec),
+                        bgColor = colors.secondaryContainer,
+                        textColor = colors.onSecondaryContainer,
+                        enabled = true,
+                        showSpinner = false
+                    ) { onRecordClick() }
                 }
             }
             FloatingPillState.LiveLoading -> {
                 spacer.visibility = View.VISIBLE
                 btn2.visibility = View.VISIBLE
-                styleButton(btn1, context.getString(R.string.voice_pill_cancel), 0xFFEF4444.toInt(), true) { onCancelClick() }
-                styleButton(btn2, context.getString(R.string.voice_pill_loading), 0xFFD97706.toInt(), true) { onLiveClick() }
+                styleButton(
+                    btn = btn1,
+                    label = context.getString(R.string.voice_pill_cancel),
+                    bgColor = colors.errorContainer,
+                    textColor = colors.onErrorContainer,
+                    enabled = true,
+                    showSpinner = false
+                ) { onCancelClick() }
+                styleButton(
+                    btn = btn2,
+                    label = context.getString(R.string.voice_pill_loading),
+                    bgColor = colors.secondaryContainer,
+                    textColor = colors.onSecondaryContainer,
+                    enabled = true,
+                    showSpinner = true
+                ) { onLiveClick() }
             }
             FloatingPillState.LiveListening -> {
                 spacer.visibility = View.VISIBLE
                 btn2.visibility = View.VISIBLE
-                styleButton(btn1, context.getString(R.string.voice_pill_cancel), 0xFF475569.toInt(), true) { onCancelClick() }
-                styleButton(btn2, context.getString(R.string.voice_pill_live_stop), 0xFFDC2626.toInt(), true) { onLiveClick() }
+                styleButton(
+                    btn = btn1,
+                    label = context.getString(R.string.voice_pill_cancel),
+                    bgColor = colors.errorContainer,
+                    textColor = colors.onErrorContainer,
+                    enabled = true,
+                    showSpinner = false
+                ) { onCancelClick() }
+                styleButton(
+                    btn = btn2,
+                    label = context.getString(R.string.voice_pill_live_stop),
+                    bgColor = colors.primary,
+                    textColor = colors.onPrimary,
+                    enabled = true,
+                    showSpinner = false
+                ) { onLiveClick() }
             }
             FloatingPillState.LiveFinishing -> {
                 spacer.visibility = View.VISIBLE
                 btn2.visibility = View.VISIBLE
-                styleButton(btn1, context.getString(R.string.voice_pill_cancel), 0xFF334155.toInt(), false) {}
-                styleButton(btn2, context.getString(R.string.voice_pill_stopping), 0xFF64748B.toInt(), false) {}
+                styleButton(
+                    btn = btn1,
+                    label = context.getString(R.string.voice_pill_cancel),
+                    bgColor = colors.errorContainer,
+                    textColor = colors.onErrorContainer,
+                    enabled = false,
+                    showSpinner = false
+                ) {}
+                styleButton(
+                    btn = btn2,
+                    label = context.getString(R.string.voice_pill_stopping),
+                    bgColor = colors.secondaryContainer,
+                    textColor = colors.onSecondaryContainer,
+                    enabled = false,
+                    showSpinner = true
+                ) {}
             }
             FloatingPillState.RecordListening -> {
                 spacer.visibility = View.VISIBLE
                 btn2.visibility = View.VISIBLE
-                styleButton(btn1, context.getString(R.string.voice_pill_cancel), 0xFFDC2626.toInt(), true) { onCancelClick() }
-                styleButton(btn2, context.getString(R.string.voice_pill_confirm), 0xFF16A34A.toInt(), true) { onRecordConfirmClick() }
+                styleButton(
+                    btn = btn1,
+                    label = context.getString(R.string.voice_pill_cancel),
+                    bgColor = colors.errorContainer,
+                    textColor = colors.onErrorContainer,
+                    enabled = true,
+                    showSpinner = false
+                ) { onCancelClick() }
+                styleButton(
+                    btn = btn2,
+                    label = context.getString(R.string.voice_pill_confirm),
+                    bgColor = colors.primary,
+                    textColor = colors.onPrimary,
+                    enabled = true,
+                    showSpinner = false
+                ) { onRecordConfirmClick() }
             }
             FloatingPillState.RecordProcessing -> {
                 spacer.visibility = View.VISIBLE
                 btn2.visibility = View.VISIBLE
-                styleButton(btn1, context.getString(R.string.voice_pill_cancel), 0xFFDC2626.toInt(), true) { onCancelClick() }
-                styleButton(btn2, context.getString(R.string.voice_pill_processing), 0xFFD97706.toInt(), false) {}
+                styleButton(
+                    btn = btn1,
+                    label = context.getString(R.string.voice_pill_cancel),
+                    bgColor = colors.errorContainer,
+                    textColor = colors.onErrorContainer,
+                    enabled = true,
+                    showSpinner = false
+                ) { onCancelClick() }
+                styleButton(
+                    btn = btn2,
+                    label = context.getString(R.string.voice_pill_processing),
+                    bgColor = colors.secondaryContainer,
+                    textColor = colors.onSecondaryContainer,
+                    enabled = false,
+                    showSpinner = true
+                ) {}
             }
             FloatingPillState.Uploading -> {
                 spacer.visibility = View.VISIBLE
                 btn2.visibility = View.VISIBLE
-                styleButton(btn1, context.getString(R.string.voice_pill_cancel), 0xFFDC2626.toInt(), true) { onCancelClick() }
-                styleButton(btn2, context.getString(R.string.voice_pill_uploading), 0xFF0284C7.toInt(), false) {}
+                styleButton(
+                    btn = btn1,
+                    label = context.getString(R.string.voice_pill_cancel),
+                    bgColor = colors.errorContainer,
+                    textColor = colors.onErrorContainer,
+                    enabled = true,
+                    showSpinner = false
+                ) { onCancelClick() }
+                styleButton(
+                    btn = btn2,
+                    label = context.getString(R.string.voice_pill_uploading),
+                    bgColor = colors.secondaryContainer,
+                    textColor = colors.onSecondaryContainer,
+                    enabled = false,
+                    showSpinner = true
+                ) {}
             }
             FloatingPillState.AiCleaning -> {
                 spacer.visibility = View.VISIBLE
                 btn2.visibility = View.VISIBLE
-                styleButton(btn1, context.getString(R.string.voice_pill_cancel), 0xFFDC2626.toInt(), true) { onCancelClick() }
-                styleButton(btn2, context.getString(R.string.voice_pill_polishing), 0xFF0284C7.toInt(), false) {}
+                styleButton(
+                    btn = btn1,
+                    label = context.getString(R.string.voice_pill_cancel),
+                    bgColor = colors.errorContainer,
+                    textColor = colors.onErrorContainer,
+                    enabled = true,
+                    showSpinner = false
+                ) { onCancelClick() }
+                styleButton(
+                    btn = btn2,
+                    label = context.getString(R.string.voice_pill_polishing),
+                    bgColor = colors.secondaryContainer,
+                    textColor = colors.onSecondaryContainer,
+                    enabled = false,
+                    showSpinner = true
+                ) {}
             }
         }
     }
 
-    private fun createPillButton(minWidthDp: Int = 42, horizontalPadDp: Int = 12): TextView {
-        return TextView(context).apply {
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            gravity = Gravity.CENTER
-            minWidth = dp(minWidthDp)
-            setPadding(dp(horizontalPadDp), dp(7), dp(horizontalPadDp), dp(7))
-            isClickable = true
+    private fun createPillButton(minWidthDp: Int = 40, horizontalPadDp: Int = 11): PillButtonView {
+        val spinner = ProgressBar(context).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(13), dp(13)).apply {
+                marginEnd = dp(5)
+            }
+            visibility = View.GONE
         }
+        val label = TextView(context).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            maxLines = 1
+        }
+        val container = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            minimumWidth = dp(minWidthDp)
+            minimumHeight = 0
+            setPaddingRelative(dp(horizontalPadDp), dp(6), dp(horizontalPadDp), dp(6))
+            isClickable = true
+            addView(spinner)
+            addView(label)
+        }
+        return PillButtonView(container, spinner, label)
     }
 
     private fun styleButton(
-        btn: TextView,
+        btn: PillButtonView,
         label: String,
         bgColor: Int,
+        textColor: Int,
         enabled: Boolean,
+        showSpinner: Boolean,
         onClick: () -> Unit
     ) {
-        btn.text = label
-        btn.isEnabled = enabled
-        btn.alpha = if (enabled) 1f else 0.65f
-        btn.background = GradientDrawable().apply {
-            setColor(bgColor)
-            cornerRadius = dp(18).toFloat()
+        btn.labelView.text = label
+        btn.labelView.setTextColor(textColor)
+        btn.spinnerView.indeterminateTintList = ColorStateList.valueOf(textColor)
+        btn.spinnerView.visibility = if (showSpinner) View.VISIBLE else View.GONE
+
+        btn.container.isEnabled = enabled
+        btn.container.alpha = if (enabled) 1f else 0.72f
+        val shape = GradientDrawable().apply {
+            setColor(withAlpha(bgColor, 0.92f))
+            cornerRadius = dp(16).toFloat()
         }
-        btn.setOnClickListener {
-            if (enabled) onClick()
+        btn.container.background = RippleDrawable(
+            ColorStateList.valueOf(withAlpha(textColor, 0.16f)),
+            shape,
+            shape
+        )
+        btn.container.setOnClickListener {
+            if (enabled) {
+                btn.container.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                onClick()
+            }
         }
+    }
+
+    private class PillButtonView(
+        val container: LinearLayout,
+        val spinnerView: ProgressBar,
+        val labelView: TextView
+    ) {
+        var visibility: Int
+            get() = container.visibility
+            set(value) {
+                container.visibility = value
+            }
+
+        var contentDescription: CharSequence?
+            get() = container.contentDescription
+            set(value) {
+                container.contentDescription = value
+            }
     }
 
     private class DraggablePillLayout(context: Context) : LinearLayout(context) {
