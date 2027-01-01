@@ -534,8 +534,8 @@
     <string name="home_troubleshoot_link">App not working? Troubleshoot</string>
     <!-- Alert dialog title shown when enabling TypeAssist without a configured cloud API key. -->
     <string name="home_api_key_required_title">API Key Required</string>
-    <!-- Alert dialog body explaining which provider lacks an API key and that offline snippets still work. -->
-    <string name="home_api_key_required_message">You haven\'t set up an API key for %1$s.\n\nAI features will not work without it, but you can still use offline features like Snippets.</string>
+    <!-- Alert dialog body explaining which provider lacks an API key and which offline features still work. -->
+    <string name="home_api_key_required_message">You haven\'t set up an API key for %1$s.\n\nCloud AI triggers need an API key (or a Local AI model), but offline Voice Typing, Snippets, and Utilities will still work.</string>
     <!-- Dialog confirm button taking the user to API setup in Settings. -->
     <string name="home_setup_api">Setup API</string>
     <!-- Dialog dismiss button enabling TypeAssist for offline utilities only. -->

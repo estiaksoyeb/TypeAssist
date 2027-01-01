@@ -255,7 +255,7 @@
     <string name="home_troubleshoot_message">إذا كان التطبيق لا يعمل، فقد تكون خدمة إمكانية الوصول في حالة \'شبح\'.\n\nجرّب إيقاف خدمة إمكانية الوصول ثم تشغيلها مرة أخرى لإعادة تعيينها.</string>
     <string name="home_troubleshoot_link">التطبيق لا يعمل؟ استكشاف الأخطاء</string>
     <string name="home_api_key_required_title">مفتاح API مطلوب</string>
-    <string name="home_api_key_required_message">لم تقم بإعداد مفتاح API لـ %1$s.\n\nميزات الذكاء الاصطناعي لن تعمل بدونه، لكن لا يزال بإمكانك استخدام الميزات دون اتصال مثل المقتطفات.</string>
+    <string name="home_api_key_required_message">لم تقم بإعداد مفتاح API لـ %1$s.\n\nتحتاج مشغّلات الذكاء الاصطناعي السحابي إلى مفتاح API (أو نموذج ذكاء اصطناعي محلي)، لكن الإملاء الصوتي دون اتصال والمقتطفات والأدوات ستستمر في العمل.</string>
     <string name="home_setup_api">إعداد API</string>
     <string name="home_use_offline">استخدام دون اتصال</string>
     <string name="home_menu_title">القائمة</string>
