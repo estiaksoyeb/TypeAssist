@@ -140,6 +140,9 @@ tasks.register("buildTinyAsrNative", Exec) {
     inputs.file(rootProject.file("tools/tinyasr/prepare.py"))
     inputs.file(rootProject.file("tools/tinyasr/sources.sha256"))
     inputs.file(file("src/main/cpp/tinyasr_jni.cpp"))
+    if (file("src/main/cpp/tinyasr").exists()) {
+        inputs.dir(file("src/main/cpp/tinyasr"))
+    }
     outputs.file(tinyAsrWorkDir.map { it.file("jniLibs/arm64-v8a/libtinyasr_jni.so") })
     doFirst {
         environment("TINYASR_WORK_DIR", tinyAsrWorkDir.get().asFile.absolutePath)
@@ -148,8 +151,13 @@ tasks.register("buildTinyAsrNative", Exec) {
             def props = new Properties()
             lp.withInputStream { props.load(it) }
             def sdkDir = props.getProperty("sdk.dir")
+            def ndkDir = props.getProperty("ndk.dir")
             if (sdkDir) {
                 environment("ANDROID_SDK_ROOT", sdkDir)
+            }
+            if (ndkDir) {
+                environment("ANDROID_NDK_ROOT", ndkDir)
+            } else if (sdkDir) {
                 environment("ANDROID_NDK_ROOT", new File(sdkDir, "ndk/${android.ndkVersion}").absolutePath)
             }
         }

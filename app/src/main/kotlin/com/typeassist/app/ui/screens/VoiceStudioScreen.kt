@@ -71,6 +71,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -118,6 +119,7 @@ fun VoiceStudioScreen(
     initialTab: Int = 0
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
 
@@ -212,7 +214,7 @@ fun VoiceStudioScreen(
                 controller.start(latestTestText, mode, voiceConfig)
             }
         } else {
-            errorMessage = context.getString(R.string.voice_mic_permission_denied)
+            errorMessage = resources.getString(R.string.voice_mic_permission_denied)
         }
     }
 
@@ -225,10 +227,10 @@ fun VoiceStudioScreen(
         errorMessage = null
         activeTransferId = expectedPack?.id ?: "import"
         transferProgress = null
-        transferStatusText = context.getString(R.string.voice_import_in_progress)
+        transferStatusText = resources.getString(R.string.voice_import_in_progress)
         transferJob = scope.launch {
             val res = VoiceModelStore.importModelFromUri(context.applicationContext, uri, expectedPack) { phase ->
-                transferStatusText = formatPhase(context, phase)
+                transferStatusText = formatPhase(resources, phase)
                 transferProgress = (phase as? TransferPhase.Downloading)?.percent?.div(100f)
             }
             res.onSuccess { imported ->
@@ -259,7 +261,7 @@ fun VoiceStudioScreen(
         if (uri == null || transferJob != null) return@rememberLauncherForActivityResult
         errorMessage = null
         activeTransferId = "vad"
-        transferStatusText = context.getString(R.string.voice_importing_vad)
+        transferStatusText = resources.getString(R.string.voice_importing_vad)
         transferJob = scope.launch {
             VoiceModelStore.importVadFromUri(context.applicationContext, uri)
                 .onSuccess { refreshStoreState() }
@@ -291,10 +293,10 @@ fun VoiceStudioScreen(
         errorMessage = null
         activeTransferId = pack.id
         transferProgress = null
-        transferStatusText = context.getString(R.string.voice_transfer_preparing)
+        transferStatusText = resources.getString(R.string.voice_transfer_preparing)
         transferJob = scope.launch {
             val res = VoiceModelStore.downloadPack(context.applicationContext, pack) { phase ->
-                transferStatusText = formatPhase(context, phase)
+                transferStatusText = formatPhase(resources, phase)
                 transferProgress = (phase as? TransferPhase.Downloading)?.percent?.div(100f)
             }
             res.onSuccess { installed ->
@@ -461,7 +463,7 @@ fun VoiceStudioScreen(
                                                 DictationMode.Live
                                             }
                                             if (!controller.start(testText, mode, voiceConfig)) {
-                                                errorMessage = context.getString(R.string.voice_session_already_running)
+                                                errorMessage = resources.getString(R.string.voice_session_already_running)
                                             }
                                         } else {
                                             startTestAfterPermission = true
@@ -558,10 +560,10 @@ fun VoiceStudioScreen(
                             if (transferJob != null) return@VoiceModelsTab
                             errorMessage = null
                             activeTransferId = "vad"
-                            transferStatusText = context.getString(R.string.voice_transfer_downloading_vad)
+                            transferStatusText = resources.getString(R.string.voice_transfer_downloading_vad)
                             transferJob = scope.launch {
                                 VoiceModelStore.downloadVad(context.applicationContext) { phase ->
-                                    transferStatusText = formatPhase(context, phase)
+                                    transferStatusText = formatPhase(resources, phase)
                                 }.onSuccess {
                                     refreshStoreState()
                                 }.onFailure {
@@ -577,10 +579,10 @@ fun VoiceStudioScreen(
                             if (transferJob != null) return@VoiceModelsTab
                             errorMessage = null
                             activeTransferId = "tinypar"
-                            transferStatusText = context.getString(R.string.voice_transfer_preparing)
+                            transferStatusText = resources.getString(R.string.voice_transfer_preparing)
                             transferJob = scope.launch {
                                 VoiceModelStore.downloadTinyPar(context.applicationContext) { phase ->
-                                    transferStatusText = formatPhase(context, phase)
+                                    transferStatusText = formatPhase(resources, phase)
                                     transferProgress = (phase as? TransferPhase.Downloading)?.percent?.div(100f)
                                 }.onSuccess {
                                     updateVoiceConfig { it.copy(tinyParEnabled = true) }
@@ -955,6 +957,7 @@ private fun VoiceModelsTab(
     onShowNotices: () -> Unit
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     var showDownloadedOnly by remember { mutableStateOf(false) }
     var browseLanguage by remember(voiceConfig.language) {
         mutableStateOf(voiceConfig.language.ifBlank { "en" })
@@ -1190,7 +1193,7 @@ private fun VoiceModelsTab(
                         )
                         Text(
                             text = pack.languages.joinToString(", ") { lang ->
-                                context.getString(
+                                resources.getString(
                                     R.string.voice_language_chip_format,
                                     LanguagePlan.displayName(context, lang),
                                     lang
@@ -1511,6 +1514,7 @@ private fun VoiceServerTab(
     onUpdateVoiceConfig: ((VoiceConfig) -> VoiceConfig) -> Unit
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val profiles = voiceConfig.speechProfiles
     val activeProfile = voiceConfig.activeSpeechProfile()
@@ -1533,7 +1537,7 @@ private fun VoiceServerTab(
     fun buildDraftProfile(): SpeechServerProfile {
         return SpeechServerProfile(
             id = activeProfile.id,
-            name = draftName.trim().ifBlank { context.getString(R.string.voice_default_server_name) },
+            name = draftName.trim().ifBlank { resources.getString(R.string.voice_default_server_name) },
             endpoint = draftEndpoint.trim(),
             apiKey = draftApiKey.trim(),
             model = draftModel.trim(),
@@ -1818,7 +1822,7 @@ private fun VoiceServerTab(
                 Button(
                     onClick = {
                         saveDraft(activateServerMode = true)
-                        testMessage = true to context.getString(R.string.voice_server_saved_toast)
+                        testMessage = true to resources.getString(R.string.voice_server_saved_toast)
                     },
                     modifier = Modifier.weight(1f)
                 ) {
@@ -1869,7 +1873,7 @@ private fun VoiceServerTab(
                 Button(onClick = {
                     val created = SpeechServerProfile(
                         id = UUID.randomUUID().toString().take(8),
-                        name = newProfileName.trim().ifBlank { context.getString(R.string.voice_custom_server_name) },
+                        name = newProfileName.trim().ifBlank { resources.getString(R.string.voice_custom_server_name) },
                         endpoint = SpeechProviderPresets.speechToText.first().endpoint,
                         model = SpeechProviderPresets.speechToText.first().model
                     )
@@ -2070,17 +2074,17 @@ private fun VoiceOptionSwitchRow(
     }
 }
 
-private fun formatPhase(context: Context, phase: TransferPhase): String = when (phase) {
-    TransferPhase.Preparing -> context.getString(R.string.voice_transfer_preparing)
-    TransferPhase.DownloadingVad -> context.getString(R.string.voice_transfer_downloading_vad)
-    is TransferPhase.Downloading -> context.getString(
+private fun formatPhase(resources: android.content.res.Resources, phase: TransferPhase): String = when (phase) {
+    TransferPhase.Preparing -> resources.getString(R.string.voice_transfer_preparing)
+    TransferPhase.DownloadingVad -> resources.getString(R.string.voice_transfer_downloading_vad)
+    is TransferPhase.Downloading -> resources.getString(
         R.string.voice_transfer_downloading_pct,
         phase.percent,
         phase.downloadedBytes / 1e6,
         phase.totalBytes / 1e6
     )
-    TransferPhase.Verifying -> context.getString(R.string.voice_transfer_verifying)
-    TransferPhase.Unpacking -> context.getString(R.string.voice_transfer_unpacking)
+    TransferPhase.Verifying -> resources.getString(R.string.voice_transfer_verifying)
+    TransferPhase.Unpacking -> resources.getString(R.string.voice_transfer_unpacking)
 }
 
 @Composable

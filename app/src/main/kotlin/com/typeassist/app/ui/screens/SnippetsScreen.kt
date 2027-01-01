@@ -55,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -81,6 +82,7 @@ fun SnippetsScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () ->
 
     val snippets = config.snippets ?: mutableListOf()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val filteredSnippets = remember(snippets, searchQuery, isSortAlphabetical) {
         val filtered = snippets.filter { s ->
             s.trigger.contains(searchQuery, ignoreCase = true) ||
@@ -357,7 +359,7 @@ fun SnippetsScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () ->
                             if (tTrigger != originalTrigger && n.any { it.trigger == tTrigger }) {
                                 Toast.makeText(
                                     context,
-                                    context.getString(R.string.snippets_toast_exists, tTrigger),
+                                    resources.getString(R.string.snippets_toast_exists, tTrigger),
                                     Toast.LENGTH_SHORT
                                 ).show()
                                 return@Button

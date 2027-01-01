@@ -42,6 +42,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.typeassist.app.R
@@ -57,7 +59,9 @@ fun HistoryScreen(onBack: () -> Unit) {
     var historyItems by remember { mutableStateOf(HistoryManager.getHistory()) }
     var showClearDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    val timeFormatter = remember { DateFormat.getTimeInstance(DateFormat.MEDIUM) }
+    val resources = LocalResources.current
+    val locale = LocalLocale.current.platformLocale
+    val timeFormatter = remember(locale) { DateFormat.getTimeInstance(DateFormat.MEDIUM, locale) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -127,13 +131,13 @@ fun HistoryScreen(onBack: () -> Unit) {
                                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                         cm.setPrimaryClip(
                                             ClipData.newPlainText(
-                                                context.getString(R.string.history_clipboard_label),
+                                                resources.getString(R.string.history_clipboard_label),
                                                 item.text
                                             )
                                         )
                                         Toast.makeText(
                                             context,
-                                            context.getString(R.string.backup_toast_copied),
+                                            resources.getString(R.string.backup_toast_copied),
                                             Toast.LENGTH_SHORT
                                         ).show()
                                     }) {
@@ -170,7 +174,7 @@ fun HistoryScreen(onBack: () -> Unit) {
                             showClearDialog = false
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.history_toast_cleared),
+                                resources.getString(R.string.history_toast_cleared),
                                 Toast.LENGTH_SHORT
                             ).show()
                         },

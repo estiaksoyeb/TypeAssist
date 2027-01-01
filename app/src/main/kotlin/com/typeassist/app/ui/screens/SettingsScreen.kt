@@ -66,6 +66,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.LinkAnnotation
@@ -109,6 +110,7 @@ fun SettingsScreen(
 ) {
     var selectedTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 2)) }
     val context = LocalContext.current
+    val resources = LocalResources.current
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -169,7 +171,7 @@ fun SettingsScreen(
                                     onSave(updatedConfig)
                                     Toast.makeText(
                                         context,
-                                        context.getString(R.string.settings_toast_local_activated),
+                                        resources.getString(R.string.settings_toast_local_activated),
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 },
@@ -272,6 +274,7 @@ private fun SettingsNavigationRow(
 @Composable
 fun GeneralSettingsTab(config: AppConfig, onSave: (AppConfig) -> Unit, onNavigate: (String) -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     var enableUndoOverlay by remember { mutableStateOf(config.enableUndoOverlay) }
     var enableLoadingOverlay by remember { mutableStateOf(config.enableLoadingOverlay) }
     var enablePreviewDialog by remember { mutableStateOf(config.enablePreviewDialog) }
@@ -471,7 +474,7 @@ fun GeneralSettingsTab(config: AppConfig, onSave: (AppConfig) -> Unit, onNavigat
                             if (release != null) {
                                 Toast.makeText(
                                     context,
-                                    context.getString(R.string.settings_toast_update_available, release.tagName),
+                                    resources.getString(R.string.settings_toast_update_available, release.tagName),
                                     Toast.LENGTH_LONG
                                 ).show()
                                 val intent = Intent(Intent.ACTION_VIEW, Uri.parse(release.htmlUrl))
@@ -479,14 +482,14 @@ fun GeneralSettingsTab(config: AppConfig, onSave: (AppConfig) -> Unit, onNavigat
                             } else {
                                 Toast.makeText(
                                     context,
-                                    context.getString(R.string.settings_toast_latest_version),
+                                    resources.getString(R.string.settings_toast_latest_version),
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }
                         }.onFailure {
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.settings_toast_update_check_failed, it.message.orEmpty()),
+                                resources.getString(R.string.settings_toast_update_check_failed, it.message.orEmpty()),
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -544,6 +547,7 @@ fun AiProviderSettingsTab(config: AppConfig, client: OkHttpClient, onSave: (AppC
         "gemma-4-26b-a4b-it"
     )
     val context = LocalContext.current
+    val resources = LocalResources.current
 
     fun verifyGemini(k: String) {
         isVerifying = true
@@ -553,7 +557,7 @@ fun AiProviderSettingsTab(config: AppConfig, client: OkHttpClient, onSave: (AppC
             override fun onFailure(call: Call, e: IOException) {
                 (context as ComponentActivity).runOnUiThread {
                     isVerifying = false
-                    val msg = context.getString(R.string.settings_toast_network_error)
+                    val msg = resources.getString(R.string.settings_toast_network_error)
                     verificationResult = false to msg
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 }
@@ -565,9 +569,9 @@ fun AiProviderSettingsTab(config: AppConfig, client: OkHttpClient, onSave: (AppC
                     (context as ComponentActivity).runOnUiThread {
                         isVerifying = false
                         val msg = if (ok) {
-                            context.getString(R.string.settings_toast_gemini_verified)
+                            resources.getString(R.string.settings_toast_gemini_verified)
                         } else {
-                            context.getString(R.string.settings_toast_gemini_invalid)
+                            resources.getString(R.string.settings_toast_gemini_invalid)
                         }
                         verificationResult = ok to msg
                         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
@@ -585,11 +589,11 @@ fun AiProviderSettingsTab(config: AppConfig, client: OkHttpClient, onSave: (AppC
             (context as ComponentActivity).runOnUiThread {
                 isVerifying = false
                 result.onSuccess {
-                    val msg = context.getString(R.string.settings_toast_cloudflare_verified)
+                    val msg = resources.getString(R.string.settings_toast_cloudflare_verified)
                     verificationResult = true to msg
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 }.onFailure {
-                    val msg = context.getString(R.string.settings_toast_cloudflare_failed, it.message.orEmpty())
+                    val msg = resources.getString(R.string.settings_toast_cloudflare_failed, it.message.orEmpty())
                     verificationResult = false to msg
                     Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                 }
@@ -605,11 +609,11 @@ fun AiProviderSettingsTab(config: AppConfig, client: OkHttpClient, onSave: (AppC
             (context as ComponentActivity).runOnUiThread {
                 isVerifying = false
                 result.onSuccess {
-                    val msg = context.getString(R.string.settings_toast_custom_verified)
+                    val msg = resources.getString(R.string.settings_toast_custom_verified)
                     verificationResult = true to msg
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 }.onFailure {
-                    val msg = context.getString(R.string.settings_toast_custom_failed, it.message.orEmpty())
+                    val msg = resources.getString(R.string.settings_toast_custom_failed, it.message.orEmpty())
                     verificationResult = false to msg
                     Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                 }
@@ -917,7 +921,7 @@ fun AiProviderSettingsTab(config: AppConfig, client: OkHttpClient, onSave: (AppC
                                 onSave(config.copy(localLlmConfig = config.localLlmConfig.copy(modelPath = savedPath)))
                                 Toast.makeText(
                                     context,
-                                    context.getString(R.string.settings_toast_model_selected, getFileName(context, savedPath)),
+                                    resources.getString(R.string.settings_toast_model_selected, getFileName(context, resources, savedPath)),
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }
@@ -927,7 +931,7 @@ fun AiProviderSettingsTab(config: AppConfig, client: OkHttpClient, onSave: (AppC
                     ) {
                         val isCurrent = config.localLlmConfig.modelPath == savedPath
                         Text(
-                            text = getFileName(context, savedPath),
+                            text = getFileName(context, resources, savedPath),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                             color = if (isCurrent) primaryColor else MaterialTheme.colorScheme.onSurface,
@@ -1024,7 +1028,7 @@ fun AiProviderSettingsTab(config: AppConfig, client: OkHttpClient, onSave: (AppC
             }
 
             onSave(newConfig)
-            Toast.makeText(context, context.getString(R.string.settings_toast_config_saved), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, resources.getString(R.string.settings_toast_config_saved), Toast.LENGTH_SHORT).show()
 
             when (selectedProvider) {
                 "gemini" -> if (geminiKey.isNotBlank()) verifyGemini(geminiKey.trim())
@@ -1087,6 +1091,7 @@ fun AiProviderSettingsTab(config: AppConfig, client: OkHttpClient, onSave: (AppC
 @Composable
 fun LocalLlmSetup(config: AppConfig, onSave: (AppConfig) -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     var modelPath by remember { mutableStateOf(config.localLlmConfig.modelPath) }
     var temperature by remember { mutableFloatStateOf(config.localLlmConfig.temperature) }
     var topP by remember { mutableFloatStateOf(config.localLlmConfig.topP) }
@@ -1111,13 +1116,13 @@ fun LocalLlmSetup(config: AppConfig, onSave: (AppConfig) -> Unit) {
         modelPath = ""
         onSave(config.copy(localLlmConfig = config.localLlmConfig.copy(modelPath = "")))
         val freedText = if (freedBytes > 0) {
-            context.getString(R.string.settings_local_freed_suffix, formatFileSize(freedBytes))
+            resources.getString(R.string.settings_local_freed_suffix, formatFileSize(freedBytes))
         } else {
             ""
         }
         Toast.makeText(
             context,
-            context.getString(R.string.settings_toast_local_cleared, freedText),
+            resources.getString(R.string.settings_toast_local_cleared, freedText),
             Toast.LENGTH_LONG
         ).show()
     }
@@ -1152,7 +1157,7 @@ fun LocalLlmSetup(config: AppConfig, onSave: (AppConfig) -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = getFileName(context, modelPath),
+                    text = getFileName(context, resources, modelPath),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -1430,8 +1435,12 @@ fun CustomApiHelp() {
     }
 }
 
-private fun getFileName(context: android.content.Context, uriOrPath: String): String {
-    if (uriOrPath.isBlank()) return context.getString(R.string.settings_no_model_selected)
+private fun getFileName(
+    context: android.content.Context,
+    resources: android.content.res.Resources,
+    uriOrPath: String
+): String {
+    if (uriOrPath.isBlank()) return resources.getString(R.string.settings_no_model_selected)
     if (!uriOrPath.startsWith("content://")) {
         return uriOrPath.substringAfterLast("/")
     }
@@ -1457,7 +1466,7 @@ private fun getFileName(context: android.content.Context, uriOrPath: String): St
             }
         }
 
-        if (!name.isNullOrBlank()) name!! else context.getString(R.string.settings_local_gguf_fallback)
+        if (!name.isNullOrBlank()) name!! else resources.getString(R.string.settings_local_gguf_fallback)
     } catch (e: Exception) {
         val last = uriOrPath.substringAfterLast("/")
         Uri.decode(last).substringAfterLast(":")

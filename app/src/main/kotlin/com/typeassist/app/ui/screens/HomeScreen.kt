@@ -80,6 +80,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -116,6 +117,7 @@ fun HomeScreen(
     var showTroubleshootDialog by remember { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val reducedMotion = rememberReducedMotion()
+    val resources = LocalResources.current
 
     val prefs = context.getSharedPreferences("GeminiConfig", Context.MODE_PRIVATE)
     val lastSeenVersion = prefs.getInt("did_you_know_version", 0)
@@ -183,7 +185,7 @@ fun HomeScreen(
             if (!activity.isAccessibilityEnabled()) {
                 Toast.makeText(
                     context,
-                    context.getString(R.string.home_enable_accessibility_first),
+                    resources.getString(R.string.home_enable_accessibility_first),
                     Toast.LENGTH_SHORT
                 ).show()
                 context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
@@ -301,19 +303,19 @@ fun HomeScreen(
                 }
 
                 // 2. Featured Voice Dictation Entry
-                val voiceSubtitle = remember(config.voiceConfig) {
+                val voiceSubtitle = remember(config.voiceConfig, resources) {
                     val vc = config.voiceConfig
                     if (vc.engineMode == VOICE_MODE_SERVER) {
                         val srv = vc.activeSpeechProfile()
-                        if (srv.isConfigured()) context.getString(R.string.voice_card_server_active, srv.name)
-                        else context.getString(R.string.voice_card_server_setup)
+                        if (srv.isConfigured()) resources.getString(R.string.voice_card_server_active, srv.name)
+                        else resources.getString(R.string.voice_card_server_setup)
                     } else {
                         if (vc.selectedModelId.isNotBlank() &&
                             VoiceModelStore.resolveActiveModelFiles(context, vc.selectedModelId) != null
                         ) {
-                            context.getString(R.string.voice_card_on_device_active, vc.selectedModelId, vc.language)
+                            resources.getString(R.string.voice_card_on_device_active, vc.selectedModelId, vc.language)
                         } else {
-                            context.getString(R.string.voice_card_setup_hint)
+                            resources.getString(R.string.voice_card_setup_hint)
                         }
                     }
                 }
@@ -764,6 +766,7 @@ fun DonationItem(
     value: String,
     context: Context
 ) {
+    val resources = LocalResources.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -787,7 +790,7 @@ fun DonationItem(
             cm.setPrimaryClip(ClipData.newPlainText(label, value))
             Toast.makeText(
                 context,
-                context.getString(R.string.home_toast_copied_item, label),
+                resources.getString(R.string.home_toast_copied_item, label),
                 Toast.LENGTH_SHORT
             ).show()
         }) {

@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -68,6 +69,7 @@ fun JsonScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () -> Uni
     val gson = GsonBuilder().setPrettyPrinting().create()
     var txt by remember { mutableStateOf(gson.toJson(config)) }
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
     var showBackupDialog by remember { mutableStateOf(false) }
@@ -87,11 +89,11 @@ fun JsonScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () -> Uni
                     context.contentResolver.openOutputStream(it)?.use { os ->
                         os.write(bytes)
                     }
-                    Toast.makeText(context, context.getString(R.string.backup_toast_saved), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, resources.getString(R.string.backup_toast_saved), Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {
                     Toast.makeText(
                         context,
-                        context.getString(R.string.backup_toast_export_failed, e.message.orEmpty()),
+                        resources.getString(R.string.backup_toast_export_failed, e.message.orEmpty()),
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -121,7 +123,7 @@ fun JsonScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () -> Uni
                                 txt = gson.toJson(newConfig)
                                 Toast.makeText(
                                     context,
-                                    context.getString(R.string.backup_toast_restored),
+                                    resources.getString(R.string.backup_toast_restored),
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }
@@ -130,7 +132,7 @@ fun JsonScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () -> Uni
                 } catch (e: Exception) {
                     Toast.makeText(
                         context,
-                        context.getString(R.string.backup_toast_read_failed, e.message.orEmpty()),
+                        resources.getString(R.string.backup_toast_read_failed, e.message.orEmpty()),
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -248,13 +250,13 @@ fun JsonScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () -> Uni
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             cm.setPrimaryClip(
                                 ClipData.newPlainText(
-                                    context.getString(R.string.backup_clipboard_label),
+                                    resources.getString(R.string.backup_clipboard_label),
                                     txt
                                 )
                             )
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.backup_toast_copied),
+                                resources.getString(R.string.backup_toast_copied),
                                 Toast.LENGTH_SHORT
                             ).show()
                         },
@@ -269,7 +271,7 @@ fun JsonScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () -> Uni
                             } catch (e: Exception) {
                                 Toast.makeText(
                                     context,
-                                    context.getString(R.string.backup_toast_invalid_json),
+                                    resources.getString(R.string.backup_toast_invalid_json),
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }
@@ -326,7 +328,7 @@ fun JsonScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () -> Uni
                     if (useEncryption && password.isBlank()) {
                         Toast.makeText(
                             context,
-                            context.getString(R.string.backup_toast_empty_password),
+                            resources.getString(R.string.backup_toast_empty_password),
                             Toast.LENGTH_SHORT
                         ).show()
                     } else {
@@ -387,7 +389,7 @@ fun JsonScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () -> Uni
                                         txt = gson.toJson(newConfig)
                                         Toast.makeText(
                                             context,
-                                            context.getString(R.string.backup_toast_restored),
+                                            resources.getString(R.string.backup_toast_restored),
                                             Toast.LENGTH_SHORT
                                         ).show()
                                         showRestorePasswordDialog = false
@@ -398,7 +400,7 @@ fun JsonScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () -> Uni
                         } catch (e: Exception) {
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.backup_toast_error, e.message.orEmpty()),
+                                resources.getString(R.string.backup_toast_error, e.message.orEmpty()),
                                 Toast.LENGTH_LONG
                             ).show()
                         }

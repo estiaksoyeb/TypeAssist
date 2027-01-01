@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -57,6 +58,7 @@ import com.typeassist.app.ui.components.AdaptiveContentContainer
 @Composable
 fun CommandLibraryScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     var selectedTemplate by remember { mutableStateOf<CommandTemplate?>(null) }
 
     val currentTriggers = config.triggers ?: mutableListOf()
@@ -116,7 +118,7 @@ fun CommandLibraryScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack:
                             if (exists) {
                                 Toast.makeText(
                                     context,
-                                    context.getString(R.string.library_toast_trigger_exists, template.recommendedTrigger),
+                                    resources.getString(R.string.library_toast_trigger_exists, template.recommendedTrigger),
                                     Toast.LENGTH_SHORT
                                 ).show()
                             } else {
@@ -131,7 +133,7 @@ fun CommandLibraryScreen(config: AppConfig, onSave: (AppConfig) -> Unit, onBack:
                                 }
                                 Toast.makeText(
                                     context,
-                                    context.getString(R.string.library_toast_added, context.getString(template.titleRes)),
+                                    resources.getString(R.string.library_toast_added, resources.getString(template.titleRes)),
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }
