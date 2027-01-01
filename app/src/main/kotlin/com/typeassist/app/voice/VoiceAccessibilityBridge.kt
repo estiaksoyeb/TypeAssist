@@ -105,7 +105,8 @@ internal object VoiceAccessibilityBridge {
             onCompleted = { finalText -> handleCompleted(finalText) },
             onCancelled = { handleCancelled() },
             onMaxDurationReached = { showToastRes(R.string.voice_toast_max_duration) },
-            onInfoToast = { msg -> showToast(msg) }
+            onInfoToast = { msg -> showToast(msg) },
+            onAudioLevel = { level -> overlay?.updateAudioLevel(level) }
         )
 
         overlay = FloatingVoiceOverlay(
@@ -774,6 +775,11 @@ internal object VoiceAccessibilityBridge {
             LiveDictationStatus.Uploading -> FloatingPillState.Uploading
         }
         overlay?.updateState(pillState, pillMode)
+        if (pillState != FloatingPillState.LiveListening &&
+            pillState != FloatingPillState.RecordListening
+        ) {
+            overlay?.updateAudioLevel(0f)
+        }
         if (status == LiveDictationStatus.Idle) {
             refreshOverlayVisibility()
         }

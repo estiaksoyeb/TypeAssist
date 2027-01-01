@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Handler
@@ -69,6 +70,8 @@ internal class FloatingVoiceOverlay(
     private var languageBtn: PillButtonView? = null
     private var layoutParams: WindowManager.LayoutParams? = null
     private var edgeSnapAnimator: ValueAnimator? = null
+    private var glowAnimator: ValueAnimator? = null
+    private var currentGlowLevel = 0f
     private var anchoredRight = true
     private var currentState = FloatingPillState.Idle
     private var currentMode = FloatingPillMode.OnDevice
@@ -80,9 +83,28 @@ internal class FloatingVoiceOverlay(
 
     private fun dp(v: Int): Int = (v * context.resources.displayMetrics.density).toInt()
 
+    private fun dpFloat(v: Float): Int = (v * context.resources.displayMetrics.density).toInt()
+
     private fun withAlpha(color: Int, alphaFraction: Float): Int {
         val alpha = (alphaFraction.coerceIn(0f, 1f) * 255).toInt()
         return Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
+    }
+
+    private fun lerpColor(start: Int, end: Int, fraction: Float): Int {
+        val t = fraction.coerceIn(0f, 1f)
+        val a = (Color.alpha(start) + (Color.alpha(end) - Color.alpha(start)) * t).toInt()
+        val r = (Color.red(start) + (Color.red(end) - Color.red(start)) * t).toInt()
+        val g = (Color.green(start) + (Color.green(end) - Color.green(start)) * t).toInt()
+        val b = (Color.blue(start) + (Color.blue(end) - Color.blue(start)) * t).toInt()
+        return Color.argb(a, r, g, b)
+    }
+
+    private fun neonAccentColor(basePrimary: Int): Int {
+        val hsv = FloatArray(3)
+        Color.colorToHSV(basePrimary, hsv)
+        hsv[1] = (hsv[1] * 1.45f).coerceIn(0.65f, 1f)
+        hsv[2] = 1f
+        return Color.HSVToColor(hsv)
     }
 
     private fun animationsEnabled(): Boolean {
@@ -104,12 +126,78 @@ internal class FloatingVoiceOverlay(
     private fun overlayColors(): OverlayColors = OverlayColors.resolve(context, dark = true)
 
     private fun applyContainerColors(colors: OverlayColors) {
-        rootView?.background = GradientDrawable().apply {
-            setColor(withAlpha(colors.surfaceContainerHigh, 0.88f))
-            cornerRadius = dp(22).toFloat()
-            setStroke(dp(1), withAlpha(colors.outlineVariant, 0.55f))
+        val glow = currentGlowLevel.coerceIn(0f, 1f)
+        val cornerPx = dp(22).toFloat()
+        if (glow <= 0.01f) {
+            rootView?.background = GradientDrawable().apply {
+                setColor(withAlpha(colors.surfaceContainerHigh, 0.88f))
+                cornerRadius = cornerPx
+                setStroke(dp(1), withAlpha(colors.outlineVariant, 0.55f))
+            }
+            gripView?.setTextColor(colors.onSurfaceVariant)
+            return
         }
-        gripView?.setTextColor(colors.onSurfaceVariant)
+
+        val neon = neonAccentColor(colors.primary)
+        val baseLayer = GradientDrawable().apply {
+            val tintedSurface = lerpColor(colors.surfaceContainerHigh, neon, 0.16f * glow)
+            setColor(withAlpha(tintedSurface, 0.88f + 0.06f * glow))
+            cornerRadius = cornerPx
+        }
+        val bloomLayer = GradientDrawable().apply {
+            setColor(Color.TRANSPARENT)
+            cornerRadius = cornerPx
+            setStroke(dp(4), withAlpha(neon, 0.36f * glow))
+        }
+        val coreStrokeWidth = dp(1) + dpFloat(1.5f * glow)
+        val coreStrokeColor = lerpColor(
+            withAlpha(colors.outlineVariant, 0.55f),
+            withAlpha(neon, 1f),
+            glow
+        )
+        val coreLayer = GradientDrawable().apply {
+            setColor(Color.TRANSPARENT)
+            cornerRadius = cornerPx
+            setStroke(coreStrokeWidth, coreStrokeColor)
+        }
+        rootView?.background = LayerDrawable(arrayOf(baseLayer, bloomLayer, coreLayer))
+        gripView?.setTextColor(lerpColor(colors.onSurfaceVariant, neon, glow * 0.85f))
+    }
+
+    fun updateAudioLevel(level: Float) {
+        mainHandler.post {
+            val isListening = currentState == FloatingPillState.LiveListening ||
+                currentState == FloatingPillState.RecordListening
+            val target = if (isListening) level.coerceIn(0f, 1f) else 0f
+            animateGlowTo(target)
+        }
+    }
+
+    private fun animateGlowTo(target: Float) {
+        val clamped = target.coerceIn(0f, 1f)
+        if (abs(clamped - currentGlowLevel) < 0.01f) {
+            if (clamped == 0f && currentGlowLevel != 0f) {
+                glowAnimator?.cancel()
+                currentGlowLevel = 0f
+                applyContainerColors(overlayColors())
+            }
+            return
+        }
+        glowAnimator?.cancel()
+        if (!animationsEnabled()) {
+            currentGlowLevel = clamped
+            applyContainerColors(overlayColors())
+            return
+        }
+        glowAnimator = ValueAnimator.ofFloat(currentGlowLevel, clamped).apply {
+            duration = if (clamped > currentGlowLevel) 90L else 180L
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { anim ->
+                currentGlowLevel = anim.animatedValue as Float
+                applyContainerColors(overlayColors())
+            }
+            start()
+        }
     }
 
     fun show() {
@@ -335,6 +423,9 @@ internal class FloatingVoiceOverlay(
         mainHandler.post {
             edgeSnapAnimator?.cancel()
             edgeSnapAnimator = null
+            glowAnimator?.cancel()
+            glowAnimator = null
+            currentGlowLevel = 0f
             hideDismissTarget()
             rootView?.let { view ->
                 try {
@@ -477,6 +568,9 @@ internal class FloatingVoiceOverlay(
         languageLabel: String?
     ) {
         val container = rootView ?: return
+        if (state != FloatingPillState.LiveListening && state != FloatingPillState.RecordListening) {
+            animateGlowTo(0f)
+        }
         ensureLockedBounds(container, mode, languageLabel)
         applyStateVisuals(state, mode, languageLabel, forMeasurement = false)
     }

@@ -19,6 +19,8 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.log10
+import kotlin.math.sqrt
 
 internal enum class LiveDictationStatus {
     Idle,
@@ -43,7 +45,8 @@ internal class TinyAsrLiveController(
     private val onCompleted: (String) -> Unit = {},
     private val onCancelled: () -> Unit = {},
     private val onMaxDurationReached: () -> Unit = {},
-    private val onInfoToast: (String) -> Unit = {}
+    private val onInfoToast: (String) -> Unit = {},
+    private val onAudioLevel: (Float) -> Unit = {}
 ) {
     private sealed interface QueueItem {
         class Audio(val pcm: FloatArray) : QueueItem
@@ -492,6 +495,10 @@ internal class TinyAsrLiveController(
                             postToMain(runId) { onStatusChanged(LiveDictationStatus.Listening) }
                         }
                     }
+                    val level = normalizeAudioLevel(shortBuf, read)
+                    if (!stopRequested.get() && !cancelled.get()) {
+                        postToMain(runId) { onAudioLevel(level) }
+                    }
                     val remaining = maxSamples - capturedSamples
                     val keepCount = if (remaining <= 0L) 0 else minOf(read.toLong(), remaining).toInt()
                     if (keepCount > 0) {
@@ -537,6 +544,7 @@ internal class TinyAsrLiveController(
                 audioRecord?.release()
             } catch (_: Throwable) {
             }
+            postToMain(runId) { onAudioLevel(0f) }
             queue.put(QueueItem.EndOfStream)
         }
     }
@@ -552,8 +560,26 @@ internal class TinyAsrLiveController(
     companion object {
         const val SAMPLE_RATE_HZ = 16_000
         private const val TAG = "TinyAsrController"
+        private const val MIN_GLOW_DBFS = -46.0
+        private const val MAX_GLOW_DBFS = -12.0
         private val globalBusy = AtomicBoolean(false)
         private val nativeSessionLock = Any()
+
+        internal fun normalizeAudioLevel(shortBuf: ShortArray, count: Int): Float {
+            if (count <= 0) return 0f
+            var sumSq = 0.0
+            for (i in 0 until count) {
+                val sample = shortBuf[i] / 32768.0f
+                sumSq += (sample * sample).toDouble()
+            }
+            val rms = sqrt(sumSq / count)
+            if (rms <= 1e-6) return 0f
+            val db = 20.0 * log10(rms)
+            val normalized = ((db - MIN_GLOW_DBFS) / (MAX_GLOW_DBFS - MIN_GLOW_DBFS))
+                .toFloat()
+                .coerceIn(0f, 1f)
+            return if (normalized < 0.04f) 0f else normalized
+        }
 
         fun isAnySessionActive(): Boolean = globalBusy.get()
 
