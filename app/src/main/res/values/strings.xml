@@ -247,7 +247,7 @@
     <!-- Action button sending a silent 100ms WAV probe to validate server credentials and URL. -->
     <string name="voice_action_test">Test</string>
     <!-- Primary button saving the server profile draft and activating Cloud Speech Server mode. -->
-    <string name="voice_action_save_use_server">Save &amp; Use Server</string>
+    <string name="voice_action_save_use_server">Save</string>
     <!-- Inline confirmation message after saving and activating Cloud Speech Server mode. -->
     <string name="voice_server_saved_toast">Saved and switched floating control to Cloud Speech Server</string>
     <!-- Dialog title for creating an additional speech server profile. -->
