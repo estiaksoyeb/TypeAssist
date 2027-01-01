@@ -734,13 +734,13 @@ private fun VoiceHeaderCard(
                     selected = voiceConfig.engineMode == VOICE_MODE_ON_DEVICE,
                     enabled = testStatus == LiveDictationStatus.Idle,
                     onClick = { onSelectEngineMode(VOICE_MODE_ON_DEVICE) },
-                    label = { Text(stringResource(R.string.voice_mode_on_device)) }
+                    label = { Text(stringResource(R.string.voice_mode_on_device), maxLines = 1) }
                 )
                 FilterChip(
                     selected = voiceConfig.engineMode == VOICE_MODE_SERVER,
                     enabled = testStatus == LiveDictationStatus.Idle,
                     onClick = { onSelectEngineMode(VOICE_MODE_SERVER) },
-                    label = { Text(stringResource(R.string.voice_mode_cloud_server)) }
+                    label = { Text(stringResource(R.string.voice_mode_cloud_server), maxLines = 1) }
                 )
             }
 

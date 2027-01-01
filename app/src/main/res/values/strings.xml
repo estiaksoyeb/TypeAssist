@@ -55,7 +55,7 @@
     <!-- Filter chip label selecting offline on-device TinyASR dictation. -->
     <string name="voice_mode_on_device">On-Device (Offline)</string>
     <!-- Filter chip label selecting remote HTTP speech-to-text server dictation. -->
-    <string name="voice_mode_cloud_server">Cloud Speech Server</string>
+    <string name="voice_mode_cloud_server">Cloud Server</string>
     <!-- Warning banner shown in Voice Studio when TypeAssist's accessibility service is turned off. -->
     <string name="voice_accessibility_off">Accessibility Service is off</string>
     <!-- Action button opening Android Accessibility Settings to enable TypeAssist. -->
@@ -115,7 +115,7 @@
     <!-- Library filter chip showing downloaded and partial-download model packs with count. -->
     <string name="voice_tab_downloaded">Downloaded (%1$d)</string>
     <!-- Button label opening the searchable language picker showing the current filter language. -->
-    <string name="voice_language_button">Language: %1$s (%2$s)</string>
+    <string name="voice_language_button">%1$s (%2$s)</string>
     <!-- Action button launching the system document picker to import a local .tzf or .tzf.gz model file. -->
     <string name="voice_action_import_file">Import File</string>
     <!-- Input label for searching all 38 catalog packs by language code or pack name. -->

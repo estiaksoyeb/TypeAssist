@@ -24,7 +24,7 @@
     <string name="voice_status_on_device_ready">على الجهاز • %1$s (%2$s)</string>
     <string name="voice_status_on_device_empty">على الجهاز • لم يتم تنزيل نموذج بعد</string>
     <string name="voice_mode_on_device">على الجهاز (دون اتصال)</string>
-    <string name="voice_mode_cloud_server">خادم كلام سحابي</string>
+    <string name="voice_mode_cloud_server">خادم سحابي</string>
     <string name="voice_accessibility_off">خدمة إمكانية الوصول متوقفة</string>
     <string name="voice_action_enable">تفعيل</string>
     <string name="voice_mic_permission_off">إذن الميكروفون متوقف</string>
@@ -53,7 +53,7 @@
     <string name="voice_language_chip_format">%1$s (%2$s)</string>
     <string name="voice_tab_by_language">حسب اللغة</string>
     <string name="voice_tab_downloaded">المنزّلة (%1$d)</string>
-    <string name="voice_language_button">اللغة: %1$s (%2$s)</string>
+    <string name="voice_language_button">%1$s (%2$s)</string>
     <string name="voice_action_import_file">استيراد ملف</string>
     <string name="voice_filter_packs_label">تصفية جميع الحزم (38) حسب اللغة أو الاسم (اختياري)</string>
     <string name="voice_no_models_downloaded">لم يتم تنزيل أي نماذج بعد.</string>
