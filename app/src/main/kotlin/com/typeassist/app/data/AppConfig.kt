@@ -71,7 +71,7 @@ data class VoiceConfig(
     var showOnFieldFocus: Boolean? = true,
     var showOnKeyboardVisible: Boolean? = true,
     var showLiveButton: Boolean? = true,
-    var saveToHistoryAndUndo: Boolean = true,
+    var saveToHistoryAndUndo: Boolean = false,
     var aiCleanupEnabled: Boolean = false,
     var aiCleanupPrompt: String = DEFAULT_VOICE_CLEANUP_PROMPT,
     var activeSpeechProfileId: String = "default",

@@ -908,7 +908,7 @@ internal object VoiceAccessibilityBridge {
             }
         }
 
-        val saveHistory = service?.let { VoiceSettingsStore.loadVoiceConfig(it).saveToHistoryAndUndo } ?: true
+        val saveHistory = service?.let { VoiceSettingsStore.loadVoiceConfig(it).saveToHistoryAndUndo } ?: false
         if (saveHistory) {
             recordUndoStateFn?.invoke(insertedIntoTargetNode, initialFullText, finalDictated)
         }
