@@ -172,10 +172,10 @@ internal object VoiceAccessibilityBridge {
     }
 
     private fun currentPillMode(config: VoiceConfig): FloatingPillMode {
-        return if (config.engineMode == VOICE_MODE_SERVER) {
-            FloatingPillMode.Server
-        } else {
-            FloatingPillMode.OnDevice
+        return when {
+            config.engineMode == VOICE_MODE_SERVER -> FloatingPillMode.Server
+            !config.isLiveButtonEnabled() -> FloatingPillMode.OnDeviceRecordOnly
+            else -> FloatingPillMode.OnDevice
         }
     }
 

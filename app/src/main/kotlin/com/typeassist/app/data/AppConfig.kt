@@ -70,6 +70,7 @@ data class VoiceConfig(
     var swipeDismissMinutes: Int = 10,
     var showOnFieldFocus: Boolean? = true,
     var showOnKeyboardVisible: Boolean? = true,
+    var showLiveButton: Boolean? = true,
     var saveToHistoryAndUndo: Boolean = true,
     var aiCleanupEnabled: Boolean = false,
     var aiCleanupPrompt: String = DEFAULT_VOICE_CLEANUP_PROMPT,
@@ -79,6 +80,8 @@ data class VoiceConfig(
     fun isShowOnFieldFocusEnabled(): Boolean = showOnFieldFocus != false
 
     fun isShowOnKeyboardVisibleEnabled(): Boolean = showOnKeyboardVisible != false
+
+    fun isLiveButtonEnabled(): Boolean = showLiveButton != false
 
     fun activeSpeechProfile(): SpeechServerProfile {
         val list = speechProfiles
@@ -121,6 +124,7 @@ fun normalizeAppConfig(config: AppConfig): AppConfig {
         if (vc.swipeDismissMinutes <= 0) vc.swipeDismissMinutes = 10
         if (vc.showOnFieldFocus == null) vc.showOnFieldFocus = true
         if (vc.showOnKeyboardVisible == null) vc.showOnKeyboardVisible = true
+        if (vc.showLiveButton == null) vc.showLiveButton = true
         if (vc.quickLanguages == null) vc.quickLanguages = mutableListOf()
         vc.quickLanguages = vc.quickLanguages
             .asSequence()

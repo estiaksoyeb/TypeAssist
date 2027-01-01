@@ -30,6 +30,7 @@ import kotlin.math.hypot
 
 internal enum class FloatingPillMode {
     OnDevice,
+    OnDeviceRecordOnly,
     Server
 }
 
@@ -490,10 +491,10 @@ internal class FloatingVoiceOverlay(
         }
 
         val measureSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-        val candidates = if (mode == FloatingPillMode.Server) {
-            listOf(FloatingPillState.Idle, FloatingPillState.RecordListening)
-        } else {
+        val candidates = if (mode == FloatingPillMode.OnDevice) {
             listOf(FloatingPillState.Idle, FloatingPillState.LiveListening)
+        } else {
+            listOf(FloatingPillState.Idle, FloatingPillState.RecordListening)
         }
 
         var maxW = 0
@@ -584,15 +585,17 @@ internal class FloatingVoiceOverlay(
 
         when (state) {
             FloatingPillState.Idle -> {
-                if (mode == FloatingPillMode.Server) {
+                if (mode == FloatingPillMode.Server || mode == FloatingPillMode.OnDeviceRecordOnly) {
                     spacer.visibility = View.GONE
                     btn2.visibility = View.GONE
                     setSlotLayout(btn1, fillExtraSpace = fillSlots, fixedHeightMatchParent = matchParentHeight)
-                    val voiceLabel = context.getString(R.string.voice_pill_voice)
-                    btn1.contentDescription = voiceLabel
+                    val recordLabel = context.getString(
+                        if (mode == FloatingPillMode.Server) R.string.voice_pill_voice else R.string.voice_pill_rec
+                    )
+                    btn1.contentDescription = recordLabel
                     styleButton(
                         btn = btn1,
-                        label = voiceLabel,
+                        label = recordLabel,
                         bgColor = colors.primary,
                         textColor = colors.onPrimary,
                         enabled = true,
@@ -610,16 +613,16 @@ internal class FloatingVoiceOverlay(
                     styleButton(
                         btn = btn1,
                         label = liveLabel,
-                        bgColor = colors.primary,
-                        textColor = colors.onPrimary,
+                        bgColor = colors.secondaryContainer,
+                        textColor = colors.onSecondaryContainer,
                         enabled = true,
                         showSpinner = false
                     ) { onLiveClick() }
                     styleButton(
                         btn = btn2,
                         label = recLabel,
-                        bgColor = colors.secondaryContainer,
-                        textColor = colors.onSecondaryContainer,
+                        bgColor = colors.primary,
+                        textColor = colors.onPrimary,
                         enabled = true,
                         showSpinner = false
                     ) { onRecordClick() }

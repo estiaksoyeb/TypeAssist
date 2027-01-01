@@ -677,6 +677,8 @@
     <string name="voice_show_on_focus_desc">يظهر عند تركيز حقل نصي (بعض تطبيقات المراسلة تركز الحقل قبل فتح لوحة المفاتيح)</string>
     <string name="voice_show_on_keyboard_title">إظهار عند فتح لوحة المفاتيح</string>
     <string name="voice_show_on_keyboard_desc">يظهر كلما كانت لوحة المفاتيح على الشاشة ظاهرة</string>
+    <string name="voice_show_live_button_title">إظهار زر البث المباشر</string>
+    <string name="voice_show_live_button_desc">عرض زر البث المباشر بجانب زر التسجيل في الشريط العائم (الوضع المحلي)</string>
     <string name="home_accessibility_needed_title">مطلوب إذن إمكانية الوصول</string>
     <string name="home_accessibility_needed_desc">فعّل TypeAssist في إعدادات إمكانية الوصول لاكتشاف الأوامر والإملاء الصوتي.</string>
     <string name="home_action_enable_service">تفعيل</string>

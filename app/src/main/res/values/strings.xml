@@ -1412,6 +1412,10 @@
     <string name="voice_show_on_keyboard_title">Show When Keyboard Is Open</string>
     <!-- Options tab toggle subtitle explaining on-screen keyboard pill trigger behavior. -->
     <string name="voice_show_on_keyboard_desc">Appear whenever the on-screen keyboard is visible</string>
+    <!-- Options tab toggle title controlling whether the Live streaming button appears in the floating voice pill. -->
+    <string name="voice_show_live_button_title">Show Live Button</string>
+    <!-- Options tab toggle subtitle explaining that turning this off leaves only Rec in the on-device floating pill. -->
+    <string name="voice_show_live_button_desc">Include the Live streaming button next to Rec in the floating pill (on-device mode)</string>
 
     <!-- Material 3 Expressive UI status badges, empty states, and labels -->
     <!-- Banner title on Home screen when Android Accessibility Service is not yet enabled. -->

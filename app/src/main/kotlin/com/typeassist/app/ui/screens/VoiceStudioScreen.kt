@@ -1999,6 +1999,13 @@ private fun VoiceOptionsTab(
                 onCheckedChange = { checked -> onUpdateVoiceConfig { it.copy(showOnKeyboardVisible = checked) } }
             )
 
+            VoiceOptionSwitchRow(
+                title = stringResource(R.string.voice_show_live_button_title),
+                description = stringResource(R.string.voice_show_live_button_desc),
+                checked = voiceConfig.isLiveButtonEnabled(),
+                onCheckedChange = { checked -> onUpdateVoiceConfig { it.copy(showLiveButton = checked) } }
+            )
+
             HorizontalDivider()
 
             VoiceOptionSwitchRow(
