@@ -1,11 +1,11 @@
-TypeAssist is an AI-powered accessibility assistant that works directly within any Android text field. It leverages the Accessibility Service API to detect triggers and perform intelligent text transformations without you ever needing to leave the app you're in.
+TypeAssist is an AI-powered accessibility assistant that works directly within any Android text field. It leverages the Accessibility Service API to detect triggers, expand snippets, and assist your writing without leaving the app you are in.
 
 Key Features:
+- Voice Dictation: Dictate hands-free via a floating pill using offline on-device speech recognition (TinyASR with Silero VAD) or your own Whisper-compatible speech server, with optional AI cleanup and quick language switching.
 - AI Capabilities: Query Google Gemini, Cloudflare Workers AI, OpenAI-compatible APIs, or offline Local GGUF models to fix grammar, translate, adjust tone, or answer questions.
-- Voice Dictation: Transcribe speech offline on-device (TinyASR with Silero VAD) or through a custom Whisper-compatible speech server via a floating pill.
 - Global Rewrite: Use custom instructions to transform entire text fields instantly.
-- Utility Belt: Offline tools for math calculations, snippets (text expansion), date/time insertion, and password generation.
-- Privacy First: Data is sent directly to your chosen API provider. No intermediate servers are used, and text is only processed when you use a trigger.
-- Safety: Global undo feature and a history manager to recover original text from the last few minutes.
+- Utility Belt: Offline tools for math calculations, snippets with dynamic placeholders (#{date}, #{clipboard}, #{cursor}), date/time formatting, and password generation.
+- Privacy First: Offline utilities and TinyASR voice packs run locally on your device. Cloud requests go only to your chosen API or speech server endpoints, and Microphone permission is optional for voice dictation.
+- Safety: Configurable undo overlay and dictation/clipboard recovery options.
 
-TypeAssist is open-source and respects your privacy.
+TypeAssist is open-source (GPL-3.0) and respects your privacy.

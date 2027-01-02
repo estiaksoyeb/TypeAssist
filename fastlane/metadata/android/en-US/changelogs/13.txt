@@ -1,0 +1,11 @@
+New in v5.0.0:
+• Floating voice dictation pill (Rec & Live) with offline TinyASR or custom Whisper server support
+• Voice-reactive glow, quick language switch & swipe-down snooze
+• Material 3 Expressive redesign & refreshed Home hub
+• Arabic translation (#24)
+• Snippet macros: #{date}, #{clipboard}, #{cursor} (#27)
+• Interactive chat welcome & Voice tip card
+
+Fixes:
+• Android 14+ foreground service reliability (#26)
+• Cleaner messaging input parsing & dark-mode splash
